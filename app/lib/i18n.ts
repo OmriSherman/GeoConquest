@@ -4,6 +4,8 @@ import { I18n } from 'i18n-js';
 import { getLocales } from 'expo-localization';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { translations } from './locales/strings';
+import './locales/questStrings'; // adds the dailyQuests section to the catalog before the I18n instance reads it
+import './locales/dailyChallengeStrings';
 
 export const SUPPORTED = ['en', 'es', 'fr', 'hi', 'zh-Hans', 'he', 'ar'] as const;
 export type AppLocale = (typeof SUPPORTED)[number];

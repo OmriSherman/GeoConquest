@@ -39,6 +39,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { STORE_URL } from '../lib/storeLinks';
 import { t, setLocale, getLocale, LOCALE_LABELS, SUPPORTED } from '../lib/i18n';
 import { DEV_MODE } from '../lib/devMode';
+import DailyChallengeCard from '../components/DailyChallengeCard';
 let RevenueCatUI: any = null;
 try { RevenueCatUI = require('react-native-purchases-ui').default; } catch {}
 
@@ -308,6 +309,8 @@ export default function HomeScreen({ navigation }: any) {
           </View>
           <WorldMapView ownedCountries={ownedCountries} height={260} showNames={showMapNames} resetKey={mapResetKey} />
         </ViewShot>
+
+        <DailyChallengeCard />
 
         {/* Progress bar */}
         <View style={styles.progressSection}>

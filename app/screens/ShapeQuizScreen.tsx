@@ -82,6 +82,7 @@ export default function ShapeQuizScreen({ navigation }: Props) {
   const scoreRef = useRef(0);
   const goldRef = useRef(0);
   const comboRef = useRef(0);
+  const answersRef = useRef<{ c: string; ok: boolean }[]>([]); // per-question log for Daily Quests
   const comboExtraRef = useRef(0);
   const questionsRef = useRef<QuizQuestion[]>([]);
   const autoAdvanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -183,6 +184,7 @@ export default function ShapeQuizScreen({ navigation }: Props) {
     const question = questionsRef.current[currentIndexRef.current];
     if (!question) return;
     const isCorrect = selectedIndex === question.correctIndex;
+    answersRef.current.push({ c: question.country.cca2, ok: isCorrect });
 
     const newStates: AnswerState[] = question.options.map((_, i) => {
       if (i === question.correctIndex) return 'correct';
@@ -261,6 +263,7 @@ export default function ShapeQuizScreen({ navigation }: Props) {
         total: TOTAL_QUESTIONS,
         goldEarned: goldRef.current,
         quizType: 'shape',
+        answers: answersRef.current,
         rewardMultiplier: DIFFICULTY_MULTIPLIER[difficultyRef.current],
         comboExtra: comboExtraRef.current,
         difficulty: difficultyRef.current,

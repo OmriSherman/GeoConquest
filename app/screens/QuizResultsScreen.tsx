@@ -18,10 +18,12 @@ import {
   playGoldLoss,
   playGauntletTier,
   playGauntletFail,
+  playQuestComplete,
 } from '../lib/audio';
 import { recordQuizCompletion } from './AchievementsScreen';
 import { cfg, serverRewardsFor } from '../lib/gameConfig';
 import { useToast } from '../context/ToastContext';
+import { newlyCompletedQuests, questTitle } from '../lib/dailyQuests';
 import { useAuth } from '../context/AuthContext';
 import { useAlert } from '../context/AlertContext';
 import { useGame } from '../context/GameContext';
@@ -481,6 +483,10 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
         setPotionsUsed(used);
         effectiveXp += used.filter(p => p.kind === 'xp_potion').reduce((sum, p) => sum + (p.bonus ?? 0), 0);
         potionGoldBonus = used.filter(p => p.kind === 'gold_potion').reduce((sum, p) => sum + (p.bonus ?? 0), 0);
+        // Dev builds skip the server payout, but still log the result so Daily Quests can be tested (amounts are only a record; dev gold is local).
+        const devRow = { user_id: quizResultUserId, quiz_type: quizType, score, gold_earned: goldEarned, total_questions: total, xp_earned: baseEffectiveXp, potion_base_xp: xp, client_result_key: route.key };
+        const devSaved = await supabase.from('quiz_results').insert(difficulty ? { ...devRow, difficulty } : devRow);
+        if (devSaved.error && difficulty) await supabase.from('quiz_results').insert(devRow);
       } else if (quizResultUserId && !useServer) {
         const payload = {
           user_id: quizResultUserId, quiz_type: quizType, score,
@@ -522,8 +528,33 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
       }
 
       // Daily Quests: remember how long the quiz took (for the speed quest). Harmless if the migration isn't run yet.
-      if (quizResultUserId && !DEV_MODE) {
-        void supabase.rpc('record_quiz_stats', { p_key: route.key, p_elapsed: Math.max(0, Math.floor(elapsedSeconds ?? 0)) }).then(() => {}, () => {});
+      if (quizResultUserId) {
+        void Promise.resolve(supabase.rpc('record_quiz_stats', { p_key: route.key, p_elapsed: Math.max(0, Math.floor(elapsedSeconds ?? 0)) }))
+          .then(() => (route.params.serverExtra && ['trail', 'draw', 'compass'].includes(quizType) ? supabase.rpc('record_quiz_extra', { p_key: route.key, p_extra: route.params.serverExtra }) : null))
+          .then(() => (route.params.answers?.length ? supabase.rpc('record_quiz_answers', { p_key: route.key, p_answers: route.params.answers }) : null))
+          .then(() => newlyCompletedQuests())
+          .then((done) => {
+            if (!done.length) return;
+            playQuestComplete();
+            showToast({
+              title: t(done.length > 1 ? 'dailyQuests.questsComplete' : 'dailyQuests.questComplete'),
+              message: '',
+              duration: 4500,
+              icon: <Image source={require('../../assets/avatars/calendar.png')} style={{ width: 24, height: 24 }} resizeMode="contain" />,
+              body: (
+                <View>
+                  {done.map((q) => (
+                    <View key={q.slot} style={{ flexDirection: 'row', marginTop: 3 }}>
+                      <Text style={{ color: '#FFD700', fontSize: 13, marginRight: 6 }}>{'\u2022'}</Text>
+                      <Text style={{ color: '#fff', fontSize: 13, flex: 1 }}>{questTitle(q)}</Text>
+                    </View>
+                  ))}
+                  <Text style={{ color: '#9aa', fontSize: 12, marginTop: 4 }}>{t('dailyQuests.questCompleteBody')}</Text>
+                </View>
+              ),
+            });
+          })
+          .catch(() => {});
       }
 
       let levelUpGoldBonus = 0;

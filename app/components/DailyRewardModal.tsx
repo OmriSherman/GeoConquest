@@ -35,7 +35,7 @@ function quizCount(n: number) {
   return t('dailyChest.quizCount', { n, defaultValue: `${n} quizzes` });
 }
 
-export default function DailyRewardModal({ inventoryRequest = 0, onShopPotions }: { inventoryRequest?: number; onShopPotions?: () => void }) {
+export default function DailyRewardModal({ inventoryRequest = 0, openRequest = 0, onClaimed, onShopPotions }: { inventoryRequest?: number; openRequest?: number; onClaimed?: () => void; onShopPotions?: () => void }) {
   useLocale();
   const { profile, claimDailyReward, unlockedItems } = useAuth();
   const [chest, setChest] = useState<ChestState | null>(null);
@@ -54,7 +54,6 @@ export default function DailyRewardModal({ inventoryRequest = 0, onShopPotions }
   const [previewProgress, setPreviewProgress] = useState(0);
   const [previewKind, setPreviewKind] = useState<ChestRewardKind>('gold');
   const [previewAvailable, setPreviewAvailable] = useState(true);
-  const autoShown = useRef('');
   const opening = useRef(false);
   const activationLock = useRef(false);
   const mounted = useRef(true);
@@ -102,11 +101,11 @@ export default function DailyRewardModal({ inventoryRequest = 0, onShopPotions }
     if (failure || !data) { setError('Could not load your chest. Check your connection and retry.'); return; }
     const state = data as ChestState;
     setChest(state); setError('');
-    if (state.available && autoShown.current !== `${profile.id}:${state.server_date}`) {
-      autoShown.current = `${profile.id}:${state.server_date}`;
-      setReward(null); setPhase('ready'); setVisible(true);
-    }
+    // Daily Quests: the chest no longer pops up on its own; it opens from the Hard quest row.
   }, [profile?.id]);
+  useEffect(() => {
+    if (openRequest > 0) { setReward(null); setPhase('ready'); setVisible(true); void load(); }
+  }, [openRequest, load]);
   useFocusEffect(useCallback(() => {
     void load(); void loadPotions();
     const sub = AppState.addEventListener('change', state => { if (state === 'active') { void load(); void loadPotions(); } });
@@ -150,7 +149,7 @@ export default function DailyRewardModal({ inventoryRequest = 0, onShopPotions }
         state = claimedState;
       }
       if (!mounted.current) return;
-      setChest(state);
+      setChest(state); onClaimed?.();
       if (!state.reward) { setPhase('ready'); setError("Today's reward was already claimed. Your next chest opens tomorrow."); return; }
       setReward(state.reward); setPhase('revealed');
       playVictory(); void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
@@ -195,13 +194,6 @@ export default function DailyRewardModal({ inventoryRequest = 0, onShopPotions }
   const canOpen = isPreview ? previewAvailable : !!chest?.available;
   const selectPreview = (update: () => void) => { update(); setReward(null); setPhase('ready'); setError(''); };
   return <>
-    <View style={styles.hub}>
-      <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('dailyChest.accessibility.openDailyChest')} style={styles.hubChest} onPress={() => { setReward(null); setPhase('ready'); setVisible(true); void load(); }}>
-        <Image source={tier.closed} style={styles.hubImage} resizeMode="contain" />
-        <View style={{ flex: 1 }}><Text style={styles.hubTitle}>{t('dailyChest.hubTitle')}</Text><Text style={[styles.small, { color: tier.color }]}>{error && !chest ? t('dailyChest.tapToRetry') : !chest ? t('dailyChest.loading') : chest.available ? `${tierName(tier.name)} · ${t('dailyChest.readyToOpen')}` : `${tierName(tier.name)} · ${t('dailyChest.claimedToday')}`}</Text></View>
-        {chest?.available && <View style={[styles.dot, { backgroundColor: tier.color }]} />}
-      </TouchableOpacity>
-    </View>
     {active.length > 0 && (
       <View style={styles.activeSummaryRow}>
         {active.map((p, index) => (
@@ -222,7 +214,7 @@ export default function DailyRewardModal({ inventoryRequest = 0, onShopPotions }
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
           <View style={styles.header}><Text style={[styles.eyebrow, { color: tier.color }]}>{t('dailyChest.eyebrow')}</Text><TouchableOpacity accessibilityRole="button" accessibilityLabel={t('dailyChest.accessibility.closeDailyChest')} disabled={phase === 'opening'} onPress={close} style={styles.close}><Text style={styles.closeText}>×</Text></TouchableOpacity></View>
           <Text style={styles.title}>{phase === 'revealed' ? t('dailyChest.yoursToKeep') : chestLabel(tier.name)}</Text>
-          <Text style={styles.subtitle}>{phase === 'revealed' ? t('dailyChest.revealedSubtitle') : isPreview ? t('dailyChest.previewSubtitle') : chest?.available ? t('dailyChest.availableSubtitle') : t('dailyChest.nextSubtitle')}</Text>
+          <Text style={styles.subtitle}>{phase === 'revealed' ? t('dailyChest.revealedSubtitle') : isPreview ? t('dailyChest.previewSubtitle') : chest?.available ? t('dailyChest.availableSubtitle') : chest && chest.last_claim_date !== chest.server_date ? t('dailyQuests.chestLocked') : t('dailyChest.nextSubtitle')}</Text>
           {!isPreview && chest?.available && progress === 0 && tierIndex > 0 && <Text style={[styles.upgrade, { color: tier.color }]}>{t('dailyChest.chestUpgraded')}</Text>}
           {isPreview && <View style={styles.previewPanel}>
             <Text style={styles.previewTitle}>{t('dailyChest.devPreviewNoRewards')}</Text>

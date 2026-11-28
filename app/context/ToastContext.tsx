@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 interface ToastOptions {
   title: string;
   message: string;
+  body?: ReactNode; // rich content (bullets, icons) shown instead of message
   icon?: ReactNode;
   duration?: number;
 }
@@ -73,7 +74,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             </View>
             <View style={styles.textContainer}>
               <Text style={styles.title}>{toast.title}</Text>
-              {!!toast.message && <Text style={styles.message}>{toast.message}</Text>}
+              {toast.body ?? (!!toast.message && <Text style={styles.message}>{toast.message}</Text>)}
             </View>
           </Animated.View>
         </View>

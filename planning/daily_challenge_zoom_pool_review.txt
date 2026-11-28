@@ -1,0 +1,244 @@
+IN  AF Afghanistan                  area=652230 verts=410
+out AX Åland Islands                area=1580 verts=472
+IN  AL Albania                      area=28748 verts=545
+IN  DZ Algeria                      area=2381741 verts=381
+out AS American Samoa               area=199 verts=61
+out AD Andorra                      area=468 verts=51
+IN  AO Angola                       area=1246700 verts=338
+out AI Anguilla                     area=91 verts=24
+IN  AQ Antarctica                   area=14000000 verts=4914
+out AG Antigua and Barbuda          area=442 verts=108
+IN  AR Argentina                    area=2780400 verts=1039
+IN  AM Armenia                      area=29743 verts=146
+out AW Aruba                        area=180 verts=26
+IN  AU Australia                    area=7692024 verts=1792
+IN  AT Austria                      area=83871 verts=272
+IN  AZ Azerbaijan                   area=86600 verts=264
+IN  BS Bahamas                      area=13943 verts=268
+IN  BH Bahrain                      area=765 verts=46
+IN  BD Bangladesh                   area=147570 verts=384
+out BB Barbados                     area=430 verts=35
+IN  BY Belarus                      area=207600 verts=321
+IN  BE Belgium                      area=30528 verts=163
+IN  BZ Belize                       area=22966 verts=492
+IN  BJ Benin                        area=112622 verts=147
+out BM Bermuda                      area=54 verts=85
+IN  BT Bhutan                       area=38394 verts=322
+IN  BO Bolivia                      area=1098581 verts=417
+IN  BA Bosnia and Herzegovina       area=51209 verts=146
+IN  BW Botswana                     area=582000 verts=221
+IN  BR Brazil                       area=8515767 verts=1885
+out IO British Indian Ocean Territory area=60 verts=95
+out VG British Virgin Islands       area=151 verts=93
+out BN Brunei                       area=5765 verts=154
+IN  BG Bulgaria                     area=110879 verts=179
+IN  BF Burkina Faso                 area=272967 verts=253
+IN  BI Burundi                      area=27834 verts=305
+IN  KH Cambodia                     area=181035 verts=221
+IN  CM Cameroon                     area=475442 verts=350
+IN  CA Canada                       area=9984670 verts=11573
+out CV Cape Verde                   area=4033 verts=407
+out KY Cayman Islands               area=264 verts=81
+IN  CF Central African Republic     area=622984 verts=324
+IN  TD Chad                         area=1284000 verts=291
+IN  CL Chile                        area=756102 verts=1999
+IN  CN China                        area=9706961 verts=2662
+IN  CO Colombia                     area=1141748 verts=623
+out KM Comoros                      area=1862 verts=127
+out CK Cook Islands                 area=236 verts=104
+IN  CR Costa Rica                   area=51100 verts=133
+IN  HR Croatia                      area=56594 verts=374
+IN  CU Cuba                         area=109884 verts=305
+out CW Curaçao                      area=444 verts=44
+IN  CY Cyprus                       area=9251 verts=298
+IN  CZ Czechia                      area=78865 verts=240
+IN  DK Denmark                      area=43094 verts=297
+IN  DJ Djibouti                     area=23200 verts=209
+out DM Dominica                     area=751 verts=75
+IN  DO Dominican Republic           area=48671 verts=580
+IN  CD DR Congo                     area=2344858 verts=609
+IN  EC Ecuador                      area=276841 verts=262
+IN  EG Egypt                        area=1002450 verts=253
+IN  SV El Salvador                  area=21041 verts=375
+IN  GQ Equatorial Guinea            area=28051 verts=239
+IN  ER Eritrea                      area=117600 verts=192
+IN  EE Estonia                      area=45227 verts=195
+out SZ Eswatini                     area=17364 verts=85
+IN  ET Ethiopia                     area=1104300 verts=302
+IN  FK Falkland Islands             area=12173 verts=149
+out FO Faroe Islands                area=1393 verts=485
+IN  FJ Fiji                         area=18272 verts=275
+IN  FI Finland                      area=338455 verts=519
+IN  FR France                       area=543908 verts=603
+IN  GF French Guiana                area=83534 verts=485
+out PF French Polynesia             area=4167 verts=185
+out TF French Southern and Antarctic Lands area=7747 verts=438
+IN  GA Gabon                        area=267668 verts=271
+IN  GM Gambia                       area=10689 verts=402
+IN  GE Georgia                      area=69700 verts=164
+IN  DE Germany                      area=357114 verts=561
+IN  GH Ghana                        area=238533 verts=213
+out GI Gibraltar                    area=6 verts=7
+IN  GR Greece                       area=131990 verts=923
+IN  GL Greenland                    area=2166086 verts=2240
+out GD Grenada                      area=344 verts=64
+out GP Guadeloupe                   area=1628 verts=164
+out GU Guam                         area=549 verts=49
+IN  GT Guatemala                    area=108889 verts=454
+out GG Guernsey                     area=78 verts=59
+IN  GN Guinea                       area=245857 verts=348
+IN  GW Guinea-Bissau                area=36125 verts=155
+IN  GY Guyana                       area=214969 verts=287
+IN  HT Haiti                        area=27750 verts=650
+out HM Heard Island and McDonald Islands area=412 verts=54
+IN  HN Honduras                     area=112492 verts=207
+out HK Hong Kong                    area=1104 verts=397
+IN  HU Hungary                      area=93028 verts=214
+IN  IS Iceland                      area=103000 verts=453
+IN  IN India                        area=3287263 verts=1518
+IN  ID Indonesia                    area=1904569 verts=3717
+IN  IR Iran                         area=1648195 verts=605
+IN  IQ Iraq                         area=438317 verts=233
+IN  IE Ireland                      area=70273 verts=315
+out IM Isle of Man                  area=572 verts=73
+IN  IL Israel                       area=21937 verts=406
+IN  IT Italy                        area=301336 verts=614
+IN  CI Ivory Coast                  area=322463 verts=294
+IN  JM Jamaica                      area=10991 verts=253
+IN  JP Japan                        area=377930 verts=1090
+out JE Jersey                       area=116 verts=47
+IN  JO Jordan                       area=89342 verts=350
+IN  KZ Kazakhstan                   area=2724900 verts=1140
+IN  KE Kenya                        area=580367 verts=225
+out KI Kiribati                     area=811 verts=212
+IN  KW Kuwait                       area=17818 verts=240
+IN  KG Kyrgyzstan                   area=199951 verts=388
+IN  LA Laos                         area=236800 verts=390
+IN  LV Latvia                       area=64559 verts=140
+IN  LB Lebanon                      area=10452 verts=304
+IN  LS Lesotho                      area=30355 verts=319
+IN  LR Liberia                      area=111369 verts=139
+IN  LY Libya                        area=1759540 verts=256
+out LI Liechtenstein                area=160 verts=29
+IN  LT Lithuania                    area=65300 verts=155
+IN  LU Luxembourg                   area=2586 verts=196
+out MO Macau                        area=30 verts=82
+IN  MG Madagascar                   area=587041 verts=266
+IN  MW Malawi                       area=118484 verts=245
+IN  MY Malaysia                     area=330803 verts=509
+out MV Maldives                     area=300 verts=977
+IN  ML Mali                         area=1240192 verts=474
+out MT Malta                        area=316 verts=55
+out MH Marshall Islands             area=181 verts=199
+out MQ Martinique                   area=1128 verts=133
+IN  MR Mauritania                   area=1030700 verts=321
+out MU Mauritius                    area=2040 verts=83
+out YT Mayotte                      area=374 verts=90
+IN  MX Mexico                       area=1964375 verts=1013
+out FM Micronesia                   area=702 verts=253
+IN  MD Moldova                      area=33847 verts=149
+out MC Monaco                       area=2 verts=12
+IN  MN Mongolia                     area=1564110 verts=736
+IN  ME Montenegro                   area=13812 verts=353
+out MS Montserrat                   area=102 verts=23
+IN  MA Morocco                      area=446550 verts=367
+IN  MZ Mozambique                   area=801590 verts=469
+IN  MM Myanmar                      area=676578 verts=842
+IN  NA Namibia                      area=825615 verts=235
+out NR Nauru                        area=21 verts=8
+IN  NP Nepal                        area=147181 verts=202
+IN  NL Netherlands                  area=41865 verts=234
+IN  NC New Caledonia                area=18575 verts=127
+IN  NZ New Zealand                  area=268838 verts=719
+IN  NI Nicaragua                    area=130373 verts=176
+IN  NE Niger                        area=1267000 verts=254
+IN  NG Nigeria                      area=923768 verts=364
+out NU Niue                         area=260 verts=36
+out NF Norfolk Island               area=36 verts=26
+IN  KP North Korea                  area=120538 verts=257
+IN  MK North Macedonia              area=25713 verts=358
+out MP Northern Mariana Islands     area=464 verts=183
+IN  NO Norway                       area=386224 verts=1397
+IN  OM Oman                         area=309500 verts=243
+IN  PK Pakistan                     area=796095 verts=571
+out PW Palau                        area=459 verts=164
+out PS Palestine                    area=6220 verts=179
+IN  PA Panama                       area=75417 verts=246
+IN  PG Papua New Guinea             area=462840 verts=766
+IN  PY Paraguay                     area=406752 verts=257
+IN  PE Peru                         area=1285216 verts=588
+IN  PH Philippines                  area=342353 verts=1238
+out PN Pitcairn Islands             area=47 verts=36
+IN  PL Poland                       area=312679 verts=316
+IN  PT Portugal                     area=92090 verts=186
+out PR Puerto Rico                  area=8870 verts=303
+IN  QA Qatar                        area=11586 verts=241
+IN  CG Republic of the Congo        area=342000 verts=323
+out RE Réunion                      area=2511 verts=84
+IN  RO Romania                      area=238391 verts=274
+IN  RU Russia                       area=17098246 verts=7124
+IN  RW Rwanda                       area=26338 verts=320
+out BL Saint Barthélemy             area=21 verts=11
+out SH Saint Helena, Ascension and Tristan da Cunha area=394 verts=28
+out KN Saint Kitts and Nevis        area=261 verts=43
+out LC Saint Lucia                  area=616 verts=50
+out MF Saint Martin                 area=53 verts=22
+out PM Saint Pierre and Miquelon    area=242 verts=82
+out VC Saint Vincent and the Grenadines area=389 verts=83
+out WS Samoa                        area=2842 verts=132
+out SM San Marino                   area=61 verts=19
+out ST São Tomé and Príncipe        area=964 verts=96
+IN  SA Saudi Arabia                 area=2149690 verts=436
+IN  SN Senegal                      area=196722 verts=243
+IN  RS Serbia                       area=77589 verts=267
+out SC Seychelles                   area=452 verts=262
+IN  SL Sierra Leone                 area=71740 verts=126
+out SG Singapore                    area=710 verts=216
+out SX Sint Maarten                 area=34 verts=7
+IN  SK Slovakia                     area=49037 verts=145
+IN  SI Slovenia                     area=20273 verts=132
+IN  SB Solomon Islands              area=28896 verts=335
+IN  SO Somalia                      area=637657 verts=143
+IN  ZA South Africa                 area=1221037 verts=432
+out GS South Georgia                area=3903 verts=460
+IN  KR South Korea                  area=100210 verts=260
+IN  SS South Sudan                  area=619745 verts=325
+IN  ES Spain                        area=505992 verts=444
+IN  LK Sri Lanka                    area=65610 verts=803
+IN  SD Sudan                        area=1886068 verts=446
+IN  SR Suriname                     area=163820 verts=184
+IN  SJ Svalbard and Jan Mayen       area=61399 verts=2964
+IN  SE Sweden                       area=450295 verts=593
+IN  CH Switzerland                  area=41284 verts=187
+IN  SY Syria                        area=185180 verts=170
+IN  TW Taiwan                       area=36197 verts=558
+IN  TJ Tajikistan                   area=143100 verts=369
+IN  TZ Tanzania                     area=947303 verts=376
+IN  TH Thailand                     area=513120 verts=578
+IN  TL Timor-Leste                  area=14874 verts=278
+IN  TG Togo                         area=56785 verts=130
+out TO Tonga                        area=747 verts=211
+IN  TT Trinidad and Tobago          area=5130 verts=192
+IN  TN Tunisia                      area=163610 verts=186
+IN  TR Turkey                       area=783562 verts=562
+IN  TM Turkmenistan                 area=488100 verts=433
+out TC Turks and Caicos Islands     area=948 verts=212
+out TV Tuvalu                       area=26 verts=66
+IN  UG Uganda                       area=241550 verts=180
+IN  UA Ukraine                      area=603550 verts=636
+IN  AE United Arab Emirates         area=83600 verts=183
+IN  GB United Kingdom               area=244376 verts=986
+IN  US United States                area=9525067 verts=5319
+out UM United States Minor Outlying Islands area=34 verts=23
+out VI United States Virgin Islands area=347 verts=71
+IN  UY Uruguay                      area=181034 verts=143
+IN  UZ Uzbekistan                   area=447400 verts=584
+IN  VU Vanuatu                      area=12189 verts=186
+out VA Vatican City                 area=0 verts=92
+IN  VE Venezuela                    area=916445 verts=567
+IN  VN Vietnam                      area=331212 verts=613
+out WF Wallis and Futuna            area=142 verts=38
+IN  EH Western Sahara               area=266000 verts=228
+IN  YE Yemen                        area=527968 verts=225
+IN  ZM Zambia                       area=752612 verts=376
+IN  ZW Zimbabwe                     area=390757 verts=169

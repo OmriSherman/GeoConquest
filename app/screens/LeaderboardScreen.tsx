@@ -79,12 +79,6 @@ const DAILY_CHALLENGES: { labelKey: string; key: string; metricLabelKey: string;
   { labelKey: 'leaderboard.highestAccuracy', key: 'accuracy', metricLabelKey: 'leaderboard.metricAccuracy', format: v => v.toFixed(1) + '%' },
 ];
 
-function getTodayChallenge() {
-  const start = Date.UTC(2024, 0, 1);
-  const dayIndex = Math.floor((Date.now() - start) / 86_400_000);
-  return DAILY_CHALLENGES[dayIndex % DAILY_CHALLENGES.length];
-}
-
 function getWeekChallenge() {
   const start = Date.UTC(2024, 0, 1);
   const monday = new Date();
@@ -101,7 +95,7 @@ const ALLTIME_CATEGORIES: { key: 'xp' | 'land' | 'quizzes' | 'avatars'; labelKey
   { key: 'avatars', labelKey: 'leaderboard.catAvatars', metricLabelKey: 'leaderboard.catAvatars',     getValue: e => e.avatar_count ?? 0,    format: v => v.toString() },
 ];
 const DAILY_WINNER_POPUP_KEY_PREFIX = '@daily_winner_reward_popup_seen:';
-const DAILY_REFRESH_INTERVAL_MS = 60 * 60 * 1000; // 1 hour
+const DAILY_REFRESH_INTERVAL_MS = 60 * 60 * 1000; // 1 hour (weekly board refresh)
 const ALLTIME_REFRESH_INTERVAL_MS = 12 * 60 * 60 * 1000; // 12 hours
 const LEADERBOARD_PAGE_SIZE = 10;
 
@@ -166,7 +160,7 @@ export default function LeaderboardScreen() {
   const { user, profile } = useAuth();
   const navigation = useNavigation<any>();
   const { showAlert } = useAlert();
-  const [leaderboardType, setLeaderboardType] = useState<'alltime' | 'daily' | 'weekly'>('daily');
+  const [leaderboardType, setLeaderboardType] = useState<'alltime' | 'weekly'>('weekly');
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
   const [dailyXpEntries, setDailyXpEntries] = useState<(LeaderboardEntry & { daily_xp: number })[]>([]);
   const [visibleCount, setVisibleCount] = useState(LEADERBOARD_PAGE_SIZE);
@@ -233,11 +227,7 @@ export default function LeaderboardScreen() {
   // Countdown — daily to UTC midnight, all-time to next 15-min UTC mark
   useEffect(() => {
     function compute(): number {
-      if (leaderboardType === 'daily') {
-        const now = new Date();
-        const midnight = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
-        return Math.max(0, Math.floor((midnight.getTime() - Date.now()) / 1000));
-      } else if (leaderboardType === 'weekly') {
+      if (leaderboardType === 'weekly') {
         const now = new Date();
         const daysUntilMonday = now.getUTCDay() === 0 ? 1 : 8 - now.getUTCDay();
         const nextMonday = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + daysUntilMonday));
@@ -354,10 +344,8 @@ export default function LeaderboardScreen() {
   async function loadChallengeLeaderboard() {
     setLoading(true);
     try {
-      const { data: awardData, error: awardError } = leaderboardType === 'daily'
-        ? await supabase.rpc('award_daily_leaderboard_winner')
-        : leaderboardType === 'weekly'
-          ? await supabase.rpc('award_weekly_leaderboard_rewards')
+      const { data: awardData, error: awardError } = leaderboardType === 'weekly'
+        ? await supabase.rpc('award_weekly_leaderboard_rewards')
         : { data: null, error: null };
       if (awardError) {
         console.warn('Failed to award leaderboard reward:', awardError.message);
@@ -408,7 +396,7 @@ export default function LeaderboardScreen() {
         areaTotal[row.user_id] = (areaTotal[row.user_id] || 0) + ((areaMap as Record<string, number>)[row.country_code] || 0);
       }
 
-      const todayChallenge = leaderboardType === 'weekly' ? getWeekChallenge() : getTodayChallenge();
+      const todayChallenge = getWeekChallenge();
       const dailyXpMap: Record<string, number> = {};
       const metricMap: Record<string, number> = {};
 
@@ -602,7 +590,7 @@ export default function LeaderboardScreen() {
             </Text>
             <AnalogCountdownClock
               remainingSeconds={leaderboardRemainingSeconds}
-              totalSeconds={leaderboardType === 'daily' ? 86400 : leaderboardType === 'weekly' ? 604800 : 900}
+              totalSeconds={leaderboardType === 'weekly' ? 604800 : 900}
               format={leaderboardType === 'alltime' ? 'mm:ss' : 'hh:mm:ss'}
               size={46}
               color="#FFD700"
@@ -615,13 +603,13 @@ export default function LeaderboardScreen() {
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <Text style={{ color: '#888', fontSize: 10, fontWeight: '600' }}>{leaderboardType === 'weekly' ? t('leaderboard.thisWeeksChallenge') : t('leaderboard.todaysChallenge')}</Text>
-                {(leaderboardType === 'weekly' ? getWeekChallenge() : getTodayChallenge()).key === 'xp' ? (
+                {getWeekChallenge().key === 'xp' ? (
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                     <Text style={{ color: '#FFD700', fontSize: 10, fontWeight: '700' }}>{t('leaderboard.mostXP').replace(/\s*XP\s*/i, ' ')}</Text>
                     <XpIcon size={12} />
                   </View>
                 ) : (
-                  <Text style={{ color: '#FFD700', fontSize: 10, fontWeight: '700' }}>{t((leaderboardType === 'weekly' ? getWeekChallenge() : getTodayChallenge()).labelKey)}</Text>
+                  <Text style={{ color: '#FFD700', fontSize: 10, fontWeight: '700' }}>{t(getWeekChallenge().labelKey)}</Text>
                 )}
               </View>
               <TouchableOpacity onPress={() => setShowRewardsModal(true)}>
@@ -637,15 +625,6 @@ export default function LeaderboardScreen() {
 
       {/* Tab switcher */}
       <View style={styles.tabRow}>
-        <TouchableOpacity
-          style={[styles.tab, leaderboardType === 'daily' && styles.tabActive]}
-          onPress={() => {
-            setLeaderboardType('daily');
-            setSearchQuery('');
-          }}
-        >
-          <Text style={[styles.tabText, leaderboardType === 'daily' && styles.tabTextActive]}>{t('leaderboard.daily')}</Text>
-        </TouchableOpacity>
         <TouchableOpacity
           style={[styles.tab, leaderboardType === 'weekly' && styles.tabActive]}
           onPress={() => { setLeaderboardType('weekly'); setSearchQuery(''); }}
@@ -731,7 +710,7 @@ export default function LeaderboardScreen() {
           const conquestPct = (item.conquest_pct ?? 0) as number;
           const levelInfo = getLevelInfo(item.xp ?? 0);
           const isDailyBoard = leaderboardType !== 'alltime';
-          const todayChallenge = leaderboardType === 'weekly' ? getWeekChallenge() : getTodayChallenge();
+          const todayChallenge = getWeekChallenge();
           const metricVal = (item as any).metric_value ?? (item as any).daily_xp ?? 0;
           const primaryMetric = isDailyBoard
             ? todayChallenge.format(metricVal)
@@ -815,7 +794,7 @@ export default function LeaderboardScreen() {
       <Modal visible={showRewardsModal} animationType="fade" transparent statusBarTranslucent onRequestClose={() => setShowRewardsModal(false)}>
         <TouchableOpacity style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center' }} activeOpacity={1} onPress={() => setShowRewardsModal(false)}>
           <View style={{ backgroundColor: '#12122a', borderRadius: 16, borderWidth: 1, borderColor: '#2a2a4e', padding: 20, width: 280 }} onStartShouldSetResponder={() => true}>
-            <Text style={{ color: '#fff', fontSize: 16, fontWeight: '700', textAlign: 'center', marginBottom: 16 }}>{leaderboardType === 'weekly' ? t('leaderboard.weeklyChallengeRewards') : t('leaderboard.dailyChallengeRewards')}</Text>
+            <Text style={{ color: '#fff', fontSize: 16, fontWeight: '700', textAlign: 'center', marginBottom: 16 }}>{t('leaderboard.weeklyChallengeRewards')}</Text>
             {(leaderboardType === 'weekly' ? [
               { rank: '#1', gold: '9,000', tickets: 15 }, { rank: '#2', gold: '6,000', tickets: 12 },
               { rank: '#3', gold: '4,500', tickets: 9 }, { rank: '#4', gold: '3,000', tickets: 6 }, { rank: '#5', gold: '3,000', tickets: 6 },

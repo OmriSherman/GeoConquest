@@ -323,6 +323,11 @@ export default function AppNavigator() {
                   options={{ presentation: 'modal', headerShown: false }}
                 />
                 <RootStack.Screen
+                  name="DailyChallenge"
+                  component={DailyChallengeScreen}
+                  options={{ headerShown: false }}
+                />
+                <RootStack.Screen
                   name="MythicChest"
                   component={MythicChestScreen}
                   options={{ presentation: 'modal', headerShown: false }}
