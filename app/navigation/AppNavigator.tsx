@@ -33,7 +33,7 @@ import {
 import LoginScreen from '../screens/LoginScreen';
 import SignUpScreen from '../screens/SignUpScreen';
 import OnboardingScreen from '../screens/OnboardingScreen';
-import HomeScreen from '../screens/HomeScreen';
+import PassportScreen from '../screens/PassportScreen';
 import QuizMenuScreen from '../screens/QuizMenuScreen';
 import FlagQuizScreen from '../screens/FlagQuizScreen';
 import ShapeQuizScreen from '../screens/ShapeQuizScreen';
@@ -50,7 +50,6 @@ import QuizResultsScreen from '../screens/QuizResultsScreen';
 import ShopScreen from '../screens/ShopScreen';
 import GoldShopScreen from '../screens/GoldShopScreen';
 import LeaderboardScreen from '../screens/LeaderboardScreen';
-import AchievementsScreen from '../screens/AchievementsScreen';
 import PremiumScreen from '../screens/PremiumScreen';
 import MythicChestScreen from '../screens/MythicChestScreen';
 import QuestToastBanner from '../components/QuestToastBanner';
@@ -183,10 +182,10 @@ function MainNavigator() {
       }}
     >
       <MainTab.Screen
-        name="Home"
-        component={HomeScreen}
+        name="Passport"
+        component={PassportScreen}
         options={{
-          tabBarLabel: t('tabs.home'),
+          tabBarLabel: t('tabs.passport'),
           tabBarIcon: ({ focused }) => <TabIcon source={require('../../assets/avatars/castle.png')} focused={focused} />,
         }}
       />
@@ -212,14 +211,6 @@ function MainNavigator() {
         options={{
           tabBarLabel: t('tabs.leaderboard'),
           tabBarIcon: ({ focused }) => <TabIcon source={require('../../assets/avatars/trophy.png')} focused={focused} />,
-        }}
-      />
-      <MainTab.Screen
-        name="Achievements"
-        component={AchievementsScreen}
-        options={{
-          tabBarLabel: t('tabs.quests'),
-          tabBarIcon: ({ focused }) => <TabIcon source={require('../../assets/avatars/war_medal.png')} focused={focused} />,
         }}
       />
     </MainTab.Navigator>
@@ -344,8 +335,8 @@ export default function AppNavigator() {
                 if (navigationRef.isReady()) {
                   navigationRef.dispatch(
                     CommonActions.navigate({
-                      name: 'Achievements',
-                      params: hid ? { highlightId: hid } : {},
+                      name: 'Passport',
+                      params: hid ? { tab: 'quests', highlightId: hid } : { tab: 'quests' },
                     })
                   );
                 }

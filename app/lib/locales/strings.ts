@@ -1621,3 +1621,53 @@ _ensureSection('hi', 'compass', {"tile":"कम्पास","title":"कम्�
 _ensureSection('zh-Hans', 'compass', {"tile":"指南针","title":"指南针测验","subtitle":"将箭头指向目标国家。瞄得越准，每轮奖励越高。","loading":"正在准备地图…","prompt":"%{target}在哪个方向？","fromLine":"从%{from}出发","confirm":"确认","hint":"在表盘上拖动来瞄准","offBy":"你偏差了%{deg}°","bullseye":"正中靶心！","perfect":"好球！","close":"很接近！","miss":"偏差太大","noAnswer":"时间到","next":"下一题","finish":"完成","lockedTitle":"指南针测验已锁定","dirs":"北,东,南,西","tierBullseye":"靶心","tierGood":"不错","tierClose":"接近","tierMiss":"偏离"});
 _ensureSection('he', 'compass', {"tile":"מצפן","title":"חידון מצפן","subtitle":"כוון את החץ אל המדינה המבוקשת. ככל שתכוון מדויק יותר, הפרס בכל סיבוב גדול יותר.","loading":"מכין את המפה…","prompt":"באיזה כיוון נמצאת %{target}?","fromLine":"נקודת המוצא: %{from}","confirm":"אישור","hint":"גרור על המצפן כדי לכוון","offBy":"טעית ב-%{deg}°","bullseye":"בול!","perfect":"כל הכבוד!","close":"קרוב!","miss":"רחוק מדי","noAnswer":"הזמן נגמר","next":"הבא","finish":"סיום","lockedTitle":"חידון המצפן נעול","dirs":"צ,מז,ד,מע","tierBullseye":"בול","tierGood":"טוב","tierClose":"קרוב","tierMiss":"החטאה"});
 _ensureSection('ar', 'compass', {"tile":"البوصلة","title":"اختبار البوصلة","subtitle":"وجّه السهم نحو الدولة المطلوبة. كلما كان التصويب أدق زادت المكافأة في كل جولة.","loading":"جارٍ تجهيز الخريطة…","prompt":"في أي اتجاه تقع %{target}؟","fromLine":"من %{from}","confirm":"تأكيد","hint":"اسحب على القرص للتصويب","offBy":"انحرفت بمقدار %{deg}°","bullseye":"إصابة في المركز!","perfect":"تصويبة رائعة!","close":"قريب!","miss":"بعيد جداً","noAnswer":"انتهى الوقت","next":"التالي","finish":"إنهاء","lockedTitle":"اختبار البوصلة مقفل","dirs":"ش,ق,ج,غ","tierBullseye":"المركز","tierGood":"جيد","tierClose":"قريب","tierMiss":"خطأ"});
+
+// Feature 4: Passport
+{
+  const P: Record<string, [string, string, string, string, string, string, string]> = {
+    // passport tab, main, stamps, quests, collection, wonders, comingSoon
+    en: ['Passport', 'Main', 'Stamps', 'Quests', 'Collection', 'Wonders', 'Coming soon'],
+    es: ['Pasaporte', 'Principal', 'Sellos', 'Misiones', 'Colección', 'Maravillas', 'Próximamente'],
+    fr: ['Passeport', 'Principal', 'Tampons', 'Quêtes', 'Collection', 'Merveilles', 'Bientôt disponible'],
+    hi: ['पासपोर्ट', 'मुख्य', 'स्टैम्प', 'क्वेस्ट', 'संग्रह', 'अजूबे', 'जल्द आ रहा है'],
+    'zh-Hans': ['护照', '主页', '印章', '任务', '收藏', '奇观', '即将推出'],
+    he: ['דרכון', 'ראשי', 'חותמות', 'משימות', 'אוסף', 'פלאים', 'בקרוב'],
+    ar: ['جواز السفر', 'الرئيسية', 'الأختام', 'المهام', 'المجموعة', 'العجائب', 'قريباً'],
+  };
+  for (const [loc, [tab, main, stamps, quests, collection, wonders, comingSoon]] of Object.entries(P)) {
+    const tr = translations[loc] as any;
+    tr.tabs.passport = tab;
+    tr.passport = { main, stamps, quests, collection, wonders, comingSoon };
+  }
+}
+
+// Feature 4: Passport stamps
+{
+  // stampCounter, stampFound, Africa, Americas, Asia, Europe, Oceania
+  const S: Record<string, [string, string, string, string, string, string, string]> = {
+    en: ['%{n} / %{total} · %{region} %{a} / %{b}', 'Stamp found!', 'Africa', 'Americas', 'Asia', 'Europe', 'Oceania'],
+    es: ['%{n} / %{total} · %{region} %{a} / %{b}', '¡Sello encontrado!', 'África', 'América', 'Asia', 'Europa', 'Oceanía'],
+    fr: ['%{n} / %{total} · %{region} %{a} / %{b}', 'Tampon trouvé !', 'Afrique', 'Amériques', 'Asie', 'Europe', 'Océanie'],
+    hi: ['%{n} / %{total} · %{region} %{a} / %{b}', 'स्टैम्प मिला!', 'अफ्रीका', 'अमेरिका', 'एशिया', 'यूरोप', 'ओशिनिया'],
+    'zh-Hans': ['%{n} / %{total} · %{region} %{a} / %{b}', '找到印章！', '非洲', '美洲', '亚洲', '欧洲', '大洋洲'],
+    he: ['%{n} / %{total} · %{region} %{a} / %{b}', 'נמצאה חותמת!', 'אפריקה', 'אמריקה', 'אסיה', 'אירופה', 'אוקיאניה'],
+    ar: ['%{n} / %{total} · %{region} %{a} / %{b}', 'تم العثور على ختم!', 'أفريقيا', 'الأمريكتان', 'آسيا', 'أوروبا', 'أوقيانوسيا'],
+  };
+  for (const [loc, [stampCounter, stampFound, Africa, Americas, Asia, Europe, Oceania]] of Object.entries(S)) {
+    Object.assign((translations[loc] as any).passport, { stampCounter, stampFound, region: { Africa, Americas, Asia, Europe, Oceania } });
+  }
+}
+
+// Feature 4: stamp drop overlay
+{
+  const D: Record<string, [string, string]> = {
+    en: ['NEW STAMP COLLECTED', 'Tap anywhere to continue'],
+    es: ['NUEVO SELLO CONSEGUIDO', 'Toca en cualquier lugar para continuar'],
+    fr: ['NOUVEAU TAMPON OBTENU', "Appuyez n'importe où pour continuer"],
+    hi: ['नया स्टैम्प मिला', 'जारी रखने के लिए कहीं भी टैप करें'],
+    'zh-Hans': ['获得新印章', '点击任意处继续'],
+    he: ['חותמת חדשה נאספה', 'הקש בכל מקום להמשך'],
+    ar: ['تم جمع ختم جديد', 'انقر في أي مكان للمتابعة'],
+  };
+  for (const [loc, [newStamp, tapToContinue]] of Object.entries(D)) Object.assign((translations[loc] as any).passport, { newStamp, tapToContinue });
+}

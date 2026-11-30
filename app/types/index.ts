@@ -135,11 +135,10 @@ export type AuthStackParamList = {
 };
 
 export type MainTabParamList = {
-  Home: undefined;
+  Passport: { tab?: 'main' | 'stamps' | 'quests' | 'collection' | 'wonders'; highlightId?: string } | undefined;
   Quizzes: undefined;
   Shop: undefined;
   Leaderboard: undefined;
-  Achievements: undefined;
 };
 
 export type QuizStackParamList = {
@@ -163,7 +162,7 @@ export type QuizStackParamList = {
     elapsedSeconds?: number;
     rewardMultiplier?: number;
     serverExtra?: Record<string, number | string>; // mode facts the server needs (trail lives, millionaire outcome, draw ratings, ...)
-    answers?: { c: string; ok: boolean }[]; // per-question log (standard modes) for Daily Quests
+    answers?: { c: string; ok: boolean; t?: number }[]; // per-question log (standard modes) for Daily Quests
     comboExtra?: number; // sum over correct answers of (streak - 1); the server uses it for the combo bonus
     tierAccent?: string;
     tierLabel?: string;

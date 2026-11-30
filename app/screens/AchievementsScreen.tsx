@@ -840,7 +840,7 @@ const styles = StyleSheet.create({
   },
   commanderBannerText: { color: '#FFD700', fontWeight: 'bold', fontSize: 13 },
   center: { flex: 1, backgroundColor: '#0a0a1a', justifyContent: 'center', alignItems: 'center' },
-  content: { padding: 12, paddingTop: 50, paddingBottom: 40 },
+  content: { padding: 12, paddingTop: 8, paddingBottom: 40 },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',

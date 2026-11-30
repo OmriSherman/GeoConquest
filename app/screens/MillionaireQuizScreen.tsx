@@ -1,3 +1,4 @@
+import { useStampDrop } from '../lib/useStampDrop';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -168,6 +169,7 @@ export default function MillionaireQuizScreen({ navigation }: Props) {
   const questionsRef = useRef<MillionaireQuestion[]>([]);
   const autoAdvanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const quizStartRef = useRef<number>(0);
+  const stamps = useStampDrop((ms) => { quizStartRef.current += ms; }); // stamp moment pauses the elapsed clock (answer countdown is already stopped after answering)
   const breathAnim = useRef(new Animated.Value(1)).current;
 
   // Tab navigation guard — intercept bottom-tab presses while quiz is active
@@ -465,6 +467,7 @@ export default function MillionaireQuizScreen({ navigation }: Props) {
     const question = questionsRef.current[currentIndexRef.current];
     if (!question) return;
     const isCorrect = selectedIndex === question.correctIndex;
+    if (isCorrect) stamps.onCorrect(question.subjectCountry.cca2);
 
     setButtonStates(
       question.options.map((_, i) => {
@@ -486,7 +489,7 @@ export default function MillionaireQuizScreen({ navigation }: Props) {
         return;
       }
 
-      autoAdvanceTimer.current = setTimeout(afterCorrectAnswer, AUTO_ADVANCE_DELAY_MS);
+      autoAdvanceTimer.current = setTimeout(() => stamps.afterStamp(afterCorrectAnswer), AUTO_ADVANCE_DELAY_MS);
     } else {
       playWrong();
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -536,7 +539,7 @@ export default function MillionaireQuizScreen({ navigation }: Props) {
 
   function skipToNext() {
     if (!answered || gameOver || showWin || showWalkOrContinue) return;
-    afterCorrectAnswer();
+    stamps.afterStamp(afterCorrectAnswer, true);
   }
 
   // ── Walk-or-continue checkpoint ────────────────────────────────────────────
@@ -624,6 +627,7 @@ export default function MillionaireQuizScreen({ navigation }: Props) {
 
   return (
     <View style={styles.container}>
+      {stamps.overlay}
       {/* Timer bar — stays visible (frozen) after answering */}
       {!gameOver && !showWin && (
         <View style={styles.timerContainer}>

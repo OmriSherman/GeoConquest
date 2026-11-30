@@ -1,3 +1,4 @@
+import { useStampDrop } from '../lib/useStampDrop';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Animated,
@@ -57,7 +58,10 @@ type Phase = 'loading' | 'ready' | 'playing';
 type BtnState = 'default' | 'correct' | 'wrong' | 'disabled' | 'hovered';
 type AnswerVisual = 'text' | 'flag' | 'shape';
 
+let lastSubjectCca2 = ''; // ponytail: set by buildQuestion so every question type can name its subject without touching 17 returns
+
 interface GQuestion {
+  stampCca2?: string;
   type: QType;
   prompt: string;
   options: string[];
@@ -170,6 +174,7 @@ function buildQuestion(
 
   const subject = pool[Math.floor(Math.random() * pool.length)];
   used.add(subject.cca2);
+  lastSubjectCca2 = subject.cca2;
 
   const baseTypes: QType[] = ['flag', 'capital', 'borders', 'shape'];
   const t2Types: QType[] = [
@@ -439,6 +444,7 @@ export default function GauntletScreen({ navigation }: Props) {
   const urgencyTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const totalGoldEarnedRef = useRef(0);
   const startTimeRef = useRef(Date.now());
+  const stamps = useStampDrop((ms) => { startTimeRef.current += ms; }, 0);
   const pausedFractionRef = useRef(1);
 
   // Drop zone refs for hit testing
@@ -775,6 +781,7 @@ export default function GauntletScreen({ navigation }: Props) {
   function beginRound(r: number) {
     const q = buildQuestion(r, usedRef.current, allCountriesRef.current, cca3MapRef.current, scoreRef.current);
     if (!q) { usedRef.current = new Set(); beginRound(r); return; }
+    q.stampCca2 = lastSubjectCca2;
 
     answerFade.setValue(0);
 
@@ -804,7 +811,7 @@ export default function GauntletScreen({ navigation }: Props) {
 
   function queueNextRound(delayMs: number) {
     const nextRound = roundRef.current + 1;
-    setTimeout(() => beginRound(nextRound), delayMs);
+    setTimeout(() => stamps.afterStamp(() => beginRound(nextRound)), delayMs);
   }
 
   function handleAnswer(index: number) {
@@ -826,6 +833,7 @@ export default function GauntletScreen({ navigation }: Props) {
       setScore(newScore);
 
       playDingStreak(newScore);
+      if (q.stampCca2) stamps.onCorrect(q.stampCca2);
       triggerCorrectEffects();
 
       const reward = q.gold + phaseBonus(newScore);
@@ -959,6 +967,7 @@ export default function GauntletScreen({ navigation }: Props) {
 
   return (
     <View style={[styles.container, { paddingTop: insets.top, backgroundColor: tier.bg }]}>
+      {stamps.overlay}
       <TierBackground key={tier.label} tierLabel={tier.label as TierLabel} />
 
       {/* ── Header ──────────────────────────────────────────────────────── */}

@@ -23,14 +23,17 @@ import { useAlert } from '../context/AlertContext';
 import { useGame } from '../context/GameContext';
 import { fetchCountries } from '../lib/countryData';
 import { supabase } from '../lib/supabase';
-import { Country, LeaderboardEntry } from '../types';
+import { Country } from '../types';
 import { ACHIEVEMENTS_DATA } from '../lib/achievementsData';
 import { CUSTOM_AVATARS } from '../lib/avatarData';
 import GoldDisplay from '../components/GoldDisplay';
 import WorldMapView from '../components/WorldMapView';
 import GoldShopScreen from './GoldShopScreen';
 import AvatarDisplay from '../components/AvatarDisplay';
-import ActivityTicker from '../components/ActivityTicker';
+import DailyQuestsCard from '../components/DailyQuestsCard';
+import DailyRewardModal from '../components/DailyRewardModal';
+import AchievementsScreen from './AchievementsScreen';
+import StampsView from '../components/StampsView';
 import XpRingDisplay from '../components/XpRingDisplay';
 import { XpAmount } from '../components/XpIcon';
 import { getLevelInfo } from '../lib/xpSystem';
@@ -49,7 +52,10 @@ const WORLD_LAND_AREA = 150_000_000; // km²
 const TOTAL_QUESTS = ACHIEVEMENTS_DATA.length;
 const TOTAL_AVATARS = CUSTOM_AVATARS.length;
 
-export default function HomeScreen({ navigation }: any) {
+type PassportTab = 'main' | 'stamps' | 'quests' | 'collection' | 'wonders';
+const PASSPORT_TABS: PassportTab[] = ['main', 'stamps', 'quests', 'collection', 'wonders'];
+
+export default function PassportScreen({ navigation, route }: any) {
   const { profile, signOut, user, shareReferralLink } = useAuth();
   const { ownedCountries } = useGame();
   const { showAlert } = useAlert();
@@ -95,7 +101,9 @@ export default function HomeScreen({ navigation }: any) {
   }
 
   const [allCountries, setAllCountries] = useState<Country[]>([]);
-  const [topPlayers, setTopPlayers] = useState<LeaderboardEntry[]>([]);
+  const [tab, setTab] = useState<PassportTab>('main');
+  const [chestRequest, setChestRequest] = useState(0);
+  const [questsRefresh, setQuestsRefresh] = useState(0);
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [showLanguageMenu, setShowLanguageMenu] = useState(false);
   const [showGoldShop, setShowGoldShop] = useState(false);
@@ -208,52 +216,18 @@ export default function HomeScreen({ navigation }: any) {
     fetchCounts();
   }, [fetchCounts]);
 
+  useEffect(() => {
+    const target = route?.params?.tab as PassportTab | undefined;
+    if (!target) return;
+    setTab(target);
+    navigation.setParams({ tab: undefined });
+  }, [route?.params?.tab]);
+
   useFocusEffect(
     React.useCallback(() => {
       fetchCounts();
     }, [fetchCounts])
   );
-
-  // Refresh mini-leaderboard whenever the current user's avatar changes
-  useEffect(() => {
-    loadTopPlayers();
-  }, [profile?.id, profile?.avatar_emoji, profile?.avatar_flag]);
-
-  async function loadTopPlayers() {
-    try {
-      let { data: profiles, error: profileErr } = await supabase
-        .from('profiles')
-        .select('id, username, avatar_emoji, avatar_flag, xp');
-
-      if (profileErr) {
-        const fallback = await supabase.from('profiles').select('id, username');
-        profiles = (fallback.data || []).map((p: any) => ({
-          ...p,
-          avatar_emoji: '🧑',
-          avatar_flag: '🏳️',
-          xp: 0,
-        }));
-      }
-      if (!profiles) return;
-
-      const leaderboard: LeaderboardEntry[] = profiles
-        .map((p) => {
-          return {
-            id: p.id,
-            username: p.username,
-            avatar_emoji: p.avatar_emoji || 'png_explorer_male',
-            avatar_flag: p.avatar_flag || '🏴‍☠️',
-            xp: p.xp ?? 0,
-          };
-        })
-        .sort((a, b) => b.xp - a.xp)
-        .slice(0, 3);
-
-      setTopPlayers(leaderboard);
-    } catch (err) {
-      console.warn('Failed to load leaderboard:', err);
-    }
-  }
 
   const totalArea = allCountries.reduce((sum, c) => sum + (c.area || 0), 0);
   const ownedArea = allCountries
@@ -264,29 +238,50 @@ export default function HomeScreen({ navigation }: any) {
 
   return (
     <View style={styles.container}>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        {/* ── Compact Header ──────────────────────────────────────────────── */}
-        <View style={styles.header}>
-          <TouchableOpacity onPress={() => setShowUserMenu(true)} style={styles.userRow}>
-            {(() => {
-              const { level, xpIntoLevel, xpForNextLevel } = getLevelInfo(profile?.xp ?? 0);
-              return <XpRingDisplay level={level} xpCurrent={xpIntoLevel} xpMax={xpForNextLevel} size={38} isPremium={!!profile?.is_conquerer} />;
-            })()}
-            <Text style={styles.username} numberOfLines={1}>
-              {profile?.username ?? 'Explorer'}
-            </Text>
-            <AvatarDisplay
-              avatarId={profile?.avatar_emoji ?? 'png_explorer_male'}
-              avatarFlag={profile?.avatar_flag ?? undefined}
-              size={32}
-              isConqueror={profile?.is_conquerer}
-            />
-          </TouchableOpacity>
-          <TouchableOpacity onPress={() => setShowGoldShop(true)}>
-            <GoldDisplay />
-          </TouchableOpacity>
-        </View>
+      {/* ── Passport ID header ─────────────────────────────────────────── */}
+      <View style={styles.header}>
+        <TouchableOpacity onPress={() => setShowUserMenu(true)} style={styles.userRow}>
+          {(() => {
+            const { level, xpIntoLevel, xpForNextLevel } = getLevelInfo(profile?.xp ?? 0);
+            return <XpRingDisplay level={level} xpCurrent={xpIntoLevel} xpMax={xpForNextLevel} size={38} isPremium={!!profile?.is_conquerer} />;
+          })()}
+          <Text style={styles.username} numberOfLines={1}>
+            {profile?.username ?? 'Explorer'}
+          </Text>
+          <AvatarDisplay
+            avatarId={profile?.avatar_emoji ?? 'png_explorer_male'}
+            avatarFlag={profile?.avatar_flag ?? undefined}
+            size={32}
+            isConqueror={profile?.is_conquerer}
+          />
+        </TouchableOpacity>
+        <TouchableOpacity onPress={() => setShowGoldShop(true)}>
+          <GoldDisplay />
+        </TouchableOpacity>
+      </View>
 
+      {/* ── Sub-tabs ───────────────────────────────────────────────────── */}
+      <View style={styles.subTabBar}>
+        {PASSPORT_TABS.map((k) => (
+          <TouchableOpacity key={k} style={[styles.subTab, tab === k && styles.subTabActive]} onPress={() => setTab(k)}>
+            <Text style={[styles.subTabText, tab === k && styles.subTabTextActive]} numberOfLines={1} adjustsFontSizeToFit>
+              {t('passport.' + k)}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+
+      {tab === 'quests' && <AchievementsScreen />}
+      {tab === 'stamps' && <StampsView />}
+      {(tab === 'collection' || tab === 'wonders') && (
+        // ponytail: stubs until the Stamps / Collection / Wonders stages land
+        <View style={styles.stub}>
+          <Text style={styles.stubTitle}>{t('passport.' + tab)}</Text>
+          <Text style={styles.stubText}>{t('passport.comingSoon')}</Text>
+        </View>
+      )}
+      {tab === 'main' && (
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         {/* World Map */}
         <ViewShot ref={mapCaptureRef} style={styles.mapSection}>
           <View style={styles.mapHeader}>
@@ -310,6 +305,7 @@ export default function HomeScreen({ navigation }: any) {
           <WorldMapView ownedCountries={ownedCountries} height={260} showNames={showMapNames} resetKey={mapResetKey} />
         </ViewShot>
 
+        <DailyQuestsCard refreshKey={questsRefresh} onOpenChest={() => setChestRequest(n => n + 1)} />
         <DailyChallengeCard />
 
         {/* Progress bar */}
@@ -337,7 +333,6 @@ export default function HomeScreen({ navigation }: any) {
           </View>
         </View>
 
-        {/* Quests + Avatars + Quizzes row */}
         <View style={styles.statsRow}>
           <View style={styles.statCard}>
             <Text style={styles.statValueSmall} numberOfLines={1} adjustsFontSizeToFit>
@@ -358,50 +353,10 @@ export default function HomeScreen({ navigation }: any) {
             <Text style={styles.statLabel}>{t('home.quizzesDone')}</Text>
           </View>
         </View>
-
-        {/* Invite Friends */}
-        <TouchableOpacity style={styles.inviteButton} onPress={shareReferralLink}>
-          <Text style={styles.inviteText}>{t('home.invite')}</Text>
-        </TouchableOpacity>
-
-        {/* Activity Ticker */}
-        <ActivityTicker />
-
-        {/* Mini Leaderboard */}
-        <View style={styles.leaderboardSection}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <Image source={require('../../assets/avatars/trophy.png')} style={{ width: 18, height: 18 }} resizeMode="contain" />
-            <Text style={styles.sectionTitle}>{t('home.topExplorers')}</Text>
-          </View>
-          {topPlayers.length === 0 ? (
-            <Text style={styles.emptyText}>{t('home.loadingRankings')}</Text>
-          ) : (
-            topPlayers.map((entry, index) => {
-              const isMe = entry.id === user?.id;
-              const rankImage = index === 0
-                ? require('../../assets/avatars/gold_medal.png')
-                : index === 1
-                ? require('../../assets/avatars/silver_medal.png')
-                : require('../../assets/avatars/bronze_medal.png');
-              return (
-                <View key={entry.id} style={[styles.leaderRow, isMe && styles.leaderRowMe]}>
-                  <Image source={rankImage} style={[styles.leaderRank, { width: 22, height: 22 }]} resizeMode="contain" />
-                  <AvatarDisplay avatarId={entry.avatar_emoji} avatarFlag={entry.avatar_flag} size={30} />
-                  <Text style={[styles.leaderName, isMe && styles.leaderNameMe]} numberOfLines={1}>
-                    {entry.username}{isMe ? t('home.you') : ''}
-                  </Text>
-                  <XpAmount amount={entry.xp.toLocaleString()} iconSize={13} textStyle={[styles.leaderPct, styles.leaderPctTop]} />
-                </View>
-              );
-            })
-          )}
-        </View>
-
-        <View style={styles.poweredByRow}>
-          <Text style={styles.poweredByText}>Powered by BigBrainGlob</Text>
-          <Image source={require('../../assets/bbg_logo.png')} style={styles.poweredByLogo} resizeMode="contain" />
-        </View>
       </ScrollView>
+      )}
+
+      <DailyRewardModal openRequest={chestRequest} onClaimed={() => setQuestsRefresh(n => n + 1)} onShopPotions={() => navigation.getParent()?.navigate('Shop', { initialTab: 'upgrades' })} />
 
       {/* User Menu Modal */}
       <Modal visible={showUserMenu} transparent animationType="fade" onRequestClose={() => setShowUserMenu(false)}>
@@ -436,8 +391,8 @@ export default function HomeScreen({ navigation }: any) {
                   style={styles.menuItem}
                   onPress={() => { setShowUserMenu(false); navigation.getParent()?.navigate('Premium'); }}
                 >
-                  <View style={{ width: 72, alignItems: 'center' }}>
-                    <Image source={require('../../assets/avatars/conqueror.png')} style={{ width: 72, height: 72, marginVertical: -27 }} resizeMode="contain" />
+                  <View style={{ width: 44, alignItems: 'center' }}>
+                    <Image source={require('../../assets/avatars/conqueror.png')} style={{ width: 48, height: 48, marginVertical: -10 }} resizeMode="contain" />
                   </View>
                   <Text style={[styles.menuItemText, { color: '#9B59B6' }]}>{t('home.becomeConqueror')}</Text>
                 </TouchableOpacity>
@@ -453,32 +408,39 @@ export default function HomeScreen({ navigation }: any) {
                     else RevenueCatUI?.presentCustomerCenter?.();
                   }}
                 >
-                  <View style={{ width: 72, alignItems: 'center' }}>
-                    <Image source={require('../../assets/avatars/settings_wheel.png')} style={{ width: 32, height: 32 }} resizeMode="contain" />
+                  <View style={{ width: 44, alignItems: 'center' }}>
+                    <Image source={require('../../assets/avatars/settings_wheel.png')} style={{ width: 24, height: 24 }} resizeMode="contain" />
                   </View>
                   <Text style={[styles.menuItemText, { color: '#9B59B6' }]}>{t('home.manageSubscription')}</Text>
                 </TouchableOpacity>
                 <View style={styles.menuDivider} />
               </>
             )}
+            <TouchableOpacity style={styles.menuItem} onPress={() => { setShowUserMenu(false); shareReferralLink(); }}>
+              <View style={{ width: 44, alignItems: 'center' }}>
+                <Ionicons name="person-add-outline" size={22} color="#FFD700" />
+              </View>
+              <Text style={styles.menuItemText}>{t('home.invite')}</Text>
+            </TouchableOpacity>
+            <View style={styles.menuDivider} />
             <TouchableOpacity style={styles.menuItem} onPress={() => { setShowUserMenu(false); setShowLanguageMenu(true); }}>
-              <View style={{ width: 72, alignItems: 'center' }}>
-                <Image source={require('../../assets/avatars/language_translation.png')} style={{ width: 34, height: 34 }} resizeMode="contain" />
+              <View style={{ width: 44, alignItems: 'center' }}>
+                <Image source={require('../../assets/avatars/language_translation.png')} style={{ width: 24, height: 24 }} resizeMode="contain" />
               </View>
               <Text style={styles.menuItemText}>{t('menu.language')}</Text>
               <Text style={styles.menuLanguageValue}>{LOCALE_LABELS[getLocale()]}</Text>
             </TouchableOpacity>
             <View style={styles.menuDivider} />
             <TouchableOpacity style={styles.menuItem} onPress={() => { setShowUserMenu(false); signOut(); }}>
-              <View style={{ width: 72, alignItems: 'center' }}>
-                <Image source={require('../../assets/avatars/eyes.png')} style={{ width: 58, height: 58, marginVertical: -20 }} resizeMode="contain" />
+              <View style={{ width: 44, alignItems: 'center' }}>
+                <Image source={require('../../assets/avatars/eyes.png')} style={{ width: 38, height: 38, marginVertical: -8 }} resizeMode="contain" />
               </View>
               <Text style={styles.menuItemText}>{t('menu.signOut')}</Text>
             </TouchableOpacity>
             <View style={styles.menuDivider} />
             <TouchableOpacity style={styles.menuItem} onPress={handleDeleteAccount}>
-              <View style={{ width: 72, alignItems: 'center' }}>
-                <Image source={require('../../assets/avatars/skull.png')} style={{ width: 52, height: 52, marginVertical: -14 }} resizeMode="contain" />
+              <View style={{ width: 44, alignItems: 'center' }}>
+                <Image source={require('../../assets/avatars/skull.png')} style={{ width: 34, height: 34, marginVertical: -6 }} resizeMode="contain" />
               </View>
               <Text style={[styles.menuItemText, { color: '#ff4444' }]}>{t('menu.deleteAccount')}</Text>
             </TouchableOpacity>
@@ -560,6 +522,14 @@ export default function HomeScreen({ navigation }: any) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#0a0a1a' },
   content: { padding: 12, gap: 14, paddingBottom: 30 },
+  subTabBar: { flexDirection: 'row', gap: 6, paddingHorizontal: 12, paddingTop: 12, paddingBottom: 4 },
+  subTab: { flex: 1, paddingVertical: 8, paddingHorizontal: 4, borderRadius: 10, backgroundColor: '#1a1a2e', borderWidth: 1, borderColor: '#2a2a4e', alignItems: 'center' },
+  subTabActive: { backgroundColor: '#2a2410', borderColor: '#FFD700' },
+  subTabText: { color: '#888', fontSize: 12, fontWeight: '600' },
+  subTabTextActive: { color: '#FFD700' },
+  stub: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8 },
+  stubTitle: { color: '#fff', fontSize: 20, fontWeight: '700' },
+  stubText: { color: '#888', fontSize: 14 },
 
   // Compact header: avatar + name + country on left, gold on right
   header: {
@@ -567,6 +537,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     marginTop: 48,
+    paddingHorizontal: 12,
   },
   userRow: {
     flexDirection: 'row',

@@ -1,3 +1,4 @@
+import { useStampDrop } from '../lib/useStampDrop';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -163,10 +164,12 @@ export default function CompassQuizScreen({ navigation }: Props) {
   const fullRef = useRef(0);
   const partialRef = useRef(0);
   const bullRef = useRef(0);
+  const errSumRef = useRef(0); // total angle error over the rounds (no answer = 180), for the Weekly Compass Precision format
   const goldRef = useRef(0);
   const comboRef = useRef(0);
   const comboExtraRef = useRef(0);
   const startRef = useRef(0);
+  const stamps = useStampDrop((ms) => { startRef.current += ms; }, 0);
   const readyRef = useRef(false);
   readyRef.current = ready;
   const allowLeaveRef = useRef(false);
@@ -333,6 +336,7 @@ export default function CompassQuizScreen({ navigation }: Props) {
     const wrapped = { o: -sgn * MAP_W, b: bearing(fc, [tc[0] - sgn * MAP_W, tc[1]]) };
     const best = !framesFor(r).wrapOk ? direct : a == null ? (Math.abs(tc[0] - fc[0]) <= MAP_W / 2 ? direct : wrapped) : angDiff(a, wrapped.b) < angDiff(a, direct.b) ? wrapped : direct;
     const d = a == null ? null : angDiff(a, best.b);
+    errSumRef.current += d ?? 180;
     const goldBase = cfg('quiz.gold.compass');
     let earned = 0;
     // Same formula as the server: base x (tier weight + 0.1 per combo step), combo built by bullseye/good rounds
@@ -341,6 +345,7 @@ export default function CompassQuizScreen({ navigation }: Props) {
       comboExtraRef.current += comboRef.current - 1;
       fullRef.current += 1;
       const bull = d <= BULLSEYE_DEG;
+      stamps.onCorrect(r.target.cca2);
       if (bull) bullRef.current += 1;
       earned = Math.round(goldBase * ((bull ? 1 : cfg('compass.w.good')) + (comboRef.current - 1) * 0.1));
       if (bull) playCompassBullseye(); else playDingStreak(comboRef.current);
@@ -389,7 +394,7 @@ export default function CompassQuizScreen({ navigation }: Props) {
         quizType: 'compass',
         comboExtra: comboExtraRef.current,
         elapsedSeconds: Math.floor((Date.now() - startRef.current) / 1000),
-        serverExtra: { bullseye: bull, partial },
+        serverExtra: { bullseye: bull, partial, avgErr: Math.round((errSumRef.current / ROUNDS) * 100) / 100 },
         xpOverride: calcQuizXP('compass', units, ROUNDS, false),
       });
       return;
@@ -506,6 +511,7 @@ export default function CompassQuizScreen({ navigation }: Props) {
 
   return (
     <View style={styles.container}>
+      {stamps.overlay}
       {paused && (
         <View style={[StyleSheet.absoluteFill, styles.pauseOverlay]}>
           <Image source={require('../../assets/avatars/stop_it.png')} style={styles.pauseStopIt} resizeMode="contain" />
@@ -594,7 +600,7 @@ export default function CompassQuizScreen({ navigation }: Props) {
             <Text style={{ color: verdictColor }}>{verdict}</Text>
             {diff != null && <Text style={styles.offBy}>{`  ·  ${t('compass.offBy', { deg: Math.round(diff) })}`}</Text>}
           </Text>
-          <TouchableOpacity style={styles.readyBtn} onPress={next}>
+          <TouchableOpacity style={styles.readyBtn} onPress={() => stamps.afterStamp(next, true)}>
             <Text style={styles.readyBtnText}>{index + 1 >= ROUNDS ? t('compass.finish') : t('compass.next')}</Text>
           </TouchableOpacity>
         </View>

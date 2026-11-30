@@ -1,3 +1,4 @@
+import { useStampDrop } from '../lib/useStampDrop';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -185,6 +186,7 @@ export default function TrailQuizScreen({ navigation }: Props) {
   const goldRef = useRef(0);
   const autoAdvanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const quizStartRef = useRef<number>(0);
+  const stamps = useStampDrop((ms) => { quizStartRef.current += ms; });
   const [trailPath, setTrailPath] = useState<string[]>([]);
 
   function setQuestion(question: TrailQuestion) {
@@ -325,6 +327,7 @@ export default function TrailQuizScreen({ navigation }: Props) {
     }));
 
     if (isCorrect) {
+      stamps.onCorrect(question.country.cca2);
       comboRef.current += 1;
       setCurrentCombo(comboRef.current);
       playDingStreak(comboRef.current);
@@ -351,7 +354,7 @@ export default function TrailQuizScreen({ navigation }: Props) {
       }
     }
 
-    autoAdvanceTimer.current = setTimeout(advanceQuestion, AUTO_ADVANCE_DELAY_MS);
+    autoAdvanceTimer.current = setTimeout(() => stamps.afterStamp(advanceQuestion), AUTO_ADVANCE_DELAY_MS);
   }
 
   function skipToNext() {
@@ -360,7 +363,7 @@ export default function TrailQuizScreen({ navigation }: Props) {
       clearTimeout(autoAdvanceTimer.current);
       autoAdvanceTimer.current = null;
     }
-    advanceQuestion();
+    stamps.afterStamp(advanceQuestion, true);
   }
 
   function advanceQuestion() {
@@ -467,6 +470,7 @@ export default function TrailQuizScreen({ navigation }: Props) {
   return (
     <TouchableWithoutFeedback onPress={skipToNext}>
       <View style={styles.container}>
+        {stamps.overlay}
         {/* Pause overlay */}
         {paused && (
           <View style={[StyleSheet.absoluteFill, styles.pauseOverlay]}>

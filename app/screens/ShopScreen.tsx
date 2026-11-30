@@ -523,7 +523,7 @@ export default function ShopScreen() {
         title: t('shop.capitalsQuizUpgrade'),
         message: t('shop.speedDetectiveQuest'),
         buttons: [
-          { text: t('infoModal.gotIt'), style: 'cta', onPress: () => navigation.navigate('Achievements', { highlightId: 'flag_mastery_30s' }) },
+          { text: t('infoModal.gotIt'), style: 'cta', onPress: () => navigation.navigate('Passport', { tab: 'quests', highlightId: 'flag_mastery_30s' }) },
           { text: t('common.cancel'), style: 'cancel' },
         ],
       });
@@ -561,7 +561,7 @@ export default function ShopScreen() {
         title: t('shop.bordersQuizUpgrade'),
         message: t('shop.groundInvasionQuest'),
         buttons: [
-          { text: t('infoModal.gotIt'), style: 'cta', onPress: () => navigation.navigate('Achievements', { highlightId: 'ground_invasion' }) },
+          { text: t('infoModal.gotIt'), style: 'cta', onPress: () => navigation.navigate('Passport', { tab: 'quests', highlightId: 'ground_invasion' }) },
           { text: t('common.cancel'), style: 'cancel' },
         ],
       });

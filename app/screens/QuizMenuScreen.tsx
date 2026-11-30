@@ -6,7 +6,6 @@ import { useFocusEffect } from '@react-navigation/native';
 import { QuizStackParamList } from '../types';
 import QuizCard from '../components/QuizCard';
 import DailyRewardModal from '../components/DailyRewardModal';
-import DailyQuestsCard from '../components/DailyQuestsCard';
 import GoldShopScreen from './GoldShopScreen';
 import { useAuth } from '../context/AuthContext';
 import { useGame } from '../context/GameContext';
@@ -371,7 +370,6 @@ export default function QuizMenuScreen({ navigation }: Props) {
         >
           <Text style={{ color: '#93c5fd', textAlign: 'center', fontWeight: '700' }}>DEV · Infinite maps {devInfiniteMapsEnabled ? 'enabled' : 'disabled'} — tap to toggle</Text>
         </TouchableOpacity>}
-        <DailyQuestsCard refreshKey={questsRefresh} onOpenChest={() => setChestRequest(n => n + 1)} />
         <DailyRewardModal inventoryRequest={inventoryRequest} openRequest={chestRequest} onClaimed={() => setQuestsRefresh(n => n + 1)} onShopPotions={() => navigation.getParent()?.navigate('Shop', { initialTab: 'upgrades' })} />
         {(() => {
         const renderQuiz = (quiz: (typeof QUIZZES)[number], index: number) => {

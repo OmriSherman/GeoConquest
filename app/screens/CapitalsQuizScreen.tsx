@@ -1,3 +1,4 @@
+import { useStampDrop } from '../lib/useStampDrop';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -86,6 +87,7 @@ export default function CapitalsQuizScreen({ navigation }: Props) {
   const questionsRef = useRef<QuizQuestion[]>([]);
   const autoAdvanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const quizStartRef = useRef<number>(0);
+  const stamps = useStampDrop((ms) => { quizStartRef.current += ms; }); // stamp moment pauses the elapsed clock
   const elapsedIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const [elapsedSec, setElapsedSec] = useState(0);
 
@@ -192,6 +194,7 @@ export default function CapitalsQuizScreen({ navigation }: Props) {
     if (!question) return;
     const isCorrect = selectedIndex === question.correctIndex;
     answersRef.current.push({ c: question.country.cca2, ok: isCorrect });
+    if (isCorrect) stamps.onCorrect(question.country.cca2);
 
     const newStates: AnswerState[] = question.options.map((_, i) => {
       if (i === question.correctIndex) return 'correct';
@@ -225,7 +228,7 @@ export default function CapitalsQuizScreen({ navigation }: Props) {
 
     setAnsweredCount(c => c + 1);
 
-    autoAdvanceTimer.current = setTimeout(advanceQuestion, AUTO_ADVANCE_DELAY_MS);
+    autoAdvanceTimer.current = setTimeout(() => stamps.afterStamp(advanceQuestion), AUTO_ADVANCE_DELAY_MS);
   }
 
   function skipToNext() {
@@ -235,7 +238,7 @@ export default function CapitalsQuizScreen({ navigation }: Props) {
       clearTimeout(autoAdvanceTimer.current);
       autoAdvanceTimer.current = null;
     }
-    advanceQuestion();
+    stamps.afterStamp(advanceQuestion, true);
   }
 
   function advanceQuestion() {
@@ -365,6 +368,7 @@ export default function CapitalsQuizScreen({ navigation }: Props) {
   return (
     <TouchableWithoutFeedback onPress={skipToNext}>
       <View style={styles.container}>
+        {stamps.overlay}
         {paused && (
           <View style={[StyleSheet.absoluteFill, styles.pauseOverlay]}>
             <Image source={require('../../assets/avatars/stop_it.png')} style={styles.pauseStopIt} resizeMode="contain" />

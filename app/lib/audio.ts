@@ -114,6 +114,11 @@ export function playTextToSpeech(text: string) {
     }, 80);
 }
 
+/** Passport stamp drop: whoosh, heavy thump at ~0.75s, bell shimmer */
+export function playStamp() {
+  return playSfx(require('../assets/sfx/stamp.wav'));
+}
+
 /** Correct answer chime */
 export function playDing() {
   return playSfx(require('../assets/sfx/ding.wav'));

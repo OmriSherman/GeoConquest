@@ -1,3 +1,4 @@
+import { useStampDrop } from '../lib/useStampDrop';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -258,6 +259,7 @@ export default function BorderDrawQuizScreen({ navigation }: Props) {
   const { profile, unlockedItems, loading, effectiveMaxTurns } = useAuth();
   const ROUND_COUNT = useRef(effectiveMaxTurns).current;
   const quizStartRef = useRef(0);
+  const stamps = useStampDrop((ms) => { quizStartRef.current += ms; });
 
   const [phase, setPhase] = useState<'loading' | 'error' | 'ready' | 'quiz'>('loading');
   const [pairs, setPairs] = useState<DrawPair[]>([]);
@@ -425,6 +427,7 @@ export default function BorderDrawQuizScreen({ navigation }: Props) {
     setTotalGold((g) => g + gold);
     setTotalXP((x) => x + xp);
     if (r === 'perfect' || r === 'great' || r === 'good') setGoldRatings((n) => n + 1);
+    if (r !== 'miss') stamps.onCorrect(pair.countryA.cca2);
     ratingCountsRef.current[r] = (ratingCountsRef.current[r] ?? 0) + 1;
     if (!serverRewardsFor('draw')) addGold(gold);
 
@@ -518,6 +521,7 @@ export default function BorderDrawQuizScreen({ navigation }: Props) {
 
   return (
     <View style={styles.container}>
+      {stamps.overlay}
       {paused && (
         <View style={[StyleSheet.absoluteFill, styles.pauseOverlay]}>
           <Image source={require('../../assets/avatars/stop_it.png')} style={styles.pauseStopIt} resizeMode="contain" />
@@ -666,7 +670,7 @@ export default function BorderDrawQuizScreen({ navigation }: Props) {
             </TouchableOpacity>
           </>
         ) : (
-          <TouchableOpacity style={styles.nextBtn} onPress={handleNext}>
+          <TouchableOpacity style={styles.nextBtn} onPress={() => stamps.afterStamp(handleNext, true)}>
             <Text style={styles.nextBtnText}>
               {qIndex + 1 >= ROUND_COUNT ? t('drawQuiz.seeResults') : t('drawQuiz.next').replace(/\s*[→←]\s*/g, '')}
             </Text>
