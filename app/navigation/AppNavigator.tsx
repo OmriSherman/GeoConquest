@@ -53,6 +53,8 @@ import LeaderboardScreen from '../screens/LeaderboardScreen';
 import PremiumScreen from '../screens/PremiumScreen';
 import MythicChestScreen from '../screens/MythicChestScreen';
 import QuestToastBanner from '../components/QuestToastBanner';
+import { WeeklyWinnersGate } from '../components/WeeklyWinnersModal';
+import { useWeeklyAnnouncement } from '../lib/weeklyChallenge';
 import { useGame } from '../context/GameContext';
 import { t } from '../lib/i18n';
 
@@ -169,7 +171,7 @@ function MainNavigator() {
     paddingBottom: bottomPadding,
     paddingTop: 6,
   };
-
+  const weeklyDot = !!useWeeklyAnnouncement();   // unseen Weekly Challenge results: red dot on the Leaderboard tab
   return (
     <MainTab.Navigator
       screenListeners={({ route }) => ({ tabPress: (e) => runQuizTabGuard(e, route.name) })}
@@ -210,7 +212,12 @@ function MainNavigator() {
         component={LeaderboardScreen}
         options={{
           tabBarLabel: t('tabs.leaderboard'),
-          tabBarIcon: ({ focused }) => <TabIcon source={require('../../assets/avatars/trophy.png')} focused={focused} />,
+          tabBarIcon: ({ focused }) => (
+            <View>
+              <TabIcon source={require('../../assets/avatars/trophy.png')} focused={focused} />
+              {weeklyDot && <View style={{ position: 'absolute', top: -2, right: -5, width: 11, height: 11, borderRadius: 6, backgroundColor: '#ff3b30', borderWidth: 1.5, borderColor: '#0a0a1a' }} />}
+            </View>
+          ),
         }}
       />
     </MainTab.Navigator>
@@ -342,6 +349,9 @@ export default function AppNavigator() {
                 }
               }}
             />
+          )}
+          {session && !needsUsername && (
+            <WeeklyWinnersGate />
           )}
         </View>
       </NavigationContainer>

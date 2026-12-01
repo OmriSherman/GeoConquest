@@ -532,6 +532,8 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
         void Promise.resolve(supabase.rpc('record_quiz_stats', { p_key: route.key, p_elapsed: Math.max(0, Math.floor(elapsedSeconds ?? 0)) }))
           .then(() => (route.params.serverExtra && ['trail', 'draw', 'compass'].includes(quizType) ? supabase.rpc('record_quiz_extra', { p_key: route.key, p_extra: route.params.serverExtra }) : null))
           .then(() => (route.params.answers?.length ? supabase.rpc('record_quiz_answers', { p_key: route.key, p_answers: route.params.answers }) : null))
+          // Weekly Challenge: Compass average error
+          .then(() => (quizType === 'compass' && typeof route.params.serverExtra?.avgErr === 'number' ? supabase.rpc('record_quiz_error', { p_key: route.key, p_avg: route.params.serverExtra.avgErr }) : null))
           .then(() => newlyCompletedQuests())
           .then((done) => {
             if (!done.length) return;

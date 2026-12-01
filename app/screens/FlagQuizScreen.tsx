@@ -81,7 +81,9 @@ export default function FlagQuizScreen({ navigation }: Props) {
   const scoreRef = useRef(0);
   const goldRef = useRef(0);
   const comboRef = useRef(0);
-  const answersRef = useRef<{ c: string; ok: boolean }[]>([]); // per-question log for Daily Quests
+  const answersRef = useRef<{ c: string; ok: boolean; t?: number }[]>([]); // per-question log for Daily Quests / Weekly (t = answer time in ms)
+  const qStartRef = useRef(Date.now());
+  useEffect(() => { qStartRef.current = Date.now(); }, [currentIndex, ready]);
   const comboExtraRef = useRef(0);
   const questionsRef = useRef<QuizQuestion[]>([]);
   const autoAdvanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -139,7 +141,7 @@ export default function FlagQuizScreen({ navigation }: Props) {
         }
         const withoutAF = countries.filter(c => c.cca2 !== 'AF');
         countriesRef.current = withoutAF;
-        const d = await loadDifficulty('flag');
+        const d: QuizDifficulty = await loadDifficulty('flag');
         difficultyRef.current = d;
         setDifficultyState(d);
         await buildFor(d);
@@ -180,7 +182,7 @@ export default function FlagQuizScreen({ navigation }: Props) {
     const question = questionsRef.current[currentIndexRef.current];
     if (!question) return;
     const isCorrect = selectedIndex === question.correctIndex;
-    answersRef.current.push({ c: question.country.cca2, ok: isCorrect });
+    answersRef.current.push({ c: question.country.cca2, ok: isCorrect, t: Date.now() - qStartRef.current });
     if (isCorrect) stamps.onCorrect(question.country.cca2);
 
     const newStates: AnswerState[] = question.options.map((_, i) => {

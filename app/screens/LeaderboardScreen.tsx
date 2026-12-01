@@ -27,6 +27,9 @@ import { t } from '../lib/i18n';
 import { getDisplayFlagEmoji } from '../lib/flagDisplay';
 import AnalogCountdownClock from '../components/AnalogCountdownClock';
 import { XpAmount, XpIcon } from '../components/XpIcon';
+import WeeklyChallengeTab from '../components/WeeklyChallengeTab';
+import { compactNumber, fetchWeekly, markWeeklySeen, setAnnouncement, useWeeklyAnnouncement } from '../lib/weeklyChallenge';
+import WeeklyWinnersModal from '../components/WeeklyWinnersModal';
 
 const ACHIEVEMENT_ICON_IMAGES: Record<string, any> = {
   png_domination:      require('../../assets/avatars/domination.png'),
@@ -72,7 +75,7 @@ import { CUSTOM_FLAG_COMPONENTS, isCustomFlag } from '../lib/customFlags';
 const WORLD_LAND_AREA = 150_000_000; // km²
 
 const DAILY_CHALLENGES: { labelKey: string; key: string; metricLabelKey: string; format: (v: number) => string }[] = [
-  { labelKey: 'leaderboard.mostXP',        key: 'xp',        metricLabelKey: 'leaderboard.metricXP',       format: v => v.toLocaleString() },
+  { labelKey: 'leaderboard.mostXP',        key: 'xp',        metricLabelKey: 'leaderboard.metricXP',       format: compactNumber },
   { labelKey: 'leaderboard.mostQuizzes',   key: 'quizzes',   metricLabelKey: 'leaderboard.metricQuizzes',  format: v => v.toString() },
   { labelKey: 'leaderboard.mostGold',      key: 'gold',      metricLabelKey: 'leaderboard.metricGold',     format: v => v.toLocaleString() },
   { labelKey: 'leaderboard.mostCorrect',   key: 'questions', metricLabelKey: 'leaderboard.metricCorrect',  format: v => v.toLocaleString() },
@@ -89,7 +92,7 @@ function getWeekChallenge() {
 }
 
 const ALLTIME_CATEGORIES: { key: 'xp' | 'land' | 'quizzes' | 'avatars'; labelKey: string; metricLabelKey: string; getValue: (e: LeaderboardEntry) => number; format: (v: number) => string }[] = [
-  { key: 'xp',      labelKey: 'leaderboard.catXP',      metricLabelKey: 'leaderboard.metricXP',      getValue: e => e.xp ?? 0,              format: v => v.toLocaleString() },
+  { key: 'xp',      labelKey: 'leaderboard.catXP',      metricLabelKey: 'leaderboard.metricXP',      getValue: e => e.xp ?? 0,              format: compactNumber },
   { key: 'land',    labelKey: 'leaderboard.catLand',    metricLabelKey: 'leaderboard.catLand',        getValue: e => e.conquest_pct ?? 0,    format: v => `${v.toFixed(1)}%` },
   { key: 'quizzes', labelKey: 'leaderboard.catQuizzes', metricLabelKey: 'leaderboard.metricQuizzes',  getValue: e => e.quiz_count ?? 0,      format: v => v.toLocaleString() },
   { key: 'avatars', labelKey: 'leaderboard.catAvatars', metricLabelKey: 'leaderboard.catAvatars',     getValue: e => e.avatar_count ?? 0,    format: v => v.toString() },
@@ -161,6 +164,9 @@ export default function LeaderboardScreen() {
   const navigation = useNavigation<any>();
   const { showAlert } = useAlert();
   const [leaderboardType, setLeaderboardType] = useState<'alltime' | 'weekly'>('weekly');
+  const announcement = useWeeklyAnnouncement();   // unseen last-week results: shown as soon as the Leaderboard is opened
+  useFocusEffect(useCallback(() => { if (announcement) setLeaderboardType('weekly'); }, [announcement]));
+  const closeAnnouncement = () => { if (announcement && user?.id) void markWeeklySeen(user.id, announcement.week_start); setAnnouncement(null); };
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
   const [dailyXpEntries, setDailyXpEntries] = useState<(LeaderboardEntry & { daily_xp: number })[]>([]);
   const [visibleCount, setVisibleCount] = useState(LEADERBOARD_PAGE_SIZE);
@@ -174,6 +180,7 @@ export default function LeaderboardScreen() {
   // Profile modal state
   const [profileModal, setProfileModal] = useState<ProfileModalData | null>(null);
   const [showRewardsModal, setShowRewardsModal] = useState(false);
+  const [weeklyNew, setWeeklyNew] = useState<boolean | null>(null); // true once the Weekly Challenge migration is live (new Weekly tab)
 
   useEffect(() => {
     let cancelled = false;
@@ -213,6 +220,8 @@ export default function LeaderboardScreen() {
   useFocusEffect(
     useCallback(() => {
       if (leaderboardType !== 'alltime') {
+        if (weeklyNew === null) { fetchWeekly().then((c) => setWeeklyNew(c !== null)).catch(() => setWeeklyNew(false)); return; }
+        if (weeklyNew) { setLoading(false); return; } // the new Weekly tab loads itself
         loadChallengeLeaderboard();
         const interval = setInterval(loadChallengeLeaderboard, 300_000);
         return () => clearInterval(interval);
@@ -221,7 +230,7 @@ export default function LeaderboardScreen() {
         const intervalId = setInterval(loadLeaderboard, ALLTIME_INTERVAL);
         return () => clearInterval(intervalId);
       }
-    }, [leaderboardType])
+    }, [leaderboardType, weeklyNew])
   );
 
   // Countdown — daily to UTC midnight, all-time to next 15-min UTC mark
@@ -545,6 +554,20 @@ export default function LeaderboardScreen() {
     );
   }
 
+  if (leaderboardType === 'weekly' && weeklyNew) {
+    return (
+      <View style={styles.container}>
+        <View style={styles.header}><Text style={styles.title}>{t('leaderboard.title')}</Text></View>
+        <View style={styles.tabRow}>
+          <TouchableOpacity style={[styles.tab, styles.tabActive]}><Text style={[styles.tabText, styles.tabTextActive]}>{t('leaderboard.weekly')}</Text></TouchableOpacity>
+          <TouchableOpacity style={styles.tab} onPress={() => { setLeaderboardType('alltime'); setSearchQuery(''); }}><Text style={styles.tabText}>{t('leaderboard.allTime')}</Text></TouchableOpacity>
+        </View>
+        <WeeklyChallengeTab />
+        {announcement && <WeeklyWinnersModal visible results={announcement} onClose={closeAnnouncement} onPlay={closeAnnouncement} />}
+      </View>
+    );
+  }
+
   const activeCat = ALLTIME_CATEGORIES.find(c => c.key === alltimeCategory)!;
   const sortedEntries = leaderboardType === 'alltime'
     ? [...entries].sort((a, b) => activeCat.getValue(b) - activeCat.getValue(a))
@@ -748,7 +771,7 @@ export default function LeaderboardScreen() {
                 ) : (
                   <View style={styles.secondaryXpRow}>
                     <Text style={styles.ownedCount}>{secondaryLevel} ·</Text>
-                    <XpAmount amount={(item.xp ?? 0).toLocaleString()} iconSize={11} textStyle={styles.ownedCount} />
+                    <XpAmount amount={compactNumber(item.xp ?? 0)} iconSize={11} textStyle={styles.ownedCount} />
                   </View>
                 )}
               </View>
