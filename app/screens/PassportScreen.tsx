@@ -436,6 +436,13 @@ export default function PassportScreen({ navigation, route }: any) {
               <Text style={styles.menuLanguageValue}>{LOCALE_LABELS[getLocale()]}</Text>
             </TouchableOpacity>
             <View style={styles.menuDivider} />
+            <TouchableOpacity style={styles.menuItem} onPress={() => { setShowUserMenu(false); navigation.getParent()?.navigate('Settings'); }}>
+              <View style={{ width: 44, alignItems: 'center' }}>
+                <Ionicons name="settings-outline" size={22} color="#FFD700" />
+              </View>
+              <Text style={styles.menuItemText}>{t('settings.title')}</Text>
+            </TouchableOpacity>
+            <View style={styles.menuDivider} />
             <TouchableOpacity style={styles.menuItem} onPress={() => { setShowUserMenu(false); signOut(); }}>
               <View style={{ width: 44, alignItems: 'center' }}>
                 <Image source={require('../../assets/avatars/eyes.png')} style={{ width: 38, height: 38, marginVertical: -8 }} resizeMode="contain" />

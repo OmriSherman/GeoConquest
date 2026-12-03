@@ -24,6 +24,7 @@ import { recordQuizCompletion } from './AchievementsScreen';
 import { cfg, serverRewardsFor } from '../lib/gameConfig';
 import { useToast } from '../context/ToastContext';
 import { newlyCompletedQuests, questTitle } from '../lib/dailyQuests';
+import { maybePromptForNotifications } from '../lib/notifications';
 import { useAuth } from '../context/AuthContext';
 import { useAlert } from '../context/AlertContext';
 import { useGame } from '../context/GameContext';
@@ -529,6 +530,7 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
       }
 
       // Daily Quests: remember how long the quiz took (for the speed quest). Harmless if the migration isn't run yet.
+      if (quizResultUserId) setTimeout(() => { void maybePromptForNotifications(); }, 3500); // good moment: first finished quiz
       if (quizResultUserId) {
         void Promise.resolve(supabase.rpc('record_quiz_stats', { p_key: route.key, p_elapsed: Math.max(0, Math.floor(elapsedSeconds ?? 0)) }))
           .then(() => (route.params.serverExtra && ['trail', 'draw', 'compass'].includes(quizType) ? supabase.rpc('record_quiz_extra', { p_key: route.key, p_extra: route.params.serverExtra }) : null))

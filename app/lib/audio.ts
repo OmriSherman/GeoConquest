@@ -5,6 +5,21 @@
 import * as Speech from 'expo-speech';
 import { Audio, InterruptionModeAndroid, InterruptionModeIOS } from 'expo-av';
 import { getLocale } from './i18n';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+// ── Player sound settings (Settings screen) ─────────────────────────────────
+const SOUND_KEY = '@sound_settings_v1';
+let soundEnabled = true;
+let soundVolume = 1;
+AsyncStorage.getItem(SOUND_KEY).then((raw) => {
+  if (!raw) return;
+  try { const s = JSON.parse(raw); soundEnabled = s.enabled !== false; soundVolume = typeof s.volume === 'number' ? s.volume : 1; } catch {}
+}).catch(() => {});
+export function getSoundSettings() { return { enabled: soundEnabled, volume: soundVolume }; }
+export function setSoundSettings(s: { enabled: boolean; volume: number }) {
+  soundEnabled = s.enabled; soundVolume = s.volume;
+  AsyncStorage.setItem(SOUND_KEY, JSON.stringify(s)).catch(() => {});
+}
 
 // ── Real SFX files (expo-av) ────────────────────────────────────────────────
 
@@ -16,8 +31,9 @@ function delay(ms: number) {
 
 async function playSfx(source: ReturnType<typeof require>): Promise<void> {
   try {
+    if (!soundEnabled) return;
     await initAudio();
-    const { sound } = await Audio.Sound.createAsync(source);
+    const { sound } = await Audio.Sound.createAsync(source, { volume: soundVolume });
     await new Promise<void>((resolve) => {
       let done = false;
       let timeout: ReturnType<typeof setTimeout> | undefined;
@@ -214,8 +230,8 @@ export async function playXpGain(durationMs: number, ticksPerSecond: number = 10
   let sound: Audio.Sound | undefined;
   try {
     await initAudio();
-    if (shouldStop()) return;
-    ({ sound } = await Audio.Sound.createAsync(require('../assets/sfx/tick.wav')));
+    if (shouldStop() || !soundEnabled) return;
+    ({ sound } = await Audio.Sound.createAsync(require('../assets/sfx/tick.wav'), { volume: soundVolume }));
     while (!shouldStop() && Date.now() < endAt) {
       const tickAt = Date.now();
       // Reuse one loaded player; never queue missed ticks after a JS stall.

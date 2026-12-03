@@ -59,6 +59,9 @@ import { WeeklyWinnersGate } from '../components/WeeklyWinnersModal';
 import { useWeeklyAnnouncement } from '../lib/weeklyChallenge';
 import { useGame } from '../context/GameContext';
 import { t } from '../lib/i18n';
+import { registerPushToken, listenForNotificationTaps } from '../lib/notifications';
+import SettingsScreen from '../screens/SettingsScreen';
+import MascotCard from '../components/MascotCard';
 
 // ─── Stack / Tab creators ─────────────────────────────────────────────────────
 
@@ -241,6 +244,12 @@ function MainNavigator() {
 
 export default function AppNavigator() {
   const { session, loading, needsUsername } = useAuth();
+  // Push (Feature 11): keep this device's token registered, and route notification taps to their screen.
+  useEffect(() => {
+    if (!session?.user?.id) return;
+    void registerPushToken();
+    return listenForNotificationTaps(navigationRef as any);
+  }, [session?.user?.id]);
   const { questToast, questHighlightId, clearQuestToast } = useGame();
 
   const [showResetModal, setShowResetModal] = useState(false);
@@ -328,6 +337,7 @@ export default function AppNavigator() {
             ) : (
               <>
                 <RootStack.Screen name="Main" component={MainNavigator} />
+                <RootStack.Screen name="Settings" component={SettingsScreen} />
                 <RootStack.Screen
                   name="Premium"
                   component={PremiumScreen}
@@ -365,6 +375,9 @@ export default function AppNavigator() {
           )}
           {session && !needsUsername && (
             <WeeklyWinnersGate />
+          )}
+          {session && !needsUsername && (
+            <MascotCard />
           )}
         </View>
       </NavigationContainer>

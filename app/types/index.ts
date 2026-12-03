@@ -127,6 +127,7 @@ export type RootStackParamList = {
   Premium: undefined;
   MythicChest: undefined;
   DailyChallenge: undefined;
+  Settings: undefined;
 };
 
 export type AuthStackParamList = {
