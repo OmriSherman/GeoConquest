@@ -228,3 +228,29 @@ export async function playXpGain(durationMs: number, ticksPerSecond: number = 10
     if (sound) await sound.unloadAsync().catch(() => {});
   }
 }
+
+/** Wonders: using a gem on a painting. A quick glassy sparkle; `step` (0..2) raises the pitch so using several in a row climbs. */
+export function playGemApply(step = 0) {
+  const S = [
+    require('../assets/sfx/gem_apply_0.wav'),
+    require('../assets/sfx/gem_apply_1.wav'),
+    require('../assets/sfx/gem_apply_2.wav'),
+    require('../assets/sfx/gem_apply_3.wav'),
+    require('../assets/sfx/gem_apply_4.wav'),
+    require('../assets/sfx/gem_apply_5.wav'),
+    require('../assets/sfx/gem_apply_6.wav'),
+    require('../assets/sfx/gem_apply_7.wav'),
+    require('../assets/sfx/gem_apply_8.wav'),
+    require('../assets/sfx/gem_apply_9.wav'),
+  ];
+  return playSfx(S[Math.max(0, Math.min(9, step))]);
+}
+
+/** Wonders: buying a gem. Soft thunk and a two-note glass chime. */
+export function playGemBuy() {
+  return playSfx(require('../assets/sfx/gem_buy.wav'));
+}
+
+/** Gem Hunt end screens (1.5–2s): a sparkling major fanfare for a won hunt, a falling minor sigh for a lost one. */
+export function playHuntWin() { return playSfx(require('../assets/sfx/hunt_win.wav')); }
+export function playHuntLose() { return playSfx(require('../assets/sfx/hunt_lose.wav')); }

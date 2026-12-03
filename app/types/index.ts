@@ -153,6 +153,7 @@ export type QuizStackParamList = {
   Gauntlet: undefined;
   BorderDrawQuiz: undefined;
   CompassQuiz: undefined;
+  PigmentHunt: undefined;
   QuizResults: {
     score: number;
     total: number;

@@ -17,6 +17,8 @@ import { showRewardedAd } from '../lib/rewardedAds';
 import { getLevelInfo } from '../lib/xpSystem';
 import AnalogCountdownClock from '../components/AnalogCountdownClock';
 import { t } from '../lib/i18n';
+import { Ionicons } from '@expo/vector-icons';
+import { useWondersUnlock } from '../components/WondersView';
 import { DEV_MODE } from '../lib/devMode';
 import { CARD_PALETTES } from '../lib/cardStates';
 import { cfg, useGameConfig } from '../lib/gameConfig';
@@ -127,6 +129,7 @@ export default function QuizMenuScreen({ navigation }: Props) {
   const [questsRefresh, setQuestsRefresh] = useState(0);
   const navigatingRef = useRef(false);
   const tickets = profile?.tickets ?? 0;
+  const wondersGate = useWondersUnlock();
   const gold = profile?.gold_balance ?? 0;
   const playerLevel = getLevelInfo(profile?.xp ?? 0).level;
   const isConqueror = profile?.is_conquerer ?? false;
@@ -535,6 +538,36 @@ export default function QuizMenuScreen({ navigation }: Props) {
                   if (!ok) { navigatingRef.current = false; setShowMapsModal(true); return; }
                 }
                 navigation.navigate('Gauntlet' as any);
+              }}
+            />
+          );
+        })()}
+
+        {(() => {
+          // Pigment Hunt (Feature 12): wide legendary card, costs tickets like Millionaire
+          const huntCost = cfg('wonders.hunt_tickets', 30);
+          const locked = !wondersGate.unlocked;
+          return (
+            <QuizCard
+              title={t('wonders.huntTitle')}
+              iconNode={<Ionicons name="color-palette" size={42} color="#e0457b" />}
+              isLocked={locked}
+              cardState={locked ? 'unique' : undefined}
+              costBadge={locked
+                ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Image source={require('../../assets/avatars/lock.png')} style={{ width: 12, height: 12 }} resizeMode="contain" /><Text style={{ color: CARD_PALETTES.unique.badgeColor, fontSize: 12, fontWeight: '700' }}>{t('wonders.title')}</Text></View>
+                : <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Image source={require('../../assets/avatars/raffle_ticket.png')} style={{ width: 13, height: 13 }} resizeMode="contain" /><Text style={{ color: '#aaa', fontSize: 12 }}>{t('wonders.ticketsN', { n: huntCost })}</Text></View>
+              }
+              style={{ borderColor: '#e0457b', borderWidth: 1.5 }}
+              onPress={() => {
+                if (locked) {
+                  showAlert({ variant: 'unique', title: t('wonders.huntTitle'), message: t('wonders.huntLockedBody', { level: wondersGate.levelReq, countries: wondersGate.countriesReq }) });
+                } else if (cfg('wonders.test_mode', 0) !== 1 && tickets < huntCost) {
+                  showAlert({ variant: 'ticket', title: t('maps.noTickets'), message: t('quizMenu.noTicketsBody') });
+                } else {
+                  if (navigatingRef.current) return;
+                  navigatingRef.current = true;
+                  navigation.navigate('PigmentHunt' as any);
+                }
               }}
             />
           );

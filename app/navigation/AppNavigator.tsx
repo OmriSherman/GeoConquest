@@ -46,6 +46,7 @@ import GauntletScreen from '../screens/GauntletScreen';
 import BorderDrawQuizScreen from '../screens/BorderDrawQuizScreen';
 import CompassQuizScreen from '../screens/CompassQuizScreen';
 import DailyChallengeScreen from '../screens/DailyChallengeScreen';
+import PigmentHuntScreen from '../screens/PigmentHuntScreen';
 import QuizResultsScreen from '../screens/QuizResultsScreen';
 import ShopScreen from '../screens/ShopScreen';
 import GoldShopScreen from '../screens/GoldShopScreen';
@@ -149,6 +150,11 @@ function QuizNavigator() {
         name="CompassQuiz"
         component={CompassQuizScreen}
         options={{ title: t('compass.title') }}
+      />
+      <QuizStack.Screen
+        name="PigmentHunt"
+        component={PigmentHuntScreen}
+        options={{ headerShown: false }}
       />
       <QuizStack.Screen
         name="QuizResults"

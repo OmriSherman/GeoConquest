@@ -34,6 +34,7 @@ import DailyQuestsCard from '../components/DailyQuestsCard';
 import DailyRewardModal from '../components/DailyRewardModal';
 import AchievementsScreen from './AchievementsScreen';
 import StampsView from '../components/StampsView';
+import WondersView, { WonderPanel, useWonderOnMain } from '../components/WondersView';
 import XpRingDisplay from '../components/XpRingDisplay';
 import { XpAmount } from '../components/XpIcon';
 import { getLevelInfo } from '../lib/xpSystem';
@@ -58,6 +59,7 @@ const PASSPORT_TABS: PassportTab[] = ['main', 'stamps', 'quests', 'collection', 
 export default function PassportScreen({ navigation, route }: any) {
   const { profile, signOut, user, shareReferralLink } = useAuth();
   const { ownedCountries } = useGame();
+  const wonderOnMain = useWonderOnMain();
   const { showAlert } = useAlert();
   const mapCaptureRef = useRef<any>(null);
 
@@ -273,7 +275,8 @@ export default function PassportScreen({ navigation, route }: any) {
 
       {tab === 'quests' && <AchievementsScreen />}
       {tab === 'stamps' && <StampsView />}
-      {(tab === 'collection' || tab === 'wonders') && (
+      {tab === 'wonders' && <WondersView />}
+      {tab === 'collection' && (
         // ponytail: stubs until the Stamps / Collection / Wonders stages land
         <View style={styles.stub}>
           <Text style={styles.stubTitle}>{t('passport.' + tab)}</Text>
@@ -283,6 +286,7 @@ export default function PassportScreen({ navigation, route }: any) {
       {tab === 'main' && (
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         {/* World Map */}
+        {wonderOnMain ? <WonderPanel /> : (
         <ViewShot ref={mapCaptureRef} style={styles.mapSection}>
           <View style={styles.mapHeader}>
             <Text style={styles.sectionTitle}>{t('home.empire')}</Text>
@@ -304,6 +308,7 @@ export default function PassportScreen({ navigation, route }: any) {
           </View>
           <WorldMapView ownedCountries={ownedCountries} height={260} showNames={showMapNames} resetKey={mapResetKey} />
         </ViewShot>
+        )}
 
         <DailyQuestsCard refreshKey={questsRefresh} onOpenChest={() => setChestRequest(n => n + 1)} />
         <DailyChallengeCard />

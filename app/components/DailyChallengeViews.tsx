@@ -100,11 +100,11 @@ function buildZoom(cca2: string, size: number, seed: number) {
   return { d, fx: pt[0], fy: pt[1] };
 }
 
-export function ZoomMap({ cca2, seed, active, startAt, limitMs, size = 280 }: { cca2: string; seed: number; active: boolean; startAt: number; limitMs: number; size?: number }) {
+export function ZoomMap({ cca2, seed, active, startAt, limitMs, size = 280, doneAt = ZOOM_DONE_AT }: { cca2: string; seed: number; active: boolean; startAt: number; limitMs: number; size?: number; doneAt?: number }) {
   const geo = useMemo(() => buildZoom(cca2, size, seed), [cca2, size, seed]);
   const elapsed = useElapsed(active, startAt, limitMs);
   if (!geo) return <View style={{ width: size, height: size }} />;
-  const p = active ? Math.min(1, elapsed / (limitMs * ZOOM_DONE_AT)) : 1;
+  const p = active ? Math.min(1, elapsed / (limitMs * doneAt)) : 1;
   const z = Z_START * Math.pow(Z_END / Z_START, p);
   const done = !active; // after the answer, show the whole country
   const zz = done ? 1 : z;
