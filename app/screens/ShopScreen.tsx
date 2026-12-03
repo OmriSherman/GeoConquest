@@ -39,6 +39,8 @@ import { DEV_MODE, DEV_UNLOCKED_ITEM_IDS } from '../lib/devMode';
 import { purchasePotionPreview } from '../lib/potionPreview';
 import { PotionKind, REWARD_IMAGES } from '../lib/dailyChest';
 import { getRegularPotionPrice } from '../lib/potionPricing';
+import EventBanner from '../components/EventBanner';
+import { salePrice, saleFor, useEvents } from '../lib/events';
 
 import GoldDisplay from '../components/GoldDisplay';
 import AvatarDisplay from '../components/AvatarDisplay';
@@ -131,6 +133,11 @@ const SHOP_LOCAL_FLAG_SOURCES: Record<string, ImageSourcePropType> = {
 export default function ShopScreen() {
   const { refreshProfile, devOwnAllItems, effectiveMaxTurns, selectExpedition } = useAuth();
   useGameConfig();
+  const events = useEvents();
+  // Feature 10: sale price for an item (the server applies the same discount when it takes the gold)
+  const sp = (price: number, ...targets: string[]) => salePrice(price, saleFor(events, ...targets));
+  const onSale = (...targets: string[]) => !!saleFor(events, ...targets);   // daily 50% item sale: target 'avatar:<id>' (avatars + flags) or 'country:<cca2>'
+  const cp = (c: Country) => sp(getCountryPrice(c.area), 'country:' + c.cca2);
   const { ticketAdsRemaining, ticketAdReward } = useAuth();
   const { isOwned, canAfford, purchaseCountry, bulkPurchaseCountries, goldBalance, ownedCountries } = useGame();
   const { profile, setUsername, purchaseAvatarItem, purchaseQuizUpgrade, disabledUpgrades, toggleUpgrade, purchaseTicket, purchaseTickets, refreshQuestStatus, pendingAvatarNotification, clearAvatarNotification } = useAuth();
@@ -211,24 +218,25 @@ export default function ShopScreen() {
     );
     switch (sortMode) {
       case 'price-asc':
-        result = [...result].sort((a, b) => getCountryPrice(a.area) - getCountryPrice(b.area));
+        result = [...result].sort((a, b) => cp(a) - cp(b));
         break;
       case 'price-desc':
-        result = [...result].sort((a, b) => getCountryPrice(b.area) - getCountryPrice(a.area));
+        result = [...result].sort((a, b) => cp(b) - cp(a));
         break;
       default:
         result = [...result].sort((a, b) => a.name.localeCompare(b.name));
     }
     if (hideOwned) {
       result = result.filter(c => !isOwned(c.cca2));
-      setFilteredCountries(result);
+      setFilteredCountries([...result.filter(c => onSale('country:' + c.cca2)), ...result.filter(c => !onSale('country:' + c.cca2))]);
     } else {
       // Float owned countries to the top, preserving current sort within each group
       const ownedGroup = result.filter(c => isOwned(c.cca2));
       const unownedGroup = result.filter(c => !isOwned(c.cca2));
-      setFilteredCountries([...ownedGroup, ...unownedGroup]);
+      const isSale = (c: Country) => onSale('country:' + c.cca2);
+      setFilteredCountries([...unownedGroup.filter(isSale), ...ownedGroup, ...unownedGroup.filter(c => !isSale(c))]);
     }
-  }, [search, sortMode, countries, isOwned, hideOwned]);
+  }, [search, sortMode, countries, isOwned, hideOwned, events]);
 
   // ── Bulk buy preview ──────────────────────────────────────────────────────
   const bulkBuyPreview = useMemo(() => {
@@ -238,17 +246,17 @@ export default function ShopScreen() {
     const toBuy: Country[] = [];
     const sorted = [...countries]
       .filter(c => !isOwned(c.cca2))
-      .sort((a, b) => getCountryPrice(a.area) - getCountryPrice(b.area));
+      .sort((a, b) => cp(a) - cp(b));
     for (const c of sorted) {
-      const price = getCountryPrice(c.area);
+      const price = cp(c);
       if (remaining < price) break;
       toBuy.push(c);
       remaining -= price;
     }
     if (toBuy.length === 0) return null;
-    const totalCost = toBuy.reduce((sum, c) => sum + getCountryPrice(c.area), 0);
+    const totalCost = toBuy.reduce((sum, c) => sum + cp(c), 0);
     return { count: toBuy.length, totalCost, goldLeft: gold - totalCost };
-  }, [countries, isOwned, profile?.gold_balance]);
+  }, [countries, isOwned, profile?.gold_balance, events]);
 
   const handleBulkBuy = useCallback(async () => {
     if (!bulkBuyPreview) return;
@@ -402,7 +410,7 @@ export default function ShopScreen() {
   // ── Country purchase ───────────────────────────────────────────────────────
 
   async function handleBuyCountry(country: Country) {
-    const price = getCountryPrice(country.area);
+    const price = cp(country);
     if (isOwned(country.cca2)) return;
     if (purchasingCca2) return;
     if (!canAfford(price)) {
@@ -454,6 +462,7 @@ export default function ShopScreen() {
     isQuestOnly = false
   ) {
     if (!profile) return;
+    price = sp(price, 'avatars', 'avatar:' + itemId);
     const isUnlocked = (!isPremium && !isQuestOnly) || unlockedItems.has(itemId);
     const isEquipped =
       itemType === 'avatar'
@@ -530,7 +539,7 @@ export default function ShopScreen() {
       return;
     }
 
-    const cost = cfg('shop.upgrade.capitals');
+    const cost = sp(cfg('shop.upgrade.capitals'), 'upgrades');
     if (goldBalance < cost) {
       showNotEnoughGold(cost);
       return;
@@ -568,7 +577,7 @@ export default function ShopScreen() {
       return;
     }
 
-    const cost = cfg('shop.upgrade.borders');
+    const cost = sp(cfg('shop.upgrade.borders'), 'upgrades');
     if (goldBalance < cost) {
       showNotEnoughGold(cost);
       return;
@@ -614,7 +623,7 @@ export default function ShopScreen() {
     if (!profile) return;
     if (unlockedItems.has('upgrade_nightmare')) return;
 
-    const cost = cfg('shop.upgrade.nightmare');
+    const cost = sp(cfg('shop.upgrade.nightmare'), 'upgrades');
     if (goldBalance < cost) {
       showNotEnoughGold(cost);
       return;
@@ -641,7 +650,7 @@ export default function ShopScreen() {
     if (profile.is_conquerer || playerLevel < cfg('level.infinite_maps', 100)) return;
     if (unlockedItems.has('upgrade_infinite_maps')) return;
 
-    const cost = cfg('shop.upgrade.infinite_maps');
+    const cost = sp(cfg('shop.upgrade.infinite_maps'), 'upgrades');
     if (goldBalance < cost) {
       showNotEnoughGold(cost, <Image source={require('../../assets/avatars/ancient_map.png')} style={{ width: 40, height: 40 }} resizeMode="contain" />, t('shop.infiniteMaps'));
       return;
@@ -662,11 +671,11 @@ export default function ShopScreen() {
     }
   }
 
-  const TICKET_COST = cfg('shop.ticket.price');
+  const TICKET_COST = sp(cfg('shop.ticket.price'), 'tickets');
 
   async function handleBuyTicketPack() {
     if (!profile) return;
-    const PACK_COST = cfg('shop.ticket_pack.price');
+    const PACK_COST = sp(cfg('shop.ticket_pack.price'), 'tickets');
     if (goldBalance < PACK_COST) {
       showNotEnoughGold(PACK_COST, undefined, t('shop.ticketPack'));
       return;
@@ -748,7 +757,7 @@ export default function ShopScreen() {
     if (!profile) return;
     if (unlockedItems.has('upgrade_millionaire_skip')) return;
 
-    const cost = cfg('shop.upgrade.millionaire_skip');
+    const cost = sp(cfg('shop.upgrade.millionaire_skip'), 'upgrades');
     if (goldBalance < cost) {
       showNotEnoughGold(cost);
       return;
@@ -771,13 +780,13 @@ export default function ShopScreen() {
 
   async function handleBuyBorderDraw() {
     if (!profile || actionLoading || unlockedItems.has('upgrade_border_draw')) return;
-    if (goldBalance < cfg('shop.upgrade.border_draw')) {
-      showNotEnoughGold(cfg('shop.upgrade.border_draw'), undefined, t('quiz.draw'));
+    if (goldBalance < sp(cfg('shop.upgrade.border_draw'), 'upgrades')) {
+      showNotEnoughGold(sp(cfg('shop.upgrade.border_draw'), 'upgrades'), undefined, t('quiz.draw'));
       return;
     }
     setActionLoading(true);
     try {
-      await purchaseAvatarItem('flag', 'upgrade_border_draw', cfg('shop.upgrade.border_draw'));
+      await purchaseAvatarItem('flag', 'upgrade_border_draw', sp(cfg('shop.upgrade.border_draw'), 'upgrades'));
       setUnlockedItems(prev => new Set(prev).add('upgrade_border_draw'));
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       playPurchasedItem();
@@ -791,7 +800,7 @@ export default function ShopScreen() {
 
   async function handleBuyPotion(kind: PotionKind) {
     if (!profile || actionLoading) return;
-    const price = getRegularPotionPrice(kind, profile.xp ?? 0);
+    const price = sp(getRegularPotionPrice(kind, profile.xp ?? 0), 'potions');
     if (goldBalance < price) { showNotEnoughGold(price); return; }
     setActionLoading(true);
     try {
@@ -884,6 +893,11 @@ export default function ShopScreen() {
 
 
       {/* ── Countries Tab ──────────────────────────────────────────────────── */}
+      {(() => { const items = events.filter(e => e.kind === 'sale' && /^(avatar|country):/.test(e.target)); return items.length ? <EventBanner kind="sale" endsAt={items[0].ends_at} text={t('events.dailySale', { pct: items[0].discount_pct, n: items.length })} /> : null; })()}
+      {events.filter(e => e.kind === 'sale' && !/^(avatar|country):/.test(e.target)).map(e => (
+        <EventBanner key={e.id} kind="sale" endsAt={e.ends_at} text={t('events.saleBanner', { pct: e.discount_pct, what: t('events.saleTarget.' + e.target.split(':')[0]) }) + (e.bonus_gold_pct > 0 ? ' ' + t('events.saleBonus', { pct: e.bonus_gold_pct }) : '')} />
+      ))}
+
       {activeTab === 'countries' && (
         <>
           {loadingCountries ? (
@@ -969,14 +983,14 @@ export default function ShopScreen() {
                 showsVerticalScrollIndicator={false}
                 contentContainerStyle={styles.list}
                 renderItem={({ item }) => {
-                  const price = getCountryPrice(item.area);
+                  const price = cp(item);
                   const owned = isOwned(item.cca2);
                   const affordable = canAfford(price);
                   const isPurchasing = purchasingCca2 === item.cca2;
                   const flagSource = SHOP_LOCAL_FLAG_SOURCES[item.cca2] ?? { uri: item.flagUrl };
                   return (
                     <TouchableOpacity
-                      style={[styles.countryCard, owned && styles.countryCardOwned]}
+                      style={[styles.countryCard, owned && styles.countryCardOwned, !owned && onSale('country:' + item.cca2) && styles.itemCardSale]}
                       onPress={() => handleBuyCountry(item)}
                       activeOpacity={0.8}
                       disabled={!!purchasingCca2}
@@ -1092,6 +1106,8 @@ export default function ShopScreen() {
                 if (subTab === 'owned') return isOwned;
                 return !isOwned && !a.questOnly && !a.cosmetic;
               }).sort((a: any, b: any) => {
+                const sa = onSale('avatar:' + a.emoji), sb = onSale('avatar:' + b.emoji);
+                if (sa !== sb) return sa ? -1 : 1;
                 const pa = a.price ?? 0;
                 const pb = b.price ?? 0;
                 if (pa !== pb) return pa - pb;
@@ -1201,14 +1217,14 @@ export default function ShopScreen() {
                                       <View style={styles.statusBadgeTierLocked}>
                                         <View style={styles.goldRow}>
                                           <Image source={require('../../assets/avatars/gold_coin.png')} style={[styles.goldCoinTiny, { opacity: 0.6 }]} resizeMode="contain" />
-                                          <Text style={styles.statusTextTierLocked}>{a.price}</Text>
+                                          <Text style={styles.statusTextTierLocked}>{sp(a.price ?? 0, 'avatars', 'avatar:' + id)}</Text>
                                         </View>
                                       </View>
                                     ) : (
                                       <View style={styles.itemPriceBadge}>
                                         <View style={styles.goldRow}>
                                           <Image source={require('../../assets/avatars/gold_coin.png')} style={styles.goldCoinTiny} resizeMode="contain" />
-                                          <Text style={styles.itemPriceText}>{a.price}</Text>
+                                          {onSale('avatar:' + id) && <Text style={styles.oldPriceText}>{a.price}</Text>}<Text style={[styles.itemPriceText, onSale('avatar:' + id) && styles.salePriceText]}>{sp(a.price ?? 0, 'avatars', 'avatar:' + id)}</Text>
                                         </View>
                                       </View>
                                     )}
@@ -1252,6 +1268,7 @@ export default function ShopScreen() {
                           ? { backgroundColor: cp.cardBg, borderColor: cp.cardBorder }
                           : undefined,
                       (!isUnlocked && cs.states.length === 0) && styles.itemCardLocked,
+                      (!isUnlocked && onSale('avatar:' + id)) && styles.itemCardSale,
                     ]}
                     onPress={() => {
                       if (cs.isSubscriptionLocked) {
@@ -1296,7 +1313,7 @@ export default function ShopScreen() {
                       <View style={styles.itemPriceBadge}>
                         <View style={styles.goldRow}>
                           <Image source={require('../../assets/avatars/gold_coin.png')} style={styles.goldCoinTiny} resizeMode="contain" />
-                          <Text style={styles.itemPriceText}>{item.price}</Text>
+                          {onSale('avatar:' + id) && <Text style={styles.oldPriceText}>{item.price}</Text>}<Text style={[styles.itemPriceText, onSale('avatar:' + id) && styles.salePriceText]}>{sp(item.price, 'avatars', 'avatar:' + id)}</Text>
                         </View>
                       </View>
                     )}
@@ -1347,6 +1364,8 @@ export default function ShopScreen() {
                   ? QUEST_FLAGS.filter(item => unlockedItems.has(item.id) || profile?.avatar_flag === item.id)
                   : []),
               ].sort((a, b) => {
+                const fa = onSale('avatar:' + a.id), fb = onSale('avatar:' + b.id);
+                if (fa !== fb) return fa ? -1 : 1;
                 const aIsCountry = a.category === 'country';
                 const bIsCountry = b.category === 'country';
                 if (aIsCountry !== bIsCountry) return aIsCountry ? 1 : -1;
@@ -1385,6 +1404,7 @@ export default function ShopScreen() {
                       styles.itemCard,
                       isEquipped && styles.itemCardEquipped,
                       !isUnlocked && styles.itemCardLocked,
+                      (!isUnlocked && onSale('avatar:' + item.id)) && styles.itemCardSale,
                     ]}
                     onPress={() => handleItemPress('flag', item.id, item.price, item.isPremium)}
                     disabled={actionLoading}
@@ -1401,7 +1421,7 @@ export default function ShopScreen() {
                       <View style={styles.itemPriceBadge}>
                         <View style={styles.goldRow}>
                           <Image source={require('../../assets/avatars/gold_coin.png')} style={styles.goldCoinTiny} resizeMode="contain" />
-                          <Text style={styles.itemPriceText}>{item.price}</Text>
+                          {onSale('avatar:' + item.id) && <Text style={styles.oldPriceText}>{item.price}</Text>}<Text style={[styles.itemPriceText, onSale('avatar:' + item.id) && styles.salePriceText]}>{sp(item.price, 'avatars', 'avatar:' + item.id)}</Text>
                         </View>
                       </View>
                     )}
@@ -1418,7 +1438,7 @@ export default function ShopScreen() {
         <ScrollView contentContainerStyle={styles.upgradesContainer}>
           <Text style={styles.upgradesSubtitle}>{t('shop.upgradesSubtitle')}</Text>
           {(['gold_potion', 'xp_potion'] as const).map(kind => {
-            const price = getRegularPotionPrice(kind, profile?.xp ?? 0);
+            const price = sp(getRegularPotionPrice(kind, profile?.xp ?? 0), 'potions');
             const name = kind === 'gold_potion' ? t('shop.goldPotion') : t('shop.xpPotion');
             return <TouchableOpacity key={kind} accessibilityRole="button" style={styles.upgradeCard} disabled={actionLoading} onPress={() => showAlert({
               title: name, message: t('shop.potionShopBody', { price: price.toLocaleString() }),
@@ -1481,7 +1501,7 @@ export default function ShopScreen() {
                   <View style={styles.goldBadge}>
                     <View style={styles.goldRow}>
                       <Image source={require('../../assets/avatars/gold_coin.png')} style={styles.goldCoinSmall} resizeMode="contain" />
-                      <Text style={styles.goldText}>{cfg('shop.upgrade.capitals')}</Text>
+                      <Text style={styles.goldText}>{sp(cfg('shop.upgrade.capitals'), 'upgrades')}</Text>
                     </View>
                   </View>
                 ) : (
@@ -1521,7 +1541,7 @@ export default function ShopScreen() {
                   <View style={styles.goldBadge}>
                     <View style={styles.goldRow}>
                       <Image source={require('../../assets/avatars/gold_coin.png')} style={styles.goldCoinSmall} resizeMode="contain" />
-                      <Text style={styles.goldText}>{cfg('shop.upgrade.borders')}</Text>
+                      <Text style={styles.goldText}>{sp(cfg('shop.upgrade.borders'), 'upgrades')}</Text>
                     </View>
                   </View>
                 ) : (
@@ -1550,7 +1570,7 @@ export default function ShopScreen() {
               style={[styles.upgradeCard, (profile?.max_quiz_turns || 10) >= 20 && styles.upgradeCardOwned]}
               onPress={() => {
                 if ((profile?.max_quiz_turns || 10) >= 20) return; // do not trigger buy if owned
-                handleBuyUpgrade(20, cfg('shop.quiz_turns.20'));
+                handleBuyUpgrade(20, sp(cfg('shop.quiz_turns.20'), 'upgrades'));
               }}
               disabled={actionLoading || (profile?.max_quiz_turns || 10) >= 20}
               activeOpacity={0.8}
@@ -1570,7 +1590,7 @@ export default function ShopScreen() {
                 <View style={styles.goldBadge}>
                   <View style={styles.goldRow}>
                     <Image source={require('../../assets/avatars/gold_coin.png')} style={styles.goldCoinSmall} resizeMode="contain" />
-                    <Text style={styles.goldText}>{cfg('shop.quiz_turns.20')}</Text>
+                    <Text style={styles.goldText}>{sp(cfg('shop.quiz_turns.20'), 'upgrades')}</Text>
                   </View>
                 </View>
               )}
@@ -1591,7 +1611,7 @@ export default function ShopScreen() {
                     return;
                   }
                   if (isOwned) return;
-                  handleBuyUpgrade(30, cfg('shop.quiz_turns.30'));
+                  handleBuyUpgrade(30, sp(cfg('shop.quiz_turns.30'), 'upgrades'));
                 }}
                 disabled={actionLoading || isOwned}
                 activeOpacity={0.8}
@@ -1616,7 +1636,7 @@ export default function ShopScreen() {
                   <View style={styles.goldBadge}>
                     <View style={styles.goldRow}>
                       <Image source={require('../../assets/avatars/gold_coin.png')} style={styles.goldCoinSmall} resizeMode="contain" />
-                      <Text style={styles.goldText}>{cfg('shop.quiz_turns.30')}</Text>
+                      <Text style={styles.goldText}>{sp(cfg('shop.quiz_turns.30'), 'upgrades')}</Text>
                     </View>
                   </View>
                 )}
@@ -1653,7 +1673,7 @@ export default function ShopScreen() {
                 <View style={styles.goldBadge}>
                   <View style={styles.goldRow}>
                     <Image source={require('../../assets/avatars/gold_coin.png')} style={styles.goldCoinSmall} resizeMode="contain" />
-                    <Text style={styles.goldText}>{cfg('shop.upgrade.millionaire_skip')}</Text>
+                    <Text style={styles.goldText}>{sp(cfg('shop.upgrade.millionaire_skip'), 'upgrades')}</Text>
                   </View>
                 </View>
               )}
@@ -1703,7 +1723,7 @@ export default function ShopScreen() {
                   <View style={styles.goldBadge}>
                     <View style={styles.goldRow}>
                       <Image source={require('../../assets/avatars/gold_coin.png')} style={styles.goldCoinSmall} resizeMode="contain" />
-                      <Text style={styles.goldText}>{cfg('shop.upgrade.nightmare')}</Text>
+                      <Text style={styles.goldText}>{sp(cfg('shop.upgrade.nightmare'), 'upgrades')}</Text>
                     </View>
                   </View>
                 )}
@@ -2138,6 +2158,9 @@ const styles = StyleSheet.create({
   },
   itemCardEquipped: { borderColor: '#FFD700', backgroundColor: '#1a1a20' },
   itemCardLocked: { opacity: 0.8 },
+  itemCardSale: { borderColor: '#00E5FF', borderWidth: 2, backgroundColor: 'rgba(0,229,255,0.08)' },
+  oldPriceText: { color: '#8aa', fontSize: 10, textDecorationLine: 'line-through', marginRight: 3 },
+  salePriceText: { color: '#00E5FF' },
   itemCardTierLocked: { borderColor: '#3a1a1a', backgroundColor: '#1a1a2e' },
   /** Generic state badge for grid cards — apply colors inline from CARD_PALETTES */
   stateBadge: {

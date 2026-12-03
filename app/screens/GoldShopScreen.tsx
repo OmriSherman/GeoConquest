@@ -12,6 +12,7 @@ import { useAuth } from '../context/AuthContext';
 import { useAlert } from '../context/AlertContext';
 import { t } from '../lib/i18n';
 import GoldDisplay from '../components/GoldDisplay';
+import { useEvents } from '../lib/events';
 import { STORE_BILLING_NAME, STORE_CONSOLE_NAME } from '../lib/storeLinks';
 
 const GOLD_IMAGES = {
@@ -132,6 +133,11 @@ async function purchaseProduct(productId: string): Promise<boolean> {
 
 export default function GoldShopScreen() {
   const { addGold } = useAuth();
+  // Feature 10: a sale can also give bonus gold on real-money packs
+  const events = useEvents();
+  const bonusPct = Math.max(0, ...events.filter(e => e.kind === 'sale').map(e => e.bonus_gold_pct));
+  const bonusRef = useRef(bonusPct);
+  bonusRef.current = bonusPct;
   const { showAlert } = useAlert();
   const [purchasing, setPurchasing] = useState<string | null>(null);
   const [storeProducts, setStoreProducts] = useState<any[]>([]);
@@ -163,7 +169,7 @@ export default function GoldShopScreen() {
             const pkg = GOLD_PACKAGES.find(p => p.productId === purchase.productId);
             if (!pkg) throw new Error('Unknown purchase package.');
 
-            await addGoldRef.current(pkg.gold);
+            await addGoldRef.current(Math.round(pkg.gold * (1 + bonusRef.current / 100)));
             await IAP.finishTransaction({ purchase, isConsumable: true });
             showAlertRef.current({
               title: t('goldShop.purchaseSuccessTitle'),
@@ -310,7 +316,7 @@ export default function GoldShopScreen() {
               <View style={styles.cardInfo}>
                 <Text style={styles.cardTitle} numberOfLines={1}>{pkg.title}</Text>
                 <Text style={styles.cardSubtitle}>{pkg.subtitle}</Text>
-                <Text style={styles.goldAmount}>{pkg.gold.toLocaleString()} {t('goldShop.gold')}</Text>
+                <Text style={styles.goldAmount}>{Math.round(pkg.gold * (1 + bonusPct / 100)).toLocaleString()} {t('goldShop.gold')}{bonusPct > 0 ? `  (+${bonusPct}%)` : ''}</Text>
               </View>
 
               <View style={[

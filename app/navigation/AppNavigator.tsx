@@ -19,6 +19,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CommonActions, createNavigationContainerRef, NavigationContainer } from '@react-navigation/native';
 import { createStackNavigator } from '@react-navigation/stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { useEvents } from '../lib/events';
 import { useAuth } from '../context/AuthContext';
 import { runQuizTabGuard } from '../lib/quizTabGuard';
 import {
@@ -177,6 +178,7 @@ function MainNavigator() {
     paddingBottom: bottomPadding,
     paddingTop: 6,
   };
+  const saleDot = useEvents().some(e => e.kind === 'sale');   // Feature 10: a shop sale is on
   const weeklyDot = !!useWeeklyAnnouncement();   // unseen Weekly Challenge results: red dot on the Leaderboard tab
   return (
     <MainTab.Navigator
@@ -210,7 +212,12 @@ function MainNavigator() {
         component={ShopScreen}
         options={{
           tabBarLabel: t('tabs.shop'),
-          tabBarIcon: ({ focused }) => <TabIcon source={require('../../assets/avatars/cart.png')} focused={focused} />,
+          tabBarIcon: ({ focused }) => (
+            <View>
+              <TabIcon source={require('../../assets/avatars/cart.png')} focused={focused} />
+              {saleDot && <View style={{ position: 'absolute', top: -2, right: -5, width: 11, height: 11, borderRadius: 6, backgroundColor: '#ff3b30', borderWidth: 1.5, borderColor: '#0a0a1a' }} />}
+            </View>
+          ),
         }}
       />
       <MainTab.Screen

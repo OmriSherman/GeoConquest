@@ -1,3 +1,4 @@
+import EventStartNote from '../components/EventStartNote';
 import { useStampDrop } from '../lib/useStampDrop';
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -501,6 +502,7 @@ export default function BorderDrawQuizScreen({ navigation }: Props) {
         <Image source={IMG_BORDER} style={styles.readyIcon} resizeMode="contain" />
         <Text style={styles.readyTitle}>{t('drawQuiz.title')}</Text>
         <Text style={styles.readySubtitle}>{t('drawQuiz.subtitle')}</Text>
+        <EventStartNote quiz="draw" />
         <TouchableOpacity style={styles.readyBtn} onPress={() => { quizStartRef.current = Date.now(); setPhase('quiz'); }}>
           <Text style={styles.readyBtnText}>{t('quizCommon.letsGo')}</Text>
         </TouchableOpacity>

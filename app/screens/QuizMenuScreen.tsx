@@ -17,6 +17,8 @@ import { showRewardedAd } from '../lib/rewardedAds';
 import { getLevelInfo } from '../lib/xpSystem';
 import AnalogCountdownClock from '../components/AnalogCountdownClock';
 import { t } from '../lib/i18n';
+import EventBanner from '../components/EventBanner';
+import { doubleFor, SCREEN_TO_QUIZ_TYPE, useEvents } from '../lib/events';
 import { Ionicons } from '@expo/vector-icons';
 import { useWondersUnlock } from '../components/WondersView';
 import { DEV_MODE } from '../lib/devMode';
@@ -113,6 +115,7 @@ const QUIZZES = [
 export default function QuizMenuScreen({ navigation }: Props) {
   const { ticketAdsRemaining, ticketAdReward } = useAuth();
   useGameConfig();
+  const events = useEvents();
   const { disabledUpgrades, unlockedItems, profile, purchaseTicket, purchaseTickets, maps, mapsNextRefillAt, mapsAdsUsedToday, deductMap, grantAdMap, syncMaps, devConquerorEnabled, setDevConquerorEnabled, devInfiniteMapsEnabled, setDevInfiniteMapsEnabled, devOwnAllItems, setDevOwnAllItems } = useAuth();
   const { showAlert } = useAlert();
   const { showToast } = useToast();
@@ -336,6 +339,11 @@ export default function QuizMenuScreen({ navigation }: Props) {
         </TouchableOpacity>
       )}
 
+      {events.filter(e => e.kind === 'double_rewards').map(e => {
+        const q = QUIZZES.find(z => SCREEN_TO_QUIZ_TYPE[z.screen] === e.target);
+        return q ? <EventBanner key={e.id} kind="double_rewards" endsAt={e.ends_at} text={t('events.doubleBanner', { quiz: t(q.titleKey), mult: e.multiplier })} /> : null;
+      })}
+
       <ScrollView contentContainerStyle={styles.container}>
         {DEV_MODE && <TouchableOpacity
           accessibilityRole="switch"
@@ -438,6 +446,7 @@ export default function QuizMenuScreen({ navigation }: Props) {
               ) : undefined}
               style={isMillionaire ? { borderColor: '#FFD700', borderWidth: 1 } : undefined}
               shouldBlink={shouldBlink}
+              eventMult={doubleFor(events, SCREEN_TO_QUIZ_TYPE[quiz.screen] ?? '')?.multiplier}
               onPress={async () => {
                 if (isLocked) {
                   if (lockReason === 'compass_level') {

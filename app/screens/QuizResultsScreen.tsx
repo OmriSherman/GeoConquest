@@ -112,6 +112,7 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
   const [potionSyncError, setPotionSyncError] = useState<string | null>(null);
   const [xpTier, setXpTier] = useState<1 | 1.5 | 2>(1);
   const [boostApplied, setBoostApplied] = useState(false);
+  const [eventMult, setEventMult] = useState(1);
   const [showConfetti, setShowConfetti] = useState(false);
   const [levelUpTo, setLevelUpTo] = useState<number | null>(null);
   const [levelBonusGold, setLevelBonusGold] = useState(0);
@@ -605,7 +606,9 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
         conquerorGoldBonus = settled ? Number(settled.conqueror_gold) : goldEarned;
       }
 
-      const quizGoldDelta = (settled ? Number(settled.gold) : goldEarned) + boostGoldBonus + conquerorGoldBonus + potionGoldBonus;
+      const eventGoldBonus = settled ? Number(settled.event_gold ?? 0) : 0; // Feature 10: double-rewards event
+      if (settled && Number(settled.event_mult) > 1) setEventMult(Number(settled.event_mult));
+      const quizGoldDelta = (settled ? Number(settled.gold) : goldEarned) + boostGoldBonus + conquerorGoldBonus + eventGoldBonus + potionGoldBonus;
       const totalGoldDelta = quizGoldDelta + levelUpGoldBonus;
 
       if (quizType === 'millionaire' && goldEarned > 0 && !settled) {
@@ -881,6 +884,7 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
           />
         )}
         {boostApplied && <Row label={t('results.boost')} value={t('results.x2Applied')} highlight />}
+        {eventMult > 1 && <Row label={t('events.eventRow')} value={`${eventMult}x`} highlight />}
 
         {!(isNightmare && percentage < 100) && <View style={styles.xpProgressSection}>
           <View style={styles.xpProgressHeader}>

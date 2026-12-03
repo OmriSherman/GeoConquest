@@ -27,6 +27,7 @@ import { playDingStreak, playWrong } from '../lib/audio';
 import HeatStreakBadge from '../components/HeatStreakBadge';
 import ConfettiCannon from 'react-native-confetti-cannon';
 import QuitConfirmModal from '../components/QuitConfirmModal';
+import EventStartNote from '../components/EventStartNote';
 import { t } from '../lib/i18n';
 import DifficultyPicker from '../components/DifficultyPicker';
 import { DIFFICULTY_MULTIPLIER, QuizDifficulty, difficultyHooks, loadDifficulty, saveDifficulty } from '../lib/quizDifficulty';
@@ -324,6 +325,7 @@ export default function BordersQuizScreen({ navigation }: Props) {
         <Image source={require('../../assets/avatars/border.png')} style={{ width: 80, height: 80, marginBottom: 20 }} resizeMode="contain" />
         <Text style={styles.readyTitle}>{t('nav.bordersQuiz').toUpperCase()}</Text>
         <Text style={styles.readySubtitle}>{t('bordersQuiz.subtitle')}</Text>
+        <EventStartNote quiz="borders" />
         <DifficultyPicker quiz="borders" baseGold={cfg('quiz.gold.borders')} value={difficulty} onChange={selectDifficulty} disabled={building} />
         <TouchableOpacity
           style={[styles.readyBtn, building && { opacity: 0.5 }]}

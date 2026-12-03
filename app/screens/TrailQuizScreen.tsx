@@ -24,6 +24,7 @@ import { playDingStreak, playWrong } from '../lib/audio';
 import HeatStreakBadge from '../components/HeatStreakBadge';
 import QuitConfirmModal from '../components/QuitConfirmModal';
 import EarningsStrip from '../components/EarningsStrip';
+import EventStartNote from '../components/EventStartNote';
 import { t } from '../lib/i18n';
 import { addQuizTabGuard } from '../lib/quizTabGuard';
 import { cfg, serverRewardsFor } from '../lib/gameConfig';
@@ -457,6 +458,7 @@ export default function TrailQuizScreen({ navigation }: Props) {
         <Image source={require('../../assets/avatars/ancient_map.png')} style={{ width: 80, height: 80, marginBottom: 20 }} resizeMode="contain" />
         <Text style={styles.readyTitle}>{t('nav.trailQuiz').toUpperCase()}</Text>
         <Text style={styles.readySubtitle}>{t('trailQuiz.subtitle')}</Text>
+        <EventStartNote quiz="trail" />
         <TouchableOpacity style={styles.readyBtn} onPress={() => { quizStartRef.current = Date.now(); setReady(true); }}>
           <Text style={styles.readyBtnText}>{t('quizCommon.letsGo')}</Text>
         </TouchableOpacity>

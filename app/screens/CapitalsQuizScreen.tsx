@@ -26,6 +26,7 @@ import { useAuth } from '../context/AuthContext';
 import AvatarDisplay from '../components/AvatarDisplay';
 import QuitConfirmModal from '../components/QuitConfirmModal';
 import * as Speech from 'expo-speech';
+import EventStartNote from '../components/EventStartNote';
 import { t } from '../lib/i18n';
 import DifficultyPicker from '../components/DifficultyPicker';
 import { DIFFICULTY_MULTIPLIER, QuizDifficulty, difficultyHooks, loadDifficulty, saveDifficulty } from '../lib/quizDifficulty';
@@ -343,6 +344,7 @@ export default function CapitalsQuizScreen({ navigation }: Props) {
         <Image source={require('../../assets/avatars/building.png')} style={{ width: 80, height: 80, marginBottom: 20 }} resizeMode="contain" />
         <Text style={styles.readyTitle}>{t('nav.capitalsQuiz').toUpperCase()}</Text>
         <Text style={styles.readySubtitle}>{t('capitalsQuiz.subtitle')}</Text>
+        <EventStartNote quiz="capitals" />
         <DifficultyPicker quiz="capitals" baseGold={cfg('quiz.gold.capitals')} value={difficulty} onChange={selectDifficulty} disabled={building} />
         <TouchableOpacity
           style={[styles.readyBtn, building && { opacity: 0.5 }]}

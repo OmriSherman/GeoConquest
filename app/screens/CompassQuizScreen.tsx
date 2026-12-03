@@ -1,3 +1,4 @@
+import EventStartNote from '../components/EventStartNote';
 import { useStampDrop } from '../lib/useStampDrop';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -460,6 +461,7 @@ export default function CompassQuizScreen({ navigation }: Props) {
         <Image source={require('../../assets/avatars/compass.png')} style={{ width: 90, height: 90, marginBottom: 16 }} resizeMode="contain" />
         <Text style={styles.readyTitle}>{t('compass.title').toUpperCase()}</Text>
         <Text style={[styles.readySubtitle, { marginBottom: 18 }]}>{t('compass.subtitle')}</Text>
+        <EventStartNote quiz="compass" />
         <View style={styles.tiers}>
           {[
             { label: t('compass.tierBullseye'), deg: `≤ ${BULLSEYE_DEG}°`, w: 1, color: '#4CAF50' },

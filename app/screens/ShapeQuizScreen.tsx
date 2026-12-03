@@ -27,6 +27,7 @@ import HeatStreakBadge from '../components/HeatStreakBadge';
 import { useAuth } from '../context/AuthContext';
 import AvatarDisplay from '../components/AvatarDisplay';
 import QuitConfirmModal from '../components/QuitConfirmModal';
+import EventStartNote from '../components/EventStartNote';
 import { t } from '../lib/i18n';
 import DifficultyPicker from '../components/DifficultyPicker';
 import { DIFFICULTY_MULTIPLIER, QuizDifficulty, difficultyHooks, loadDifficulty, saveDifficulty } from '../lib/quizDifficulty';
@@ -333,6 +334,7 @@ export default function ShapeQuizScreen({ navigation }: Props) {
         <Image source={require('../../assets/avatars/shape.png')} style={{ width: 80, height: 80, marginBottom: 20 }} resizeMode="contain" />
         <Text style={styles.readyTitle}>{t('nav.shapeQuiz').toUpperCase()}</Text>
         <Text style={styles.readySubtitle}>{t('shapeQuiz.subtitle')}</Text>
+        <EventStartNote quiz="shape" />
         <DifficultyPicker quiz="shape" baseGold={cfg('quiz.gold.shape')} value={difficulty} onChange={selectDifficulty} disabled={building} />
         <TouchableOpacity
           style={[styles.readyBtn, building && { opacity: 0.5 }]}

@@ -21,9 +21,11 @@ interface Props {
   shouldBlink?: boolean;
   /** Vertical card for the 2x2 grid */
   compact?: boolean;
+  /** Feature 10: double-rewards event running for this quiz ("2x" badge + glow) */
+  eventMult?: number;
 }
 
-export default function QuizCard({ title, goldReward, goldRewardParts, xpReward, emoji, onPress, style, iconNode, isLocked, cardState, costBadge, shouldBlink, compact }: Props) {
+export default function QuizCard({ title, goldReward, goldRewardParts, xpReward, emoji, onPress, style, iconNode, isLocked, cardState, costBadge, shouldBlink, compact, eventMult }: Props) {
   const isNightmare = !isLocked && (title === '???' || title.toLowerCase().includes('nightmare'));
   const palette = isLocked ? CARD_PALETTES.unique : cardState && cardState !== 'normal' ? CARD_PALETTES[cardState] : null;
 
@@ -72,6 +74,7 @@ export default function QuizCard({ title, goldReward, goldRewardParts, xpReward,
           compact && styles.cardCompact,
           isLocked && { opacity: 0.6 },
           palette && { backgroundColor: palette.cardBg, borderColor: palette.cardBorder, borderWidth: 2 },
+          eventMult ? { borderColor: '#00E5FF', borderWidth: 2, shadowColor: '#00E5FF', shadowOpacity: 0.7, shadowRadius: 10, shadowOffset: { width: 0, height: 0 }, elevation: 8 } : null,
           style,
           isLocked && { backgroundColor: CARD_PALETTES.unique.cardBg, borderColor: CARD_PALETTES.unique.cardBorder, borderWidth: 2, shadowOpacity: 0, elevation: 0 },
         ]}
@@ -79,6 +82,7 @@ export default function QuizCard({ title, goldReward, goldRewardParts, xpReward,
         activeOpacity={isLocked ? 1 : 0.85}
       >
       {compact && isLocked && <Image source={require('../../assets/avatars/lock.png')} style={styles.lockCorner} resizeMode="contain" />}
+      {!!eventMult && !isLocked && <View style={styles.eventBadge}><Text style={styles.eventBadgeText}>{`${eventMult}x EVENT`}</Text></View>}
       <View style={[styles.left, compact && styles.leftCompact, isNightmare && { backgroundColor: '#1a0000', borderColor: '#400', borderWidth: 1 }]}>
         {iconNode ? iconNode : <Text style={styles.emoji}>{emoji}</Text>}
       </View>
@@ -146,6 +150,8 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   cardCompact: { padding: 10, gap: 10 },
+  eventBadge: { position: 'absolute', top: -8, right: 8, backgroundColor: '#00E5FF', borderRadius: 8, paddingHorizontal: 7, paddingVertical: 2, zIndex: 3 },
+  eventBadgeText: { color: '#1a1a2e', fontSize: 10, fontWeight: '900', letterSpacing: 0.5 },
   bodyCompact: { flex: 1 },
   costBadgeSpacer: { height: 0 },
   lockCorner: { position: 'absolute', top: 6, right: 6, width: 16, height: 16 },
