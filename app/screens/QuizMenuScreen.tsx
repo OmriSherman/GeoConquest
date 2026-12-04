@@ -6,6 +6,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { QuizStackParamList } from '../types';
 import QuizCard from '../components/QuizCard';
 import DailyRewardModal from '../components/DailyRewardModal';
+import DailyQuestsCard from '../components/DailyQuestsCard';
 import GoldShopScreen from './GoldShopScreen';
 import { useAuth } from '../context/AuthContext';
 import { useGame } from '../context/GameContext';
@@ -130,6 +131,7 @@ export default function QuizMenuScreen({ navigation }: Props) {
   const [inventoryRequest, setInventoryRequest] = useState(0);
   const [chestRequest, setChestRequest] = useState(0);
   const [questsRefresh, setQuestsRefresh] = useState(0);
+  const [questsOpen, setQuestsOpen] = useState(true);
   const navigatingRef = useRef(false);
   const tickets = profile?.tickets ?? 0;
   const wondersGate = useWondersUnlock();
@@ -382,6 +384,11 @@ export default function QuizMenuScreen({ navigation }: Props) {
           <Text style={{ color: '#93c5fd', textAlign: 'center', fontWeight: '700' }}>DEV · Infinite maps {devInfiniteMapsEnabled ? 'enabled' : 'disabled'} — tap to toggle</Text>
         </TouchableOpacity>}
         <DailyRewardModal inventoryRequest={inventoryRequest} openRequest={chestRequest} onClaimed={() => setQuestsRefresh(n => n + 1)} onShopPotions={() => navigation.getParent()?.navigate('Shop', { initialTab: 'upgrades' })} />
+        <TouchableOpacity onPress={() => setQuestsOpen(o => !o)} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8 }}>
+          <Text style={{ color: '#fff', fontSize: 16, fontWeight: '800' }}>{t('quizMenu.dailyQuests')}</Text>
+          <Ionicons name={questsOpen ? 'chevron-up' : 'chevron-down'} size={22} color="#aaa" />
+        </TouchableOpacity>
+        {questsOpen && <View style={{ marginBottom: 12 }}><DailyQuestsCard refreshKey={questsRefresh} onOpenChest={() => setChestRequest(n => n + 1)} /></View>}
         {(() => {
         const renderQuiz = (quiz: (typeof QUIZZES)[number], index: number) => {
           let isLocked = false;

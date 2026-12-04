@@ -55,6 +55,44 @@ export function useWonderOnMain(): boolean {
   return has;
 }
 
+/** Passport Main: arrows page through [world map, wonder in progress, finished wonders]. The map stays mounted so its zoom survives. */
+export function WonderCarousel({ map }: { map: React.ReactNode }) {
+  useLocale();
+  const { unlocked } = useWondersUnlock();
+  const [state, setState] = useState<Record<string, WonderState> | null>(null);
+  const [i, setI] = useState<number | null>(null); // null = the default stop (wonder in progress, else the map)
+  useFocusEffect(useCallback(() => {
+    if (!unlocked) { setState(null); return; }
+    fetchMyWonders().then(setState);
+  }, [unlocked]));
+  const active = state ? activeWonder(state) : null;
+  const done = state ? ORDERED_WONDERS.filter((w) => state[w.id]?.completed && w.id !== active?.id) : [];
+  // Stops: empire map, finished wonders, and the wonder in progress last. It is also the one that opens by default.
+  const stops: string[] = ['map', ...done.map((w) => w.id), ...(active ? ['active'] : [])];
+  const n = stops.length;
+  if (n === 1) return <>{map}</>;
+  const at = Math.min(i ?? (active ? n - 1 : 0), n - 1);
+  const cur = stops[at];
+  const fin = done.find((w) => w.id === cur);
+  return (
+    <View style={{ gap: 8 }}>
+      <View style={s.navRow}>
+        <TouchableOpacity disabled={at === 0} onPress={() => setI(at - 1)} hitSlop={10}><Ionicons name="chevron-back" size={26} color={at === 0 ? '#444' : '#FFD700'} /></TouchableOpacity>
+        <View style={{ flexDirection: 'row', gap: 6 }}>{stops.map((k, j) => <View key={k} style={[s.navDot, j === at && s.navDotOn]} />)}</View>
+        <TouchableOpacity disabled={at === n - 1} onPress={() => setI(at + 1)} hitSlop={10}><Ionicons name="chevron-forward" size={26} color={at === n - 1 ? '#444' : '#FFD700'} /></TouchableOpacity>
+      </View>
+      <View style={{ display: cur === 'map' ? 'flex' : 'none' }}>{map}</View>
+      {cur === 'active' && <WonderPanel />}
+      {!!fin && (
+        <View style={[s.panel, { backgroundColor: '#0d0d20', borderRadius: 16, padding: 12, borderWidth: 1, borderColor: '#1a1a3e', gap: 8 }]}>
+          <Text style={s.name}>{fin.name}</Text>
+          <View style={s.card}><Image source={FINAL[fin.id]} resizeMode="stretch" resizeMethod="scale" style={coverStyle(CARD_W, CARD_H)} /></View>
+        </View>
+      )}
+    </View>
+  );
+}
+
 /** Explicit "cover" geometry for a 4:3 picture in a w x h box. Sized by hand because the artwork must never be left to
  * resizeMode: on the phone the pictures came out several times too big (only a cropped middle was visible). */
 function coverStyle(w: number, h: number) {
@@ -147,9 +185,15 @@ export function WonderPanel({ onChanged }: { onChanged?: () => void }) {
           {Array.from({ length: 9 }, (_, i) => <View key={i} style={[s.tick, { left: `${(i + 1) * 10}%` }]} />)}
           <Text style={s.trackText}>{popcount(st.colors)}/10</Text>
         </View>
+        {bought < 10 && (
+          <TouchableOpacity style={s.buyBtn} onPress={onBuy} disabled={busy || !cost}>
+            <Ionicons name="cart" size={14} color="#FFD700" />
+            <Text style={s.buyText}>{!cost ? '…' : cost.gold === 0 && cost.tickets === 0 ? t('wonders.free') : [cost.gold ? cost.gold.toLocaleString() : '', cost.tickets ? '🎟' + cost.tickets : ''].filter(Boolean).join(' ')}</Text>
+          </TouchableOpacity>
+        )}
         <TouchableOpacity style={[s.useBtn, st.pigments === 0 && s.useBtnOff]} onPress={onApply} disabled={busy || st.pigments === 0}>
-          <Ionicons name="color-palette" size={16} color={st.pigments === 0 ? '#777' : '#fff'} />
-          <Text style={[s.useText, st.pigments === 0 && { color: '#777' }]}>{t('wonders.apply', { n: st.pigments })}</Text>
+          <Ionicons name="color-palette" size={14} color={st.pigments === 0 ? '#777' : '#fff'} />
+          <Text style={[s.useText, st.pigments === 0 && { color: '#777' }]}>{st.pigments}</Text>
         </TouchableOpacity>
       </View>
       <Modal visible={!!celebrate} transparent animationType="fade" statusBarTranslucent onRequestClose={() => setCelebrate(null)}>
@@ -166,18 +210,6 @@ export function WonderPanel({ onChanged }: { onChanged?: () => void }) {
           )}
         </View>
       </Modal>
-      {bought < 10 && (
-        <View style={s.getBox}>
-          <Text style={s.getTitle}>{t('wonders.getPigments')}</Text>
-          <TouchableOpacity style={s.getRow} onPress={onBuy} disabled={busy || !cost}>
-            <Ionicons name="cart" size={22} color="#FFD700" />
-            <View style={{ flex: 1 }}>
-              <Text style={s.getName}>{t('wonders.buy')}</Text>
-              {!!cost && <Text style={s.getSub}>{cost.gold === 0 && cost.tickets === 0 ? t('wonders.free') : t('wonders.cost', { gold: cost.gold.toLocaleString(), tickets: cost.tickets })}</Text>}
-            </View>
-          </TouchableOpacity>
-        </View>
-      )}
     </View>
   );
 }
@@ -257,6 +289,9 @@ export default function WondersView() {
 const s = StyleSheet.create({
   content: { padding: 16, paddingBottom: 60, gap: 10 },
   panel: { gap: 10 },
+  navRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  navDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#333' },
+  navDotOn: { backgroundColor: "#FFD700" },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   tile: { gap: 6 },
   tileArt: { borderRadius: 12, overflow: 'hidden', backgroundColor: '#0e0e1c', borderWidth: 1, borderColor: '#2a2a44' },
@@ -268,20 +303,22 @@ const s = StyleSheet.create({
   celebTitle: { color: '#FFD700', fontSize: 26, fontWeight: '900' },
   celebBody: { color: '#cbd0e8', fontSize: 14, textAlign: 'center' },
   modalName: { color: '#fff', fontSize: 18, fontWeight: '800' },
-  name: { color: '#fff', fontSize: 18, fontWeight: '800', textAlign: 'center' },
+  name: { color: '#fff', fontSize: 18, fontWeight: '800', textAlign: 'center', minHeight: 28, lineHeight: 28 },
   card: { width: CARD_W, height: CARD_H, alignSelf: 'center', borderRadius: 14, overflow: 'hidden', backgroundColor: '#0e0e1c', borderWidth: 1, borderColor: '#2a2a44' },
   badge: { position: 'absolute', right: 8, bottom: 8, backgroundColor: 'rgba(0,0,0,0.6)', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10 },
   badgeText: { color: '#fff', fontSize: 12, fontWeight: '700' },
   lockCenter: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
-  progressRow: { flexDirection: 'row', alignItems: 'center', gap: 10, width: CARD_W, alignSelf: 'center' },
+  progressRow: { flexDirection: 'row', alignItems: 'center', gap: 6, width: CARD_W, alignSelf: 'center' },
   track: { flex: 1, height: 26, borderRadius: 13, backgroundColor: '#14142a', borderWidth: 1, borderColor: '#2a2a44', overflow: 'hidden', justifyContent: 'center' },
   fillPainted: { position: 'absolute', left: 0, top: 0, bottom: 0, backgroundColor: '#FFD700' },
   fillBanked: { position: 'absolute', top: 0, bottom: 0, backgroundColor: '#e0457b' },
   tick: { position: 'absolute', top: 0, bottom: 0, width: 1, backgroundColor: 'rgba(0,0,0,0.35)' },
   trackText: { textAlign: 'center', color: '#fff', fontSize: 12, fontWeight: '900', textShadowColor: 'rgba(0,0,0,0.7)', textShadowRadius: 3 },
-  useBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#e0457b', borderRadius: 13, paddingHorizontal: 12, height: 34 },
+  useBtn: { flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: '#e0457b', borderRadius: 11, paddingHorizontal: 8, height: 26 },
+  buyBtn: { flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: '#1d1d38', borderRadius: 11, borderWidth: 1, borderColor: '#FFD700', paddingHorizontal: 8, height: 26 },
+  buyText: { color: '#FFD700', fontSize: 11, fontWeight: '800' },
   useBtnOff: { backgroundColor: '#1d1d38' },
-  useText: { color: '#fff', fontSize: 13, fontWeight: '800' },
+  useText: { color: '#fff', fontSize: 11, fontWeight: '800' },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 6 },
   dot: { width: 14, height: 14, borderRadius: 7, borderWidth: 1.5, borderColor: '#555' },
   dotPainted: { backgroundColor: '#FFD700', borderColor: '#FFD700' },

@@ -1,16 +1,17 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useGame } from '../context/GameContext';
+import { compactNumber } from '../lib/weeklyChallenge';
 import GoldCoinIcon from './GoldCoinIcon';
 
-export default function GoldDisplay() {
+export default function GoldDisplay({ compact }: { compact?: boolean }) {
   const { goldBalance } = useGame();
   return (
     <View style={styles.pill}>
       <View style={styles.iconBox}>
         <GoldCoinIcon size={16} />
       </View>
-      <Text style={styles.amount}>{goldBalance.toLocaleString()}</Text>
+      <Text style={styles.amount}>{compact ? compactNumber(goldBalance) : goldBalance.toLocaleString()}</Text>
     </View>
   );
 }

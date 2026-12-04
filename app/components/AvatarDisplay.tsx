@@ -19,23 +19,26 @@ interface AvatarDisplayProps {
   size?: number;
   style?: TextStyle;
   isConqueror?: boolean;
+  /** Not owned yet: draw the avatar as a dark silhouette (Collection). */
+  silhouette?: boolean;
 }
 
-export default function AvatarDisplay({ avatarId, avatarFlag, size = 32, style, isConqueror }: AvatarDisplayProps) {
+export default function AvatarDisplay({ avatarId, avatarFlag, size = 32, style, isConqueror, silhouette }: AvatarDisplayProps) {
+  const tint = silhouette ? { tintColor: '#1b1b2b' } : null;
   const FlagComponent = avatarFlag && isCustomFlag(avatarFlag)
     ? CUSTOM_FLAG_COMPONENTS[avatarFlag]
     : null;
 
   const flagSize = Math.round(size * 0.35);
 
-  const flagBadge = avatarFlag
+  const flagBadge = avatarFlag && !silhouette
     ? FlagComponent
       ? <View style={{ position: 'absolute', bottom: -2, right: -2 }}><FlagComponent size={flagSize} /></View>
       : <Text style={{ position: 'absolute', bottom: -2, right: -2, fontSize: flagSize }}>{getDisplayFlagEmoji(avatarFlag)}</Text>
     : null;
 
   const starSize = Math.round(size * 0.4);
-  const conquerorBadge = isConqueror ? (
+  const conquerorBadge = isConqueror && !silhouette ? (
     <Image
       source={require('../../assets/avatars/star.png')}
       style={{ position: 'absolute', top: -4, left: -4, width: starSize, height: starSize }}
@@ -64,6 +67,7 @@ export default function AvatarDisplay({ avatarId, avatarFlag, size = 32, style, 
                 width: imgWidth,
                 height: imgHeight,
                 transform: [{ translateX }, { translateY }],
+                ...tint,
               }}
             />
           </View>
@@ -75,7 +79,7 @@ export default function AvatarDisplay({ avatarId, avatarFlag, size = 32, style, 
 
     return (
       <View style={[{ width: size, height: size, justifyContent: 'center', alignItems: 'center' }, style]}>
-        <Image source={avatarEntry as ImageSourcePropType} style={{ width: size, height: size, borderRadius: size / 2 }} />
+        <Image source={avatarEntry as ImageSourcePropType} style={{ width: size, height: size, borderRadius: size / 2, ...tint }} />
         {conquerorBadge}
         {flagBadge}
       </View>

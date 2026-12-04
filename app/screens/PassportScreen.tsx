@@ -25,18 +25,20 @@ import { fetchCountries } from '../lib/countryData';
 import { supabase } from '../lib/supabase';
 import { Country } from '../types';
 import { ACHIEVEMENTS_DATA } from '../lib/achievementsData';
-import { CUSTOM_AVATARS } from '../lib/avatarData';
+import { CUSTOM_AVATARS, FLAG_OPTIONS } from '../lib/avatarData';
+import { fetchMyStamps } from '../lib/stamps';
+import { ORDERED_WONDERS, fetchMyWonders } from '../lib/wonders';
 import GoldDisplay from '../components/GoldDisplay';
 import WorldMapView from '../components/WorldMapView';
 import GoldShopScreen from './GoldShopScreen';
 import AvatarDisplay from '../components/AvatarDisplay';
-import DailyQuestsCard from '../components/DailyQuestsCard';
-import DailyRewardModal from '../components/DailyRewardModal';
 import AchievementsScreen from './AchievementsScreen';
 import StampsView from '../components/StampsView';
-import WondersView, { WonderPanel, useWonderOnMain } from '../components/WondersView';
+import CollectionView from '../components/CollectionView';
+import WondersView, { WonderCarousel } from '../components/WondersView';
 import XpRingDisplay from '../components/XpRingDisplay';
-import { XpAmount } from '../components/XpIcon';
+import { compactNumber } from '../lib/weeklyChallenge';
+import { XpAmount, XpIcon } from '../components/XpIcon';
 import { getLevelInfo } from '../lib/xpSystem';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
@@ -57,9 +59,8 @@ type PassportTab = 'main' | 'stamps' | 'quests' | 'collection' | 'wonders';
 const PASSPORT_TABS: PassportTab[] = ['main', 'stamps', 'quests', 'collection', 'wonders'];
 
 export default function PassportScreen({ navigation, route }: any) {
-  const { profile, signOut, user, shareReferralLink } = useAuth();
+  const { profile, signOut, user, shareReferralLink, unlockedItems } = useAuth();
   const { ownedCountries } = useGame();
-  const wonderOnMain = useWonderOnMain();
   const { showAlert } = useAlert();
   const mapCaptureRef = useRef<any>(null);
 
@@ -104,8 +105,7 @@ export default function PassportScreen({ navigation, route }: any) {
 
   const [allCountries, setAllCountries] = useState<Country[]>([]);
   const [tab, setTab] = useState<PassportTab>('main');
-  const [chestRequest, setChestRequest] = useState(0);
-  const [questsRefresh, setQuestsRefresh] = useState(0);
+  const [showAccomplishments, setShowAccomplishments] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [showLanguageMenu, setShowLanguageMenu] = useState(false);
   const [showGoldShop, setShowGoldShop] = useState(false);
@@ -114,6 +114,14 @@ export default function PassportScreen({ navigation, route }: any) {
   const [showOwnedList, setShowOwnedList] = useState(false);
   const [claimedCount, setClaimedCount] = useState(0);
   const [ownedAvatarCount, setOwnedAvatarCount] = useState(0);
+  const [stampCount, setStampCount] = useState(0);
+  const [wonderCount, setWonderCount] = useState(0);
+  // Refresh the slow counters whenever the Accomplishments popup opens.
+  useEffect(() => {
+    if (!showAccomplishments) return;
+    fetchMyStamps().then((x) => setStampCount(x.size)).catch(() => {});
+    fetchMyWonders().then((x) => setWonderCount(Object.values(x).filter((w) => w.completed).length)).catch(() => {});
+  }, [showAccomplishments]);
 
   const fetchCounts = React.useCallback(async () => {
     if (!user?.id) return;
@@ -241,26 +249,36 @@ export default function PassportScreen({ navigation, route }: any) {
   return (
     <View style={styles.container}>
       {/* ── Passport ID header ─────────────────────────────────────────── */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => setShowUserMenu(true)} style={styles.userRow}>
-          {(() => {
-            const { level, xpIntoLevel, xpForNextLevel } = getLevelInfo(profile?.xp ?? 0);
-            return <XpRingDisplay level={level} xpCurrent={xpIntoLevel} xpMax={xpForNextLevel} size={38} isPremium={!!profile?.is_conquerer} />;
-          })()}
-          <Text style={styles.username} numberOfLines={1}>
-            {profile?.username ?? 'Explorer'}
-          </Text>
-          <AvatarDisplay
-            avatarId={profile?.avatar_emoji ?? 'png_explorer_male'}
-            avatarFlag={profile?.avatar_flag ?? undefined}
-            size={32}
-            isConqueror={profile?.is_conquerer}
-          />
-        </TouchableOpacity>
-        <TouchableOpacity onPress={() => setShowGoldShop(true)}>
-          <GoldDisplay />
-        </TouchableOpacity>
-      </View>
+      {/* Banner on every tab so the layout doesn't jump; avatar and XP ring share one size. */}
+      <TouchableOpacity onPress={() => setShowUserMenu(true)} activeOpacity={0.9} style={styles.banner}>
+        {(() => {
+          const { level, xpIntoLevel, xpForNextLevel } = getLevelInfo(profile?.xp ?? 0);
+          return (
+            <>
+              <AvatarDisplay
+                avatarId={profile?.avatar_emoji ?? 'png_explorer_male'}
+                avatarFlag={profile?.avatar_flag ?? undefined}
+                size={56}
+                isConqueror={profile?.is_conquerer}
+              />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.bannerName} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{profile?.username ?? 'Explorer'}</Text>
+                <Text style={styles.bannerLevel}>{t('leaderboard.levelShort', { n: level })}</Text>
+              </View>
+              <View style={styles.bannerPills}>
+                <TouchableOpacity onPress={() => setShowGoldShop(true)}>
+                  <GoldDisplay compact />
+                </TouchableOpacity>
+                <View style={styles.xpPill}>
+                  <View style={styles.xpIconBox}><XpIcon size={13} /></View>
+                  <Text style={styles.xpPillText}>{compactNumber(profile?.xp ?? 0)}</Text>
+                </View>
+              </View>
+              <XpRingDisplay level={level} xpCurrent={xpIntoLevel} xpMax={xpForNextLevel} size={56} isPremium={!!profile?.is_conquerer} />
+            </>
+          );
+        })()}
+      </TouchableOpacity>
 
       {/* ── Sub-tabs ───────────────────────────────────────────────────── */}
       <View style={styles.subTabBar}>
@@ -276,17 +294,11 @@ export default function PassportScreen({ navigation, route }: any) {
       {tab === 'quests' && <AchievementsScreen />}
       {tab === 'stamps' && <StampsView />}
       {tab === 'wonders' && <WondersView />}
-      {tab === 'collection' && (
-        // ponytail: stubs until the Stamps / Collection / Wonders stages land
-        <View style={styles.stub}>
-          <Text style={styles.stubTitle}>{t('passport.' + tab)}</Text>
-          <Text style={styles.stubText}>{t('passport.comingSoon')}</Text>
-        </View>
-      )}
+      {tab === 'collection' && <CollectionView />}
       {tab === 'main' && (
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         {/* World Map */}
-        {wonderOnMain ? <WonderPanel /> : (
+        <WonderCarousel map={(
         <ViewShot ref={mapCaptureRef} style={styles.mapSection}>
           <View style={styles.mapHeader}>
             <Text style={styles.sectionTitle}>{t('home.empire')}</Text>
@@ -308,60 +320,75 @@ export default function PassportScreen({ navigation, route }: any) {
           </View>
           <WorldMapView ownedCountries={ownedCountries} height={260} showNames={showMapNames} resetKey={mapResetKey} />
         </ViewShot>
-        )}
+        )} />
 
-        <DailyQuestsCard refreshKey={questsRefresh} onOpenChest={() => setChestRequest(n => n + 1)} />
         <DailyChallengeCard />
 
-        {/* Progress bar */}
-        <View style={styles.progressSection}>
-          <Text style={styles.progressLabel}>{t('home.worldProgress')}</Text>
-          <View style={styles.progressBar}>
-            <View style={[styles.progressFill, { width: `${progressPct}%` as any }]} />
-          </View>
-          <Text style={styles.progressText}>{t('home.earthArea', { pct: progressPct })}</Text>
-        </View>
-
-        {/* Stats row */}
-        <View style={styles.statsRow}>
-          <TouchableOpacity style={styles.statCard} onPress={() => setShowOwnedList(true)}>
-            <Text style={styles.statValueSmall} numberOfLines={1} adjustsFontSizeToFit>
-              {ownedCountries.length} / {allCountries.length}
-            </Text>
-            <Text style={styles.statLabel}>{t('home.countries')}</Text>
-          </TouchableOpacity>
-          <View style={styles.statCard}>
-            <Text style={styles.statValueSmall} numberOfLines={1} adjustsFontSizeToFit>
-              {ownedArea > 0 ? `${(ownedArea / 1e6).toFixed(1)}M` : '0'} / {totalArea > 0 ? `${(totalArea / 1e6).toFixed(1)}M` : '0'}
-            </Text>
-            <Text style={styles.statLabel}>km²</Text>
-          </View>
-        </View>
-
-        <View style={styles.statsRow}>
-          <View style={styles.statCard}>
-            <Text style={styles.statValueSmall} numberOfLines={1} adjustsFontSizeToFit>
-              {claimedCount} / {TOTAL_QUESTS}
-            </Text>
-            <Text style={styles.statLabel}>{t('home.questsDone')}</Text>
-          </View>
-          <View style={styles.statCard}>
-            <Text style={styles.statValueSmall} numberOfLines={1} adjustsFontSizeToFit>
-              {ownedAvatarCount} / {TOTAL_AVATARS}
-            </Text>
-            <Text style={styles.statLabel}>{t('home.avatarsOwned')}</Text>
-          </View>
-          <View style={styles.statCard}>
-            <Text style={styles.statValueSmall} numberOfLines={1} adjustsFontSizeToFit>
-              {profile?.quiz_count ?? 0}
-            </Text>
-            <Text style={styles.statLabel}>{t('home.quizzesDone')}</Text>
-          </View>
-        </View>
+        <TouchableOpacity style={styles.accBtn} onPress={() => setShowAccomplishments(true)}>
+          <Ionicons name="trophy-outline" size={20} color="#FFD700" />
+          <Text style={styles.accText}>{t('home.accomplishments')}</Text>
+        </TouchableOpacity>
       </ScrollView>
       )}
 
-      <DailyRewardModal openRequest={chestRequest} onClaimed={() => setQuestsRefresh(n => n + 1)} onShopPotions={() => navigation.getParent()?.navigate('Shop', { initialTab: 'upgrades' })} />
+      <Modal visible={showAccomplishments} transparent animationType="fade" onRequestClose={() => setShowAccomplishments(false)}>
+        <TouchableOpacity style={styles.menuOverlay} activeOpacity={1} onPress={() => setShowAccomplishments(false)}>
+          <View style={[styles.menuContent, { gap: 12, padding: 16, maxHeight: '85%' }]}>
+            <Text style={styles.accTitle}>{t('home.accomplishments')}</Text>
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 12 }}>
+              <Text style={styles.accHead}>{t('home.worldProgress')}</Text>
+              <View style={styles.progressSection}>
+                <View style={styles.progressBar}>
+                  <View style={[styles.progressFill, { width: `${progressPct}%` as any }]} />
+                </View>
+                <Text style={styles.progressText}>{t('home.earthArea', { pct: progressPct })}</Text>
+              </View>
+              <View style={styles.statsRow}>
+                <TouchableOpacity style={styles.statCard} onPress={() => setShowOwnedList(true)}>
+                  <Text style={styles.statValueSmall} numberOfLines={1} adjustsFontSizeToFit>{ownedCountries.length} / {allCountries.length}</Text>
+                  <Text style={styles.statLabel}>{t('home.countries')}</Text>
+                </TouchableOpacity>
+                <View style={styles.statCard}>
+                  <Text style={styles.statValueSmall} numberOfLines={1} adjustsFontSizeToFit>
+                    {ownedArea > 0 ? `${(ownedArea / 1e6).toFixed(1)}M` : '0'} / {totalArea > 0 ? `${(totalArea / 1e6).toFixed(1)}M` : '0'}
+                  </Text>
+                  <Text style={styles.statLabel}>km²</Text>
+                </View>
+              </View>
+
+              <Text style={styles.accHead}>{t('home.collections')}</Text>
+              {(() => {
+                const ownsAvatar = (x: (typeof CUSTOM_AVATARS)[number]) => (!x.isPremium && !x.questOnly) || unlockedItems.has(x.key);
+                const shopFlags = FLAG_OPTIONS.filter((f) => !f.questOnly);
+                const ownsFlag = (f: (typeof FLAG_OPTIONS)[number]) => (f.category !== 'country' && !f.isPremium) || unlockedItems.has(f.emoji) || profile?.avatar_flag === f.emoji;
+                const rows: [string, number, number][] = [
+                  [t('home.questsDone'), claimedCount, TOTAL_QUESTS],
+                  [t('home.avatarsOwned'), CUSTOM_AVATARS.filter(ownsAvatar).length, CUSTOM_AVATARS.length],
+                  [t('collection.flags'), shopFlags.filter(ownsFlag).length, shopFlags.length],
+                  [t('passport.stamps'), stampCount, allCountries.length],
+                  [t('passport.wonders'), wonderCount, ORDERED_WONDERS.length],
+                ];
+                return rows.map(([label, a, b]) => {
+                  const pct = b > 0 ? Math.min(100, Math.round((a / b) * 100)) : 0;
+                  return (
+                    <View key={label} style={styles.accRow}>
+                      <View style={styles.accRowTop}>
+                        <Text style={styles.accLabel}>{label}</Text>
+                        <Text style={styles.accVal}>{a} / {b} · {pct}%</Text>
+                      </View>
+                      <View style={styles.progressBar}><View style={[styles.progressFill, { width: `${pct}%` as any }]} /></View>
+                    </View>
+                  );
+                });
+              })()}
+              <View style={styles.accRowTop}>
+                <Text style={styles.accLabel}>{t('home.quizzesDone')}</Text>
+                <Text style={styles.accVal}>{profile?.quiz_count ?? 0}</Text>
+              </View>
+            </ScrollView>
+              </View>
+        </TouchableOpacity>
+      </Modal>
 
       {/* User Menu Modal */}
       <Modal visible={showUserMenu} transparent animationType="fade" onRequestClose={() => setShowUserMenu(false)}>
@@ -534,6 +561,13 @@ export default function PassportScreen({ navigation, route }: any) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#0a0a1a' },
   content: { padding: 12, gap: 14, paddingBottom: 30 },
+  bannerPills: { gap: 4, alignItems: 'stretch' },
+  xpPill: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#1a1a2e', borderRadius: 10, borderWidth: 1, borderColor: '#2a2a4e', overflow: 'hidden' },
+  xpIconBox: { width: 32, height: 32, backgroundColor: '#0a0a2a', alignItems: 'center', justifyContent: 'center' },
+  xpPillText: { color: '#fff', fontSize: 13, fontWeight: '700', paddingHorizontal: 10 },
+  banner: { marginTop: 48, marginHorizontal: 12, borderRadius: 18, backgroundColor: '#1a1a2e', borderWidth: 1, borderColor: '#2a2a4e', flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10 },
+  bannerName: { color: '#fff', fontSize: 22, fontWeight: '800', textShadowColor: 'rgba(0,0,0,0.8)', textShadowRadius: 4 },
+  bannerLevel: { color: '#FFD700', fontSize: 14, fontWeight: '700', textShadowColor: 'rgba(0,0,0,0.8)', textShadowRadius: 4 },
   subTabBar: { flexDirection: 'row', gap: 6, paddingHorizontal: 12, paddingTop: 12, paddingBottom: 4 },
   subTab: { flex: 1, paddingVertical: 8, paddingHorizontal: 4, borderRadius: 10, backgroundColor: '#1a1a2e', borderWidth: 1, borderColor: '#2a2a4e', alignItems: 'center' },
   subTabActive: { backgroundColor: '#2a2410', borderColor: '#FFD700' },
@@ -580,6 +614,7 @@ const styles = StyleSheet.create({
   },
   sectionTitle: { color: '#fff', fontSize: 16, fontWeight: '600', paddingHorizontal: 4 },
   mapHeader: {
+    minHeight: 28,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -587,6 +622,14 @@ const styles = StyleSheet.create({
   mapToggleIcon: {
     paddingHorizontal: 4,
   },
+  accBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 12, borderRadius: 14, backgroundColor: '#1a1a2e', borderWidth: 1, borderColor: '#2a2a4e' },
+  accText: { color: '#FFD700', fontSize: 15, fontWeight: '700' },
+  accHead: { textAlign: 'center', color: '#FFD700', fontSize: 13, fontWeight: '800', textTransform: 'uppercase' },
+  accRow: { gap: 4 },
+  accRowTop: { flexDirection: 'row', justifyContent: 'space-between' },
+  accLabel: { color: '#ddd', fontSize: 14, fontWeight: '600' },
+  accVal: { color: '#fff', fontSize: 14, fontWeight: '700' },
+  accTitle: { color: '#fff', fontSize: 18, fontWeight: '800', textAlign: 'center' },
   statsRow: { flexDirection: 'row', gap: 12 },
   statCard: {
     flex: 1,

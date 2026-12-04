@@ -136,6 +136,11 @@ export function playStamp() {
 }
 
 /** Correct answer chime */
+/** Equipping an avatar / flag from the Collection. */
+export function playEquip() {
+  return playSfx(require('../assets/sfx/equip.wav'));
+}
+
 export function playDing() {
   return playSfx(require('../assets/sfx/ding.wav'));
 }
