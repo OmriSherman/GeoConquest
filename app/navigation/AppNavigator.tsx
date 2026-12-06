@@ -51,6 +51,7 @@ import PigmentHuntScreen from '../screens/PigmentHuntScreen';
 import QuizResultsScreen from '../screens/QuizResultsScreen';
 import ShopScreen from '../screens/ShopScreen';
 import GoldShopScreen from '../screens/GoldShopScreen';
+import StoreHost from '../components/StoreHost';
 import LeaderboardScreen from '../screens/LeaderboardScreen';
 import PremiumScreen from '../screens/PremiumScreen';
 import MythicChestScreen from '../screens/MythicChestScreen';
@@ -379,6 +380,7 @@ export default function AppNavigator() {
           {session && !needsUsername && (
             <MascotCard />
           )}
+          {session && !needsUsername && <StoreHost />}
         </View>
       </NavigationContainer>
 

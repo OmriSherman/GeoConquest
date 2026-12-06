@@ -39,12 +39,12 @@ import { DEV_MODE, DEV_UNLOCKED_ITEM_IDS } from '../lib/devMode';
 import { purchasePotionPreview } from '../lib/potionPreview';
 import { PotionKind, REWARD_IMAGES } from '../lib/dailyChest';
 import { getRegularPotionPrice } from '../lib/potionPricing';
-import EventBanner from '../components/EventBanner';
 import { salePrice, saleFor, useEvents } from '../lib/events';
 
 import GoldDisplay from '../components/GoldDisplay';
 import AvatarDisplay from '../components/AvatarDisplay';
 import GoldShopScreen from './GoldShopScreen';
+import StoreUpsellCard from '../components/StoreUpsellCard';
 
 function MythicChestPromoCard({ onPress }: { onPress: () => void }) {
   const pulse = useRef(new Animated.Value(0.55)).current;
@@ -152,7 +152,6 @@ export default function ShopScreen() {
     const tab = route.params?.initialTab as ShopTab | undefined;
     if (tab) {
       setActiveTab(tab);
-      setSubTab('buy');
       navigation.setParams({ initialTab: undefined });
     }
 
@@ -176,7 +175,7 @@ export default function ShopScreen() {
   const [purchasingCca2, setPurchasingCca2] = useState<string | null>(null);
 
   // ── Avatar/Flag tab state ──────────────────────────────────────────────────
-  const [subTab, setSubTab] = useState<'buy' | 'owned'>('buy');
+  const subTab = 'buy' as 'buy' | 'owned'; // the Owned page moved to Passport > Collection
   const [newItemBadge, setNewItemBadge] = useState<'avatar' | 'flag' | null>(null);
   const [unlockedItemsRaw, setUnlockedItems] = useState<Set<string>>(new Set());
   // DEV: follow the 'own all avatars' toggle (upgrades always unlocked so modes stay playable)
@@ -444,7 +443,11 @@ export default function ShopScreen() {
       setNewItemBadge(itemType);
       showAlert({
         title: itemType === 'avatar' ? t('shop.avatarUnlockedTitle') : t('shop.flagUnlockedTitle'),
-        message: t('shop.switchToOwned'),
+        message: t('shop.equipInCollection'),
+        buttons: [
+          { text: t('shop.goToCollection'), style: 'cta', onPress: () => navigation.navigate('Passport', { tab: 'collection' }) },
+          { text: t('infoModal.gotIt'), style: 'cancel' },
+        ],
       });
     } catch (err: any) {
       showAlert({ title: t('shop.purchaseFailed'), message: err.message });
@@ -673,6 +676,26 @@ export default function ShopScreen() {
 
   const TICKET_COST = sp(cfg('shop.ticket.price'), 'tickets');
 
+  async function handleBuyTicketPack40() {
+    if (!profile) return;
+    const COST = sp(cfg('shop.ticket_pack40.price'), 'tickets');
+    if (goldBalance < COST) {
+      showNotEnoughGold(COST, undefined, t('tickets.pack40Title'));
+      return;
+    }
+    setActionLoading(true);
+    try {
+      await purchaseTickets(40, COST);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      playPurchasedItem();
+      showToast({ title: t('shop.ticketPackAddedTitle'), message: t('shop.ticketsAddedBody') });
+    } catch (err: any) {
+      showAlert({ title: t('shop.purchaseFailed'), message: err.message });
+    } finally {
+      setActionLoading(false);
+    }
+  }
+
   async function handleBuyTicketPack() {
     if (!profile) return;
     const PACK_COST = sp(cfg('shop.ticket_pack.price'), 'tickets');
@@ -879,7 +902,7 @@ export default function ShopScreen() {
               <TouchableOpacity
                 key={tab}
                 style={[styles.tab, activeTab === tab && styles.tabActive]}
-                onPress={() => { setActiveTab(tab); setSubTab('buy'); }}
+                onPress={() => { setActiveTab(tab); }}
               >
                 <Text style={[styles.tabText, activeTab === tab && styles.tabTextActive]}>
                   {tab === 'countries' ? t('shop.countries') : tab === 'avatars' ? t('shop.avatars') : tab === 'flags' ? t('shop.flags') : t('shop.upgrades')}
@@ -893,11 +916,6 @@ export default function ShopScreen() {
 
 
       {/* ── Countries Tab ──────────────────────────────────────────────────── */}
-      {(() => { const items = events.filter(e => e.kind === 'sale' && /^(avatar|country):/.test(e.target)); return items.length ? <EventBanner kind="sale" endsAt={items[0].ends_at} text={t('events.dailySale', { pct: items[0].discount_pct, n: items.length })} /> : null; })()}
-      {events.filter(e => e.kind === 'sale' && !/^(avatar|country):/.test(e.target)).map(e => (
-        <EventBanner key={e.id} kind="sale" endsAt={e.ends_at} text={t('events.saleBanner', { pct: e.discount_pct, what: t('events.saleTarget.' + e.target.split(':')[0]) }) + (e.bonus_gold_pct > 0 ? ' ' + t('events.saleBonus', { pct: e.bonus_gold_pct }) : '')} />
-      ))}
-
       {activeTab === 'countries' && (
         <>
           {loadingCountries ? (
@@ -1016,7 +1034,8 @@ export default function ShopScreen() {
                                 style={[styles.goldCoinTiny, !affordable && { opacity: 0.45 }]}
                                 resizeMode="contain"
                               />
-                              <Text style={[styles.priceText, !affordable && styles.priceTextDim]}>{price}</Text>
+                              {onSale('country:' + item.cca2) && <Text style={styles.oldPriceText}>{getCountryPrice(item.area)}</Text>}
+                              <Text style={[styles.priceText, !affordable && styles.priceTextDim, onSale('country:' + item.cca2) && styles.salePriceText]}>{price}</Text>
                             </View>
                           </View>
                         )}
@@ -1033,27 +1052,6 @@ export default function ShopScreen() {
       {/* ── Avatars Tab ────────────────────────────────────────────────────── */}
       {activeTab === 'avatars' && (
         <>
-          <View style={styles.subTabBar}>
-            {(['buy', 'owned'] as const).map(tab => (
-              <TouchableOpacity
-                key={tab}
-                style={[styles.subTab, subTab === tab && styles.subTabActive]}
-                onPress={() => { setSubTab(tab); if (tab === 'owned') { setNewItemBadge(null); clearAvatarNotification(); } }}
-              >
-                <View style={{ position: 'relative' }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                    {tab === 'owned' && <Image source={require('../../assets/avatars/crown.png')} style={{ width: 12, height: 12 }} resizeMode="contain" />}
-                    <Text style={[styles.subTabText, subTab === tab && styles.subTabTextActive]}>
-                      {tab === 'buy' ? t('shop.buy') : t('shop.owned')}
-                    </Text>
-                  </View>
-                  {tab === 'owned' && (newItemBadge === 'avatar' || pendingAvatarNotification) && (
-                    <View style={{ position: 'absolute', top: -3, right: -8, width: 8, height: 8, borderRadius: 4, backgroundColor: '#e74c3c' }} />
-                  )}
-                </View>
-              </TouchableOpacity>
-            ))}
-          </View>
 
           {/* ── Avatar of the Day ───────────────────────────────────────── */}
           {subTab === 'buy' && featuredAvatar && !unlockedItems.has(featuredAvatar.emoji) && (
@@ -1328,27 +1326,6 @@ export default function ShopScreen() {
       {/* ── Flags Tab ──────────────────────────────────────────────────────── */}
       {activeTab === 'flags' && (
         <>
-          <View style={styles.subTabBar}>
-            {(['buy', 'owned'] as const).map(tab => (
-              <TouchableOpacity
-                key={tab}
-                style={[styles.subTab, subTab === tab && styles.subTabActive]}
-                onPress={() => { setSubTab(tab); if (tab === 'owned') setNewItemBadge(null); }}
-              >
-                <View style={{ position: 'relative' }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                    {tab === 'owned' && <Image source={require('../../assets/avatars/crown.png')} style={{ width: 12, height: 12 }} resizeMode="contain" />}
-                    <Text style={[styles.subTabText, subTab === tab && styles.subTabTextActive]}>
-                      {tab === 'buy' ? t('shop.buy') : t('shop.owned')}
-                    </Text>
-                  </View>
-                  {tab === 'owned' && newItemBadge === 'flag' && (
-                    <View style={{ position: 'absolute', top: -3, right: -8, width: 8, height: 8, borderRadius: 4, backgroundColor: '#e74c3c' }} />
-                  )}
-                </View>
-              </TouchableOpacity>
-            ))}
-          </View>
           {loadingUnlocks ? (
             <View style={styles.centered}>
               <ActivityIndicator size="large" color="#FFD700" />
@@ -1839,6 +1816,23 @@ export default function ShopScreen() {
             </TouchableOpacity>
 
             <TouchableOpacity
+              style={[styles.upgradeCard, { padding: 4, borderColor: '#FFD700' }]}
+              onPress={() => { setShowTicketModal(false); handleBuyTicketPack40(); }}
+              disabled={actionLoading}
+              activeOpacity={0.8}
+            >
+              <Image source={require('../../assets/avatars/tickets_t1_bag.png')} style={styles.upgradeCardImageLarge} resizeMode="contain" />
+              <View style={styles.upgradeInfo}>
+                <Text style={styles.upgradeTitle}>{t('tickets.pack40Title')}</Text>
+                <Text style={styles.upgradeDesc}>{t('tickets.pack40Sub')}</Text>
+              </View>
+              <View style={[styles.goldBadge, { flexDirection: 'row', alignItems: 'center', gap: 5, marginRight: 8, marginLeft: -8 }]}>
+                <Image source={require('../../assets/avatars/gold_coin.png')} style={{ width: 14, height: 14 }} resizeMode="contain" />
+                <Text style={styles.goldText}>56,000</Text>
+              </View>
+            </TouchableOpacity>
+
+            <TouchableOpacity
               style={[styles.upgradeCard, { padding: 4, borderColor: '#9b59b6' }]}
               onPress={() => { setShowTicketModal(false); handleWatchAdForTicket(); }}
               disabled={actionLoading || ticketAdsRemaining === 0}
@@ -1854,6 +1848,8 @@ export default function ShopScreen() {
                 <Text style={styles.goldText}>{t('shop.free')}</Text>
               </View>
             </TouchableOpacity>
+
+            <StoreUpsellCard kind="tickets" onBeforeOpen={() => setShowTicketModal(false)} />
 
             <TouchableOpacity
               style={styles.ticketModalCancel}
@@ -1877,7 +1873,7 @@ export default function ShopScreen() {
               <Text style={styles.closeGoldShopText}>✕ {t('common.cancel')}</Text>
             </TouchableOpacity>
           </View>
-          <GoldShopScreen />
+          <GoldShopScreen onClose={() => setShowGoldShop(false)} />
         </View>
       </Modal>
 
@@ -2271,7 +2267,7 @@ const styles = StyleSheet.create({
   mythicChestCard: {
     marginHorizontal: 12,
     marginBottom: 12,
-    minHeight: 92,
+    minHeight: 62,
     borderRadius: 18,
     borderWidth: 1.5,
     borderColor: '#b66cff',
@@ -2285,12 +2281,12 @@ const styles = StyleSheet.create({
   mythicChestSweep: { position: 'absolute', width: 70, height: 150, backgroundColor: '#ffffff22', transform: [{ rotate: '22deg' }], zIndex: 1 },
   mythicChestSparkle: { position: 'absolute', right: 52, top: 7, color: '#fff3a3', fontSize: 22, zIndex: 3 },
   mythicChestSparkleTwo: { position: 'absolute', right: 26, bottom: 9, color: '#c084fc', fontSize: 18, zIndex: 3 },
-  mythicChestImage: { width: 92, height: 78, marginRight: 8 },
+  mythicChestImage: { width: 62, height: 52, marginRight: 8 },
   mythicChestInfo: { flex: 1 },
   mythicChestEyebrow: { color: '#d8a8ff', fontSize: 9, fontWeight: '900', letterSpacing: 1.1 },
-  mythicChestTitle: { color: '#fff', fontSize: 18, fontWeight: '900', marginTop: 3 },
+  mythicChestTitle: { color: '#fff', fontSize: 15, fontWeight: '900', marginTop: 1 },
   mythicChestSubtitle: { color: '#a89bb9', fontSize: 11, marginTop: 2 },
-  mythicChestArrow: { color: '#d8a8ff', fontSize: 34, fontWeight: '300', paddingLeft: 6 },
+  mythicChestArrow: { color: '#d8a8ff', fontSize: 28, fontWeight: '300', paddingLeft: 6 },
   featuredAvatarBadge: {
     position: 'absolute',
     top: 0,

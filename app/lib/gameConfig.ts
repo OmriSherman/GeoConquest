@@ -8,15 +8,15 @@ import { supabase } from './supabase';
 // Changes apply on next app open / return to foreground.
 
 export const CONFIG_DEFAULTS: Record<string, number> = {
-  'quiz.gold.flag': 10, 'quiz.gold.shape': 15, 'quiz.gold.capitals': 18, 'quiz.gold.borders': 20, 'quiz.gold.trail': 20, 'quiz.gold.compass': 50, 'compass.w.good': 0.6, 'compass.w.close': 0.3, 'level.compass': 60,
+  'quiz.gold.flag': 10, 'quiz.gold.shape': 15, 'quiz.gold.capitals': 18, 'quiz.gold.borders': 20, 'quiz.gold.trail': 20, 'quiz.gold.compass': 50, 'compass.w.good': 0.4, 'compass.w.close': 0.15, 'level.compass': 60,
   'quiz.xp.flag': 5, 'quiz.xp.shape': 7, 'quiz.xp.capitals': 12, 'quiz.xp.borders': 15, 'quiz.xp.trail': 16, 'quiz.xp.compass': 30,
   'quiz.mult.easy': 0.75, 'quiz.mult.medium': 1, 'quiz.mult.hard': 1.25,
-  'shop.ticket.price': 500, 'shop.ticket_pack.price': 2200,
+  'shop.ticket.price': 2000, 'shop.ticket_pack.price': 8500, 'shop.ticket_pack40.price': 56000,
   'shop.country.area_factor': 0.01, 'shop.country.min': 20,
   'shop.upgrade.capitals': 2000, 'shop.upgrade.borders': 2000, 'shop.upgrade.nightmare': 66666,
   'shop.upgrade.infinite_maps': 50000, 'shop.upgrade.millionaire_skip': 30000, 'shop.upgrade.border_draw': 50000,
   'shop.quiz_turns.20': 2000, 'shop.quiz_turns.30': 5000,
-  'feature.server_quiz_rewards': 0, 'feature.server_all_modes': 0, 'feature.rc_webhook': 0, 'xp.levelup_gold_per_level': 20, 'nightmare.penalty_min_pct': 1, 'nightmare.penalty_max_pct': 10,
+  'feature.server_quiz_rewards': 0, 'feature.server_all_modes': 0, 'feature.rc_webhook': 0, 'feature.rc_verify': 0, 'xp.levelup_gold_per_level': 20, 'nightmare.penalty_min_pct': 1, 'nightmare.penalty_max_pct': 10,
   'mythic.odds.gold_25000': 56, 'mythic.odds.gold_75000': 10, 'mythic.odds.gold_150000': 5, 'mythic.odds.xp': 3,
   'mythic.odds.xp_potion': 12, 'mythic.odds.gold_potion': 12, 'mythic.odds.avatar': 2,
 };

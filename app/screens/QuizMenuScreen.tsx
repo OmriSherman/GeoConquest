@@ -10,7 +10,8 @@ import DailyQuestsCard from '../components/DailyQuestsCard';
 import GoldShopScreen from './GoldShopScreen';
 import { useAuth } from '../context/AuthContext';
 import { useGame } from '../context/GameContext';
-import { useAlert } from '../context/AlertContext';
+import { useAlert, storeButtons } from '../context/AlertContext';
+import StoreUpsellCard from '../components/StoreUpsellCard';
 import { useToast } from '../context/ToastContext';
 import { playPurchasedItem } from '../lib/audio';
 import * as Haptics from 'expo-haptics';
@@ -18,7 +19,6 @@ import { showRewardedAd } from '../lib/rewardedAds';
 import { getLevelInfo } from '../lib/xpSystem';
 import AnalogCountdownClock from '../components/AnalogCountdownClock';
 import { t } from '../lib/i18n';
-import EventBanner from '../components/EventBanner';
 import { doubleFor, SCREEN_TO_QUIZ_TYPE, useEvents } from '../lib/events';
 import { Ionicons } from '@expo/vector-icons';
 import { useWondersUnlock } from '../components/WondersView';
@@ -146,8 +146,30 @@ export default function QuizMenuScreen({ navigation }: Props) {
     return { xpAmount: suffix };
   };
 
-  const TICKET_COST = 500;
-  const PACK_COST = 2200;
+  const TICKET_COST = 2000;
+  const PACK_COST = 8500;
+  const PACK40_COST = 56000;
+
+  async function handleBuyTicketPack40() {
+    if (!profile) return;
+    if (gold < PACK40_COST) {
+      setShowTicketModal(false);
+      setShowGoldShop(true);
+      return;
+    }
+    setActionLoading(true);
+    try {
+      await purchaseTickets(40, PACK40_COST);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      playPurchasedItem();
+      showToast({ title: t('quizMenu.ticketPackAdded'), message: t('quizMenu.ticketPackAddedBody') });
+    } catch (err: any) {
+      showAlert({ title: t('shop.purchaseFailed'), message: err.message });
+    } finally {
+      setActionLoading(false);
+      setShowTicketModal(false);
+    }
+  }
 
   async function handleBuyTicket() {
     if (!profile) return;
@@ -341,11 +363,6 @@ export default function QuizMenuScreen({ navigation }: Props) {
         </TouchableOpacity>
       )}
 
-      {events.filter(e => e.kind === 'double_rewards').map(e => {
-        const q = QUIZZES.find(z => SCREEN_TO_QUIZ_TYPE[z.screen] === e.target);
-        return q ? <EventBanner key={e.id} kind="double_rewards" endsAt={e.ends_at} text={t('events.doubleBanner', { quiz: t(q.titleKey), mult: e.multiplier })} /> : null;
-      })}
-
       <ScrollView contentContainerStyle={styles.container}>
         {DEV_MODE && <TouchableOpacity
           accessibilityRole="switch"
@@ -489,6 +506,7 @@ export default function QuizMenuScreen({ navigation }: Props) {
                     variant: 'ticket',
                     title: t('maps.noTickets'),
                     message: t('quizMenu.noTicketsBody'),
+                    buttons: storeButtons('tickets'),
                   });
                 } else if (isMillionaire) {
                   if (navigatingRef.current) return;
@@ -578,7 +596,7 @@ export default function QuizMenuScreen({ navigation }: Props) {
                 if (locked) {
                   showAlert({ variant: 'unique', title: t('wonders.huntTitle'), message: t('wonders.huntLockedBody', { level: wondersGate.levelReq, countries: wondersGate.countriesReq }) });
                 } else if (cfg('wonders.test_mode', 0) !== 1 && tickets < huntCost) {
-                  showAlert({ variant: 'ticket', title: t('maps.noTickets'), message: t('quizMenu.noTicketsBody') });
+                  showAlert({ variant: 'ticket', title: t('maps.noTickets'), message: t('quizMenu.noTicketsBody'), buttons: storeButtons('tickets') });
                 } else {
                   if (navigatingRef.current) return;
                   navigatingRef.current = true;
@@ -639,7 +657,7 @@ export default function QuizMenuScreen({ navigation }: Props) {
               <Text style={{ color: '#aaa', fontSize: 14 }}>✕ Close</Text>
             </TouchableOpacity>
           </View>
-          <GoldShopScreen />
+          <GoldShopScreen onClose={() => setShowGoldShop(false)} />
         </View>
       </Modal>
 
@@ -664,7 +682,7 @@ export default function QuizMenuScreen({ navigation }: Props) {
               </View>
               <View style={[styles.goldBadge, { flexDirection: 'row', alignItems: 'center', gap: 5, marginRight: 8, marginLeft: -8 }]}>
                 <Image source={require('../../assets/avatars/gold_coin.png')} style={{ width: 14, height: 14 }} resizeMode="contain" />
-                <Text style={styles.goldText}>500</Text>
+                <Text style={styles.goldText}>2,000</Text>
               </View>
             </TouchableOpacity>
 
@@ -680,7 +698,24 @@ export default function QuizMenuScreen({ navigation }: Props) {
               </View>
               <View style={[styles.goldBadge, { flexDirection: 'row', alignItems: 'center', gap: 5, marginRight: 8, marginLeft: -8 }]}>
                 <Image source={require('../../assets/avatars/gold_coin.png')} style={{ width: 14, height: 14 }} resizeMode="contain" />
-                <Text style={styles.goldText}>2,200</Text>
+                <Text style={styles.goldText}>8,500</Text>
+              </View>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.upgradeCard, { padding: 4, borderColor: '#FFD700' }]}
+              onPress={() => { handleBuyTicketPack40(); }}
+              disabled={actionLoading}
+              activeOpacity={0.8}
+            >
+              <Image source={require('../../assets/avatars/tickets_t1_bag.png')} style={styles.upgradeCardImageLarge} resizeMode="contain" />
+              <View style={styles.upgradeInfo}>
+                <Text style={styles.upgradeTitle}>{t('tickets.pack40Title')}</Text>
+                <Text style={styles.upgradeDesc}>{t('tickets.pack40Sub')}</Text>
+              </View>
+              <View style={[styles.goldBadge, { flexDirection: 'row', alignItems: 'center', gap: 5, marginRight: 8, marginLeft: -8 }]}>
+                <Image source={require('../../assets/avatars/gold_coin.png')} style={{ width: 14, height: 14 }} resizeMode="contain" />
+                <Text style={styles.goldText}>56,000</Text>
               </View>
             </TouchableOpacity>
 
@@ -699,6 +734,8 @@ export default function QuizMenuScreen({ navigation }: Props) {
                 <Text style={styles.goldText}>{t('quizMenu.watchBtn')}</Text>
               </View>
             </TouchableOpacity>
+
+            <StoreUpsellCard kind="tickets" onBeforeOpen={() => setShowTicketModal(false)} />
 
             <TouchableOpacity style={styles.ticketModalCancel} onPress={() => setShowTicketModal(false)}>
               <Text style={styles.ticketModalCancelText}>{t('quizMenu.cancelBtn')}</Text>
@@ -764,6 +801,8 @@ export default function QuizMenuScreen({ navigation }: Props) {
                 <Text style={styles.goldText}>{t('quizMenu.watch')}</Text>
               </View>
             </TouchableOpacity>
+
+            <StoreUpsellCard kind="maps" onBeforeOpen={() => setShowMapsModal(false)} />
 
             <TouchableOpacity style={styles.ticketModalCancel} onPress={() => setShowMapsModal(false)}>
               <Text style={styles.ticketModalCancelText}>{maps > 0 ? t('quizCommon.letsGo') : t('maps.wait')}</Text>

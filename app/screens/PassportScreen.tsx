@@ -33,7 +33,6 @@ import WorldMapView from '../components/WorldMapView';
 import GoldShopScreen from './GoldShopScreen';
 import AvatarDisplay from '../components/AvatarDisplay';
 import AchievementsScreen from './AchievementsScreen';
-import StampsView from '../components/StampsView';
 import CollectionView from '../components/CollectionView';
 import WondersView, { WonderCarousel } from '../components/WondersView';
 import XpRingDisplay from '../components/XpRingDisplay';
@@ -55,8 +54,8 @@ const WORLD_LAND_AREA = 150_000_000; // km²
 const TOTAL_QUESTS = ACHIEVEMENTS_DATA.length;
 const TOTAL_AVATARS = CUSTOM_AVATARS.length;
 
-type PassportTab = 'main' | 'stamps' | 'quests' | 'collection' | 'wonders';
-const PASSPORT_TABS: PassportTab[] = ['main', 'stamps', 'quests', 'collection', 'wonders'];
+type PassportTab = 'main' | 'quests' | 'collection' | 'wonders';
+const PASSPORT_TABS: PassportTab[] = ['main', 'quests', 'collection', 'wonders'];
 
 export default function PassportScreen({ navigation, route }: any) {
   const { profile, signOut, user, shareReferralLink, unlockedItems } = useAuth();
@@ -227,7 +226,7 @@ export default function PassportScreen({ navigation, route }: any) {
   }, [fetchCounts]);
 
   useEffect(() => {
-    const target = route?.params?.tab as PassportTab | undefined;
+    const target = ((route?.params?.tab as string) === 'stamps' ? 'collection' : route?.params?.tab) as PassportTab | undefined; // stamps now live in Collection
     if (!target) return;
     setTab(target);
     navigation.setParams({ tab: undefined });
@@ -292,7 +291,6 @@ export default function PassportScreen({ navigation, route }: any) {
       </View>
 
       {tab === 'quests' && <AchievementsScreen />}
-      {tab === 'stamps' && <StampsView />}
       {tab === 'wonders' && <WondersView />}
       {tab === 'collection' && <CollectionView />}
       {tab === 'main' && (
@@ -518,7 +516,7 @@ export default function PassportScreen({ navigation, route }: any) {
           <TouchableOpacity style={styles.closeGoldShop} onPress={() => setShowGoldShop(false)}>
             <Text style={styles.closeGoldShopText}>{t('home.closeGoldShop')}</Text>
           </TouchableOpacity>
-          <GoldShopScreen />
+          <GoldShopScreen onClose={() => setShowGoldShop(false)} />
         </View>
       </Modal>
 

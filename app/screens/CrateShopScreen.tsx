@@ -26,6 +26,7 @@ import * as Haptics from 'expo-haptics';
 import ConfettiCannon from 'react-native-confetti-cannon';
 import { useAuth } from '../context/AuthContext';
 import { t } from '../lib/i18n';
+import { useAlert } from '../context/AlertContext';
 import { supabase } from '../lib/supabase';
 import { playPurchasedItem, playVictory, playReject } from '../lib/audio';
 import AvatarDisplay from '../components/AvatarDisplay';
@@ -142,6 +143,7 @@ interface RevealState {
 }
 
 export default function CrateShopScreen() {
+  const { showNotEnoughGoldAlert } = useAlert();
   const { profile } = useAuth();
   const [opening, setOpening]     = useState(false);
   const [reveal, setReveal]       = useState<RevealState | null>(null);
@@ -172,7 +174,7 @@ export default function CrateShopScreen() {
     if (!profile) return;
     if (gold < crate.cost) {
       playReject();
-      Alert.alert(t('shop.notEnoughGold'), t('crateShop.notEnoughGold'));
+      showNotEnoughGoldAlert({});
       return;
     }
 

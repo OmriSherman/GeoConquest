@@ -26,7 +26,8 @@ import { useToast } from '../context/ToastContext';
 import { newlyCompletedQuests, questTitle } from '../lib/dailyQuests';
 import { maybePromptForNotifications } from '../lib/notifications';
 import { useAuth } from '../context/AuthContext';
-import { useAlert } from '../context/AlertContext';
+import { useAlert, storeButtons } from '../context/AlertContext';
+import StoreUpsellCard from '../components/StoreUpsellCard';
 import { useGame } from '../context/GameContext';
 import { ACHIEVEMENTS_DATA } from '../lib/achievementsData';
 import { calcQuizXP, getLevelInfo } from '../lib/xpSystem';
@@ -35,6 +36,7 @@ import AvatarDisplayComponent from '../components/AvatarDisplay';
 import AnalogCountdownClock from '../components/AnalogCountdownClock';
 import { XpAmount } from '../components/XpIcon';
 import { showRewardedAd } from '../lib/rewardedAds';
+import { MAX_BOOST_ADS_PER_DAY, getBoostAdsUsed, addBoostAdUsed } from '../lib/boostAds';
 import { supabase } from '../lib/supabase';
 import { STORE_NAME, STORE_URL } from '../lib/storeLinks';
 import { t } from '../lib/i18n';
@@ -97,10 +99,10 @@ function achIconNode(key: string | undefined, fallbackKey: string) {
 }
 
 export default function QuizResultsScreen({ navigation, route }: Props) {
-  const { score, total, goldEarned, quizType, elapsedSeconds, tierAccent, tierLabel, tierBg, rewardMultiplier = 1, comboExtra = 0, serverExtra, millionairePowerUpsUsed, xpOverride, penaltyPercent, difficulty } = route.params;
+  const { score, total, goldEarned, quizType, elapsedSeconds, tierAccent, tierLabel, tierBg, rewardMultiplier = 1, comboExtra = 0, serverExtra, millionairePowerUpsUsed, xpOverride, penaltyPercent, difficulty, repeatWin } = route.params;
   const percentage = Math.round((score / total) * 100);
   const { showToast } = useToast();
-  const { user, addXP, addGold, profile, refreshProfile, incrementQuizCount, nextQuizBoostActive, setNextQuizBoostActive, consumeNextQuizBoost, refundMap, maps, deductMap, mapsNextRefillAt, mapsAdsUsedToday, grantAdMap, unlockedItems, devInfiniteMapsEnabled } = useAuth();
+  const { user, addXP, addGold, profile, refreshProfile, incrementQuizCount, nextQuizBoostActive, setNextQuizBoostActive, consumeNextQuizBoost, maps, deductMap, mapsNextRefillAt, mapsAdsUsedToday, grantAdMap, unlockedItems, devInfiniteMapsEnabled } = useAuth();
   const { showAlert } = useAlert();
   const { triggerQuestToast } = useGame();
 
@@ -120,6 +122,22 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
   const [showCoinBurst, setShowCoinBurst] = useState(false);
   const [coinBurstNonce, setCoinBurstNonce] = useState(0);
   const [showMapsModal, setShowMapsModal] = useState(false);
+  const [boostAdsUsed, setBoostAdsUsed] = useState(MAX_BOOST_ADS_PER_DAY); // start "used up" so the button never flashes before the count loads
+  const boostUid = user?.id ?? profile?.id;
+  useEffect(() => { if (boostUid) getBoostAdsUsed(boostUid).then(setBoostAdsUsed); }, [boostUid]);
+  const canOfferBoost = ['flag', 'shape', 'capitals', 'borders', 'trail'].includes(quizType) && !nextQuizBoostActive && boostAdsUsed < MAX_BOOST_ADS_PER_DAY;
+
+  async function handleWatchBoostAd() {
+    if (!boostUid) return;
+    const adResult = await showRewardedAd();
+    if (!adResult.rewarded) {
+      showAlert({ title: t('results.adUnavailableTitle'), message: `Could not load an ad right now. Try again later.\n\n[${adResult.reason ?? 'unknown'}]` });
+      return;
+    }
+    setBoostAdsUsed(await addBoostAdUsed(boostUid));
+    await setNextQuizBoostActive(true);
+    showToast({ title: t('results.boostReady'), message: t('results.boostReadyMsg') });
+  }
   const [mapsRemainingSeconds, setMapsRemainingSeconds] = useState(0);
   const [mapsActionLoading, setMapsActionLoading] = useState(false);
 
@@ -288,7 +306,7 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
     const gainStart = Math.max(0, delta);
     const penaltyTarget = Math.abs(Math.min(0, delta));
 
-    await animateCounterValue(start, target, 1100, (value) => {
+    await animateCounterValue(start, target, 2200, (value) => {
       displayGoldRef.current = value;
       setDisplayGoldTotal(value);
       if (delta > 0) {
@@ -309,7 +327,7 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
     onLevelBonusApplied?: () => void,
   ) {
     if (delta <= 0) return;
-    const xpAnimationDurationMs = 1700;
+    const xpAnimationDurationMs = 3200;
     if (isUnmountedRef.current) return;
     const xpTickSound = playXpGain(xpAnimationDurationMs, 10, () => isUnmountedRef.current);
 
@@ -429,14 +447,6 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
 
       if (newlyCompletedSpeedDemon || newlyCompletedNightmare || newlyCompletedCapitalsMastery) {
         setShowConfetti(true);
-      }
-
-      if (percentage === 100 && quizType !== 'millionaire' && !isConqueror) {
-        try {
-          if (await refundMap()) {
-            showToast({ title: t('results.mapReturned'), message: t('results.mapReturnedBody') });
-          }
-        } catch { /* silent — refund is a bonus */ }
       }
 
       let xp = xpOverride !== undefined ? xpOverride : Math.round(calcQuizXP(quizType, score, total, newlyCompletedNightmare) * rewardMultiplier);
@@ -644,7 +654,7 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
     });
 
     const isBoostOfferQuiz = ['flag', 'shape', 'capitals', 'borders', 'trail'].includes(quizType);
-    if (isBoostOfferQuiz && !nextQuizBoostActive && Math.random() < 0.07) {
+    if (false as boolean) { // ponytail: replaced by the persistent button (canOfferBoost); popup kept dormant
       showAlert({
         title: t('results.doubleRewardsTitle'),
         message: t('results.doubleRewardsBody'),
@@ -734,6 +744,7 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
 
   function getRating(): { imageSource: any; label: string } {
     if (quizType === 'nightmare') {
+      if (percentage === 100 && repeatWin) return { imageSource: require('../../assets/avatars/devil_unimpressed.png'), label: 'Whatever..' };
       if (percentage === 100) return { imageSource: require('../../assets/avatars/demon.png'), label: 'Well played..' };
       return { imageSource: require('../../assets/avatars/demon_hand.png'), label: 'Pay up and get out' };
     }
@@ -960,6 +971,13 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
         </ViewShot>
       </View>
 
+      {canOfferBoost && (
+        <TouchableOpacity style={styles.boostAdButton} onPress={handleWatchBoostAd} activeOpacity={0.85}>
+          <Text style={styles.boostAdText}>{t('results.boostBtn')}</Text>
+          <Text style={styles.boostAdSub}>{t('results.boostBtnLeft', { left: MAX_BOOST_ADS_PER_DAY - boostAdsUsed, max: MAX_BOOST_ADS_PER_DAY })}</Text>
+        </TouchableOpacity>
+      )}
+
       <TouchableOpacity
         style={[styles.playAgainButton, isNightmare && styles.playAgainButtonNightmare, isGauntlet && tierAccent && { backgroundColor: tierAccent }]}
         onPress={async () => {
@@ -969,6 +987,7 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
                 variant: 'ticket',
                 title: t('maps.noTickets'),
                 message: t('results.noTicketsPlayMsg'),
+                buttons: storeButtons('tickets'),
               });
               return;
             }
@@ -1074,6 +1093,8 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
                 <Text style={styles.mapsModalBadgeText}>{t('results.watch')}</Text>
               </View>
             </TouchableOpacity>
+
+            <StoreUpsellCard kind="maps" onBeforeOpen={() => setShowMapsModal(false)} />
 
             <TouchableOpacity style={styles.mapsModalCancel} onPress={() => setShowMapsModal(false)}>
               <Text style={styles.mapsModalCancelText}>{t('maps.wait')}</Text>
@@ -1426,6 +1447,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#ff6b35',
   },
   playAgainText: { color: '#0a0a1a', fontWeight: 'bold', fontSize: 17 },
+  boostAdButton: { width: '100%', alignItems: 'center', borderRadius: 14, borderWidth: 1.5, borderColor: '#9b59b6', backgroundColor: '#1a0a2e', paddingVertical: 12, marginBottom: 10 },
+  boostAdText: { color: '#d8a8ff', fontWeight: '800', fontSize: 14 },
+  boostAdSub: { color: '#8a6fb0', fontSize: 11, marginTop: 2 },
   bottomRow: {
     flexDirection: 'row',
     width: '100%',

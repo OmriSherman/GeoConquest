@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import ConfettiCannon from 'react-native-confetti-cannon';
 import { t } from '../lib/i18n';
+import { openStore } from '../lib/storeHost';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -37,7 +38,7 @@ interface AlertContextValue {
   showNotEnoughGoldAlert: (opts: {
     itemNode?: React.ReactNode;
     itemName?: string;
-    onBuyGold: () => void;
+    onBuyGold?: () => void;
   }) => void;
   /** Conqueror's Pass paywall — Conqueror icon + Upgrade / Got it */
   showPremiumAlert: (opts?: {
@@ -57,6 +58,14 @@ interface AlertContextValue {
     itemName?: string;
     requirement: string;
   }) => void;
+}
+
+/** CTA + cancel buttons that send the player to the Store (tickets or gold section). */
+export function storeButtons(kind: 'tickets' | 'gold'): AlertButton[] {
+  return [
+    { text: t(kind === 'tickets' ? 'alerts.getTickets' : 'alerts.buyGold'), style: 'cta', onPress: () => openStore(kind) },
+    { text: t('common.cancel'), style: 'cancel' },
+  ];
 }
 
 // ─── Context ──────────────────────────────────────────────────────────────────
@@ -86,7 +95,7 @@ export function AlertProvider({ children }: { children: React.ReactNode }) {
   }: {
     itemNode?: React.ReactNode;
     itemName?: string;
-    onBuyGold: () => void;
+    onBuyGold?: () => void;
   }) {
     setConfig({
       variant: 'default',
@@ -94,7 +103,7 @@ export function AlertProvider({ children }: { children: React.ReactNode }) {
       icon: itemNode,
       message: t(itemName ? 'alerts.notEnoughGoldNamed' : 'alerts.notEnoughGoldGeneric', { item: itemName }),
       buttons: [
-        { text: t('alerts.buyGold'), style: 'cta', onPress: onBuyGold },
+        { text: t('alerts.buyGold'), style: 'cta', onPress: onBuyGold ?? (() => openStore('gold')) },
         { text: t('common.cancel'), style: 'cancel' },
       ],
     });

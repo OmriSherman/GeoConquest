@@ -16,7 +16,7 @@ import { XpAmount, XpIcon } from '../components/XpIcon';
 const CLOSED = require('../../assets/avatars/mythic_closed.png') as ImageSourcePropType;
 const OPEN = require('../../assets/avatars/mythic_open.png') as ImageSourcePropType;
 const MYTHIC_CHEST_PRODUCT_ID = 'mythic_chest_1';
-const MYTHIC_CHEST_FALLBACK_PRICE = '$1.99';
+const MYTHIC_CHEST_FALLBACK_PRICE = '$2.49';
 let IAP: any = null;
 const SPARKS = ['✦', '✧', '✦', '·', '✧', '✦', '·', '✧'];
 const IDLE_PARTICLES = [
@@ -145,8 +145,9 @@ export default function MythicChestScreen({ navigation }: { navigation: any }) {
         purchaseListener = IAP.purchaseUpdatedListener(async (purchase: any) => {
           const productId = purchase.productId ?? purchase.id;
           if (productId !== MYTHIC_CHEST_PRODUCT_ID) return;
+          if (purchase.purchaseState === 'pending') return; // slow payment method: final event comes later
           try {
-            const transactionId = String(purchase.transactionId ?? purchase.purchaseToken ?? purchase.transactionReceipt ?? '');
+            const transactionId = String((Platform.OS === 'android' ? purchase.purchaseToken : null) ?? purchase.transactionId ?? purchase.purchaseToken ?? purchase.transactionReceipt ?? '');
             if (!transactionId) throw new Error(t('mythicChest.purchaseMissingTransaction'));
             const { data, error: rpcError } = await supabase.rpc('grant_mythic_chest_purchase', {
               p_transaction_id: transactionId,
@@ -169,7 +170,7 @@ export default function MythicChestScreen({ navigation }: { navigation: any }) {
           }
         });
         purchaseErrorListener = IAP.purchaseErrorListener((purchaseError: any) => {
-          if (purchaseError?.code !== 'E_USER_CANCELLED' && mounted) setError(purchaseError?.message ?? t('mythicChest.purchaseFailed'));
+          if ((purchaseError?.code !== 'user-cancelled' && purchaseError?.code !== 'E_USER_CANCELLED') && mounted) setError(purchaseError?.message ?? t('mythicChest.purchaseFailed'));
           if (mounted) setPurchasing(false);
         });
       } catch (initError) {
@@ -254,7 +255,7 @@ export default function MythicChestScreen({ navigation }: { navigation: any }) {
         },
       });
     } catch (purchaseError: any) {
-      if (purchaseError?.code !== 'E_USER_CANCELLED') setError(purchaseError?.message ?? t('mythicChest.purchaseFailed'));
+      if ((purchaseError?.code !== 'user-cancelled' && purchaseError?.code !== 'E_USER_CANCELLED')) setError(purchaseError?.message ?? t('mythicChest.purchaseFailed'));
       setPurchasing(false);
     }
   };
