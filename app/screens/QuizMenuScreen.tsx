@@ -566,7 +566,7 @@ export default function QuizMenuScreen({ navigation }: Props) {
           return (
             <QuizCard
               title={t('wonders.huntTitle')}
-              iconNode={<Ionicons name="color-palette" size={42} color="#e0457b" />}
+              iconNode={<Image source={require('../../assets/avatars/omni_stone.png')} style={{ width: 52, height: 52 }} resizeMode="contain" />}
               isLocked={locked}
               cardState={locked ? 'unique' : undefined}
               costBadge={locked

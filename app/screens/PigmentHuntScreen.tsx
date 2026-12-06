@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Svg, { Polygon } from 'react-native-svg';
+import Svg, { Circle, Defs, Polygon, RadialGradient, Stop } from 'react-native-svg';
 import TopFallConfetti from '../components/TopFallConfetti';
 import { ActivityIndicator, Animated, Easing, Dimensions, Image, Keyboard, KeyboardEvent, LayoutChangeEvent, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -18,7 +18,7 @@ import { NeighbourTiles, PaletteChart, TimerBar, ZoomMap, useExpiry } from '../c
 import CountryShapeView, { hasCountryShape } from '../components/CountryShapeView';
 import QuitConfirmModal from '../components/QuitConfirmModal';
 import { XpIcon } from '../components/XpIcon';
-import HuntBackdrop, { HUNT_STAGES, PigmentGem } from '../components/HuntBackdrop';
+import HuntBackdrop, { HUNT_STAGES } from '../components/HuntBackdrop';
 import { t, useLocale } from '../lib/i18n';
 import { playCompassBullseye, playHuntLose, playHuntWin, playPurchasedItem, playWrong } from '../lib/audio';
 
@@ -29,7 +29,13 @@ const OPTIONS = 6; // hard: 6 answers
 // never changes size or re-centres when the answer comes in.
 const BOTTOM_H_PICK = 252, BOTTOM_H_TYPED = 150;
 const SUGGESTION_ROWS = 3; // suggestions float above the input, so they never move the layout
-const GEM_COLORS = ['#e0457b', '#4fb0e5', '#ffd54a', '#6ee7a8', '#b57bff'];
+const OMNI = require('../../assets/avatars/omni_stone.png');
+const OMNI_BROKEN = require('../../assets/avatars/omni_stone_broken.png');
+const FRAGMENTS = [
+  require('../../assets/avatars/gem_fragment1.png'), require('../../assets/avatars/gem_fragment2.png'), require('../../assets/avatars/gem_fragment3.png'),
+  require('../../assets/avatars/gem_fragment4.png'), require('../../assets/avatars/gem_fragment5.png'),
+];
+const RAINBOW = ['#ff4d6d', '#ff9f1c', '#ffe14d', '#4ade80', '#38bdf8', '#a78bfa'];
 const ASK: Record<Shown, string> = {
   flag: 'wonders.askFlag', capital: 'wonders.askCapital', shape: 'wonders.askShape',
   palette: 'dailyChallenge.askPalette', zoom: 'dailyChallenge.askZoom', neighbours: 'dailyChallenge.askNeighbours',
@@ -69,30 +75,89 @@ function PulseButton({ label, onPress, disabled }: { label: string; onPress: () 
   );
 }
 
-/** A gem that floats and glows. */
-function HeroGem({ size, color = '#e0457b', dim = false }: { size: number; color?: string; dim?: boolean }) {
+/** A 4-point glint that flashes in and out on its own rhythm. */
+function Glint({ x, y, size, delay, period }: { x: number; y: number; size: number; delay: number; period: number }) {
   const v = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    if (dim) return;
     const loop = Animated.loop(Animated.sequence([
-      Animated.timing(v, { toValue: 1, duration: 1800, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
-      Animated.timing(v, { toValue: 0, duration: 1800, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+      Animated.delay(delay),
+      Animated.timing(v, { toValue: 1, duration: 260, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+      Animated.timing(v, { toValue: 0, duration: 420, easing: Easing.in(Easing.quad), useNativeDriver: true }),
+      Animated.delay(Math.max(0, period - delay - 680)),
     ]));
     loop.start();
     return () => loop.stop();
-  }, [v, dim]);
+  }, [v, delay, period]);
   return (
-    <View style={{ width: size * 1.5, height: size * 1.5, alignItems: 'center', justifyContent: 'center' }}>
-      {!dim && <Animated.View style={{ position: 'absolute', width: size * 1.7, height: size * 1.7, borderRadius: size, backgroundColor: color, opacity: v.interpolate({ inputRange: [0, 1], outputRange: [0.12, 0.32] }) }} />}
-      <Animated.View style={{ transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [4, -6] }) }] }}>
-        <PigmentGem size={size} color={color} dim={dim} />
+    <Animated.View pointerEvents="none" style={{ position: 'absolute', left: x - size / 2, top: y - size / 2, width: size, height: size, opacity: v,
+      transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.2, 1] }) }, { rotate: v.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '45deg'] }) }] }}>
+      <Svg width={size} height={size} viewBox="-10 -10 20 20">
+        <Polygon points="0,-10 1.6,-1.6 10,0 1.6,1.6 0,10 -1.6,1.6 -10,0 -1.6,-1.6" fill="#fff" />
+        <Circle cx={0} cy={0} r={2.2} fill="#fff" />
+      </Svg>
+    </Animated.View>
+  );
+}
+
+/** The Omni Stone: floats with a slowly turning rainbow halo that travels with it, and glints now and then. `broken` = the shattered stone, still and unlit. */
+function HeroGem({ size, broken = false }: { size: number; broken?: boolean }) {
+  const v = useRef(new Animated.Value(0)).current;
+  const spin = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (broken) return;
+    const bob = Animated.loop(Animated.sequence([
+      Animated.timing(v, { toValue: 1, duration: 1800, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+      Animated.timing(v, { toValue: 0, duration: 1800, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+    ]));
+    const turn = Animated.loop(Animated.timing(spin, { toValue: 1, duration: 9000, easing: Easing.linear, useNativeDriver: true }));
+    bob.start(); turn.start();
+    return () => { bob.stop(); turn.stop(); };
+  }, [v, spin, broken]);
+  const halo = size * 2.6, img = size * 1.25, box = broken ? img : size * 1.9;
+  const c = box / 2;
+  return (
+    <View style={{ width: box, height: box, alignItems: 'center', justifyContent: 'center' }}>
+      {/* halo, stone and glints share one transform, so they float together */}
+      <Animated.View style={{ width: box, height: box, alignItems: 'center', justifyContent: 'center', transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [4, -6] }) }] }}>
+        {!broken && (
+          <Animated.View pointerEvents="none" style={{ position: 'absolute', left: c - halo / 2, top: c - halo / 2, opacity: v.interpolate({ inputRange: [0, 1], outputRange: [0.6, 0.95] }), transform: [{ rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }}>
+            <Svg width={halo} height={halo} viewBox="-100 -100 200 200">
+              <Defs>
+                {RAINBOW.map((col, i) => (
+                  <RadialGradient key={i} id={'halo' + i} cx="50%" cy="50%" r="50%">
+                    <Stop offset="0" stopColor={col} stopOpacity={0.55} />
+                    <Stop offset="1" stopColor={col} stopOpacity={0} />
+                  </RadialGradient>
+                ))}
+                <RadialGradient id="haloW" cx="50%" cy="50%" r="50%">
+                  <Stop offset="0" stopColor="#fff" stopOpacity={0.5} />
+                  <Stop offset="1" stopColor="#fff" stopOpacity={0} />
+                </RadialGradient>
+              </Defs>
+              {RAINBOW.map((_, i) => {
+                const ang = (i * 60 * Math.PI) / 180;
+                return <Circle key={i} cx={Math.cos(ang) * 36} cy={Math.sin(ang) * 36} r={62} fill={`url(#halo${i})`} />;
+              })}
+              <Circle cx={0} cy={0} r={58} fill="url(#haloW)" />
+            </Svg>
+          </Animated.View>
+        )}
+        <Image source={broken ? OMNI_BROKEN : OMNI} style={{ width: img, height: img }} resizeMode="contain" />
+        {!broken && (
+          <>
+            <Glint x={c - img * 0.22} y={c - img * 0.24} size={size * 0.34} delay={300} period={2600} />
+            <Glint x={c + img * 0.26} y={c + img * 0.08} size={size * 0.24} delay={1400} period={2600} />
+            <Glint x={c + img * 0.05} y={c + img * 0.3} size={size * 0.18} delay={2100} period={3400} />
+            <Glint x={c - img * 0.32} y={c + img * 0.18} size={size * 0.2} delay={900} period={3400} />
+          </>
+        )}
       </Animated.View>
     </View>
   );
 }
 
 /** The big gem on the end screen: a win springs in over slowly turning golden rays; a loss is a dim, still gem. */
-function Finale({ won, color }: { won: boolean; color: string }) {
+function Finale({ won }: { won: boolean }) {
   const pop = useRef(new Animated.Value(won ? 0 : 1)).current;
   const spin = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -116,7 +181,7 @@ function Finale({ won, color }: { won: boolean; color: string }) {
         </Animated.View>
       )}
       <Animated.View style={{ transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.2, 1] }) }] }}>
-        <HeroGem size={won ? 110 : 76} color={color} dim={!won} />
+        <HeroGem size={won ? 100 : 76} broken={!won} />
       </Animated.View>
     </View>
   );
@@ -295,7 +360,7 @@ export default function PigmentHuntScreen({ navigation }: any) {
       <Shell stage={4} scrim={0.3} >
         {header}
         <ScrollView contentContainerStyle={[s.body, { justifyContent: 'space-evenly' }]}>
-          <HeroGem size={96} />
+          <HeroGem size={80} />
           <Text style={s.big}>{t('wonders.huntTitle')}</Text>
           <Text style={s.tagline}>{t('wonders.huntTagline')}</Text>
 
@@ -304,7 +369,7 @@ export default function PigmentHuntScreen({ navigation }: any) {
               <React.Fragment key={i}>
                 {i > 0 && <View style={s.routeLine} />}
                 <View style={s.routeStop}>
-                  <PigmentGem size={22} color={GEM_COLORS[i]} />
+                  <Image source={FRAGMENTS[i]} style={{ width: 34, height: 34 }} resizeMode="contain" />
                   <Text style={s.routeName} numberOfLines={1} adjustsFontSizeToFit>{t('wonders.stage' + i)}</Text>
                 </View>
               </React.Fragment>
@@ -331,7 +396,7 @@ export default function PigmentHuntScreen({ navigation }: any) {
       <Shell stage={HUNT_STAGES - 1} scrim={0.45} >
         {header}
         <View style={s.body}>
-          <HeroGem size={96} color={GEM_COLORS[HUNT_STAGES - 1]} />
+          <HeroGem size={80} />
           <Text style={s.big}>{t('wonders.huntFinalTitle')}</Text>
           <Text style={s.sub}>{t('wonders.huntFinalBody')}</Text>
           <PulseButton label={t('wonders.huntFinalGo')} onPress={() => void beginQuestion()} disabled={busy} />
@@ -347,7 +412,7 @@ export default function PigmentHuntScreen({ navigation }: any) {
         {header}
         {result.won && <TopFallConfetti />}
         <View style={[s.body, { flex: 1, justifyContent: 'space-evenly' }]}>
-          <Finale won={result.won} color={GEM_COLORS[stage % GEM_COLORS.length]} />
+          <Finale won={result.won} />
           <Text style={[s.finaleTitle, !result.won && { color: '#fff' }]}>{result.won ? t('wonders.huntWonTitle') : t('wonders.huntLostTitle')}</Text>
           <Text style={s.sub}>{result.won ? t('wonders.huntWonSub') : t('wonders.huntLostSub')}</Text>
           {result.won && !!result.xp && <View style={s.xpChip}><Text style={s.xpText}>+{result.xp.toLocaleString()}</Text><XpIcon size={20} /></View>}
@@ -366,7 +431,7 @@ export default function PigmentHuntScreen({ navigation }: any) {
         <Modal visible={askAgain} transparent animationType="fade" onRequestClose={() => setAskAgain(false)}>
           <View style={s.againOverlay}>
             <View style={s.againCard}>
-              <PigmentGem size={44} color={GEM_COLORS[stage % GEM_COLORS.length]} />
+              <Image source={OMNI} style={{ width: 64, height: 64 }} resizeMode="contain" />
               <Text style={s.againTitle}>{t('wonders.huntAgainTitle')}</Text>
               <Text style={s.againBody}>{t('wonders.huntAgainBody', { n: cost })}</Text>
               <TouchableOpacity style={s.primary} onPress={() => { setAskAgain(false); setQuestion(null); setResult(null); setMsg(''); setPhase('intro'); }}><Text style={s.primaryText}>{t('wonders.huntAgainGo', { n: cost })}</Text></TouchableOpacity>
@@ -395,7 +460,8 @@ export default function PigmentHuntScreen({ navigation }: any) {
         <View style={s.top}>
           <View style={s.gems}>
             {Array.from({ length: total }, (_, i) => (
-              <PigmentGem key={i} size={i + 1 === question.q ? 20 : 15} color={GEM_COLORS[stageOf(i + 1, total)]} dim={i + 1 > Math.max(lastQ, question.q)} />
+              <Image key={i} source={FRAGMENTS[stageOf(i + 1, total)]} resizeMode="contain"
+                style={{ width: i + 1 === question.q ? 24 : 18, height: i + 1 === question.q ? 24 : 18, opacity: i + 1 > Math.max(lastQ, question.q) ? 0.25 : 1 }} />
             ))}
           </View>
           {!compact && <Text style={s.stage}>{t('wonders.huntQ', { n: question.q, total })} · {t('wonders.stage' + stage)}</Text>}

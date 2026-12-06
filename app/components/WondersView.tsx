@@ -192,7 +192,7 @@ export function WonderPanel({ onChanged }: { onChanged?: () => void }) {
           </TouchableOpacity>
         )}
         <TouchableOpacity style={[s.useBtn, st.pigments === 0 && s.useBtnOff]} onPress={onApply} disabled={busy || st.pigments === 0}>
-          <Ionicons name="color-palette" size={14} color={st.pigments === 0 ? '#777' : '#fff'} />
+          <Image source={require('../../assets/avatars/omni_stone.png')} style={{ width: 22, height: 22, opacity: st.pigments === 0 ? 0.35 : 1 }} resizeMode="contain" />
           <Text style={[s.useText, st.pigments === 0 && { color: '#777' }]}>{st.pigments}</Text>
         </TouchableOpacity>
       </View>
