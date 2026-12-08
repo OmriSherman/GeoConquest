@@ -259,9 +259,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // DEV: 'own all' unlocks every item; otherwise only real items + upgrades (so every mode stays playable).
   const unlockedItems = React.useMemo(() => {
     if (!DEV_MODE) return unlockedItemsRaw;
-    const ids = devOwnAllItems ? DEV_UNLOCKED_ITEM_IDS : [...DEV_UNLOCKED_ITEM_IDS].filter(id => id.startsWith('upgrade_'));
+    const ids = [...DEV_UNLOCKED_ITEM_IDS].filter(id => id !== 'upgrade_infinite_maps' && (devOwnAllItems || id.startsWith('upgrade_')));  // infinite maps only via the DEV toggle / a real purchase, so the Store can show it as buyable
     return new Set([...unlockedItemsRaw, ...ids]);
-  }, [unlockedItemsRaw, devOwnAllItems]);
+  }, [unlockedItemsRaw, devOwnAllItems]);  // ponytail: infinite maps in DEV = devInfiniteMapsEnabled toggle (see skipMapCheck)
 
   // ── Bootstrap ──────────────────────────────────────────────────────────────
   //
@@ -462,6 +462,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             mythic_lifetime_bonus_claimed: Boolean(mythicData.mythic_lifetime_bonus_claimed ?? prev.mythic_lifetime_bonus_claimed),
           } : prev);
         }
+      }
+
+      // Server re-checks an existing Conqueror against RevenueCat (refund / missed expiry); the server decides, never the client.
+      if (!DEV_MODE && p.is_conquerer && cfg('feature.rc_verify') === 1) {
+        supabase.functions.invoke('conqueror-verify').then(({ data }) => {
+          if ((data as any)?.revoked) void refreshProfile();
+        }).catch(() => {});
       }
 
       // Sync RevenueCat entitlement → backend if out of sync

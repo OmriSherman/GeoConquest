@@ -149,7 +149,7 @@ const styles = StyleSheet.create({
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   dot: { width: 14, height: 14, borderRadius: 7, borderWidth: 1, borderColor: '#555' },
   legendText: { color: '#cbd0e8', fontSize: 12, fontWeight: '700' },
-  zoomBox: { borderRadius: 16, overflow: 'hidden', backgroundColor: '#12385f', borderWidth: 1, borderColor: '#2a2a4e' },
+  zoomBox: { borderRadius: 16, overflow: 'hidden', backgroundColor: '#24222c', borderWidth: 1, borderColor: '#3a3744' }, // neutral charcoal: blue read as sea around the country
   tiles: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10 },
   tile: { width: 104, height: 104, borderRadius: 14, backgroundColor: '#1a1a2e', borderWidth: 1, borderColor: '#2a2a4e', alignItems: 'center', justifyContent: 'center', padding: 6 },
   tileFlag: { width: 88, height: 60 },

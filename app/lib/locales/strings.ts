@@ -1825,3 +1825,75 @@ _ensureSection('ar', 'compass', {"tile":"البوصلة","title":"اختبار �
     o[parts[parts.length - 1]] = v;
   }
 }
+{
+  const K: Record<string, Record<string, string>> = {"premium.compareDc":{"en":"Daily Challenge","es":"Desafío diario","fr":"Défi quotidien","hi":"दैनिक चुनौती","zh-Hans":"每日挑战","he":"אתגר יומי","ar":"التحدي اليومي"},"premium.oncePerWeek":{"en":"1/week","es":"1/semana","fr":"1/sem.","hi":"1/हफ़्ता","zh-Hans":"每周 1 次","he":"1/שבוע","ar":"1/أسبوع"},"premium.everyDay":{"en":"Every day","es":"Cada día","fr":"Chaque jour","hi":"हर दिन","zh-Hans":"每天","he":"כל יום","ar":"كل يوم"}};
+  for (const [path, byLoc] of Object.entries(K)) for (const [loc, v] of Object.entries(byLoc)) {
+    const parts = path.split(".");
+    let o: any = translations[loc];
+    for (const p of parts.slice(0, -1)) o = (o[p] ??= {});
+    o[parts[parts.length - 1]] = v;
+  }
+}
+{
+  const K: Record<string, Record<string, string>> = {"quiz.remix":{"en":"Remix","es":"Remix","fr":"Remix","hi":"रीमिक्स","zh-Hans":"混搭","he":"רמיקס","ar":"ريمكس"},"remix.badge":{"en":"Conqueror","es":"Conquistador","fr":"Conquérant","hi":"कॉन्कर्र","zh-Hans":"征服者","he":"כובש","ar":"الفاتح"},"remix.subtitle":{"en":"Build your own quiz: mix any quiz types and continents.","es":"Crea tu propio quiz: mezcla tipos de quiz y continentes.","fr":"Crée ton propre quiz : mélange les types de quiz et les continents.","hi":"अपना क्विज़ बनाएँ: कोई भी क्विज़ प्रकार और महाद्वीप मिलाएँ।","zh-Hans":"打造你的专属测验：任意混搭测验类型和大洲。","he":"בנה חידון משלך: שלב סוגי חידונים ויבשות כרצונך.","ar":"اصنع اختبارك الخاص: امزج أي أنواع اختبارات وقارات."},"remix.pickTypes":{"en":"Quiz types","es":"Tipos de quiz","fr":"Types de quiz","hi":"क्विज़ प्रकार","zh-Hans":"测验类型","he":"סוגי חידונים","ar":"أنواع الاختبارات"},"remix.pickRegions":{"en":"Continents","es":"Continentes","fr":"Continents","hi":"महाद्वीप","zh-Hans":"大洲","he":"יבשות","ar":"القارات"},"remix.start":{"en":"Start Remix","es":"Empezar Remix","fr":"Lancer le Remix","hi":"रीमिक्स शुरू करें","zh-Hans":"开始混搭","he":"התחל רמיקס","ar":"ابدأ الريمكس"},"remix.noQuestions":{"en":"Not enough questions for this mix. Add a type or a continent.","es":"No hay suficientes preguntas para esta mezcla. Añade un tipo o un continente.","fr":"Pas assez de questions pour ce mélange. Ajoute un type ou un continent.","hi":"इस मिश्रण के लिए पर्याप्त प्रश्न नहीं हैं। कोई प्रकार या महाद्वीप जोड़ें।","zh-Hans":"这个组合的题目不够。请再添加一个类型或大洲。","he":"אין מספיק שאלות לשילוב הזה. הוסף סוג או יבשת.","ar":"لا توجد أسئلة كافية لهذا المزيج. أضف نوعًا أو قارة."},"remix.lockedTitle":{"en":"Remix is for Conquerors","es":"Remix es para Conquistadores","fr":"Le Remix est réservé aux Conquérants","hi":"रीमिक्स कॉन्कर्र के लिए है","zh-Hans":"混搭仅限征服者","he":"רמיקס מיועד לכובשים","ar":"الريمكس للفاتحين فقط"},"remix.lockedBody":{"en":"Build your own quiz from Flags, Shapes, Capitals and Borders, for just the continents you choose.","es":"Crea tu propio quiz con Banderas, Formas, Capitales y Fronteras, solo de los continentes que elijas.","fr":"Crée ton propre quiz avec Drapeaux, Formes, Capitales et Frontières, sur les continents de ton choix.","hi":"झंडे, आकार, राजधानियाँ और सीमाएँ मिलाकर अपना क्विज़ बनाएँ, सिर्फ़ आपके चुने महाद्वीपों से।","zh-Hans":"用国旗、形状、首都和边界打造你的专属测验，只考你选的大洲。","he":"בנה חידון משלך מדגלים, צורות, בירות וגבולות, רק מהיבשות שתבחר.","ar":"اصنع اختبارك من الأعلام والأشكال والعواصم والحدود، من القارات التي تختارها فقط."},"remix.goConqueror":{"en":"Unlock with Conqueror","es":"Desbloquear con Conquistador","fr":"Débloquer avec Conquérant","hi":"कॉन्कर्र से अनलॉक करें","zh-Hans":"成为征服者解锁","he":"פתח עם כובש","ar":"افتحه مع الفاتح"}};
+  for (const [path, byLoc] of Object.entries(K)) for (const [loc, v] of Object.entries(byLoc)) {
+    const parts = path.split(".");
+    let o: any = translations[loc];
+    for (const p of parts.slice(0, -1)) o = (o[p] ??= {});
+    o[parts[parts.length - 1]] = v;
+  }
+}
+{
+  const K: Record<string, Record<string, string>> = {"remix.pickDirs":{"en":"Question style","es":"Estilo de pregunta","fr":"Style de question","hi":"प्रश्न शैली","zh-Hans":"题目方式","he":"סגנון שאלה","ar":"نمط السؤال"},"remix.dir_regular":{"en":"Regular","es":"Normal","fr":"Normal","hi":"सामान्य","zh-Hans":"正向","he":"רגיל","ar":"عادي"},"remix.dir_reverse":{"en":"Reverse","es":"Inverso","fr":"Inversé","hi":"उल्टा","zh-Hans":"反向","he":"הפוך","ar":"معكوس"},"remix.pickHint":{"en":"Pick at least one quiz type, question style and continent.","es":"Elige al menos un tipo de quiz, un estilo de pregunta y un continente.","fr":"Choisis au moins un type de quiz, un style de question et un continent.","hi":"कम से कम एक क्विज़ प्रकार, प्रश्न शैली और महाद्वीप चुनें।","zh-Hans":"请至少选择一个测验类型、题目方式和大洲。","he":"בחר לפחות סוג חידון אחד, סגנון שאלה אחד ויבשת אחת.","ar":"اختر نوع اختبار ونمط سؤال وقارة واحدة على الأقل."}};
+  for (const [path, byLoc] of Object.entries(K)) for (const [loc, v] of Object.entries(byLoc)) {
+    const parts = path.split(".");
+    let o: any = translations[loc];
+    for (const p of parts.slice(0, -1)) o = (o[p] ??= {});
+    o[parts[parts.length - 1]] = v;
+  }
+}
+{
+  const K: Record<string, Record<string, string>> = {"quizCommon.questionsPerRun":{"en":"Questions","es":"Preguntas","fr":"Questions","hi":"प्रश्न","zh-Hans":"题目数","he":"שאלות","ar":"الأسئلة"}};
+  for (const [path, byLoc] of Object.entries(K)) for (const [loc, v] of Object.entries(byLoc)) {
+    const parts = path.split(".");
+    let o: any = translations[loc];
+    for (const p of parts.slice(0, -1)) o = (o[p] ??= {});
+    o[parts[parts.length - 1]] = v;
+  }
+}
+{
+  const K: Record<string, Record<string, string>> = {"gauntlet.stagesTitle":{"en":"STAGES","es":"ETAPAS","fr":"ÉTAPES","hi":"चरण","zh-Hans":"阶段","he":"שלבים","ar":"المراحل"},"gauntlet.stagesHint":{"en":"Every 10 correct answers takes you one stage deeper, with a +%{bonus} gold bonus per stage.","es":"Cada 10 respuestas correctas bajas una etapa, con +%{bonus} de oro extra por etapa.","fr":"Toutes les 10 bonnes réponses, tu descends d'une étape, avec un bonus de +%{bonus} or par étape.","hi":"हर 10 सही जवाब आपको एक चरण और गहराई में ले जाते हैं, हर चरण पर +%{bonus} सोने का बोनस।","zh-Hans":"每答对 10 题深入一个阶段，每个阶段额外奖励 +%{bonus} 金币。","he":"כל 10 תשובות נכונות מורידות אותך שלב אחד עמוק יותר, עם בונוס של +%{bonus} זהב לכל שלב.","ar":"كل 10 إجابات صحيحة تنقلك مرحلة أعمق، مع مكافأة +%{bonus} ذهب لكل مرحلة."},"gauntlet.ruleOneLife":{"en":"One wrong answer or running out of time ends the run.","es":"Una respuesta incorrecta o quedarte sin tiempo termina la partida.","fr":"Une mauvaise réponse ou le temps écoulé met fin à la partie.","hi":"एक गलत जवाब या समय खत्म होने पर रन खत्म हो जाता है।","zh-Hans":"答错一题或超时，本局即结束。","he":"תשובה שגויה אחת או סיום הזמן מסיימים את הריצה.","ar":"إجابة خاطئة واحدة أو انتهاء الوقت ينهي الجولة."},"gauntlet.ruleTimer":{"en":"%{s} seconds per question, and the clock gets faster as you go.","es":"%{s} segundos por pregunta, y el reloj se acelera a medida que avanzas.","fr":"%{s} secondes par question, et le chrono accélère au fil de la partie.","hi":"हर प्रश्न के लिए %{s} सेकंड, और आगे बढ़ने पर घड़ी तेज़ होती जाती है।","zh-Hans":"每题 %{s} 秒，越往后时间越短。","he":"%{s} שניות לכל שאלה, והשעון מאיץ ככל שמתקדמים.","ar":"%{s} ثوانٍ لكل سؤال، ويتسارع الوقت كلما تقدمت."},"gauntlet.ruleShield":{"en":"Every %{n} correct answers earns a shield that saves you from one mistake (up to %{max}).","es":"Cada %{n} respuestas correctas ganas un escudo que te salva de un error (hasta %{max}).","fr":"Toutes les %{n} bonnes réponses, tu gagnes un bouclier qui te sauve d'une erreur (jusqu'à %{max}).","hi":"हर %{n} सही जवाब पर एक ढाल मिलती है जो एक गलती से बचाती है (अधिकतम %{max})।","zh-Hans":"每答对 %{n} 题获得一个护盾，可抵消一次失误（最多 %{max} 个）。","he":"כל %{n} תשובות נכונות מעניקות מגן שמציל אותך מטעות אחת (עד %{max}).","ar":"كل %{n} إجابات صحيحة تمنحك درعًا يحميك من خطأ واحد (حتى %{max})."},"gauntlet.ruleBoss":{"en":"Every %{n}th question is a boss round: any country in the world, and less time.","es":"Cada %{n}.ª pregunta es una ronda jefe: cualquier país del mundo y menos tiempo.","fr":"Une question sur %{n} est un round de boss : n'importe quel pays du monde, et moins de temps.","hi":"हर %{n}वाँ प्रश्न बॉस राउंड है: दुनिया का कोई भी देश, और कम समय।","zh-Hans":"每第 %{n} 题是首领回合：题目可能是世界上任何国家，且时间更短。","he":"כל שאלה %{n} היא סיבוב בוס: כל מדינה בעולם, ופחות זמן.","ar":"كل سؤال رقم %{n} هو جولة زعيم: أي دولة في العالم، ووقت أقل."}};
+  for (const [path, byLoc] of Object.entries(K)) for (const [loc, v] of Object.entries(byLoc)) {
+    const parts = path.split(".");
+    let o: any = translations[loc];
+    for (const p of parts.slice(0, -1)) o = (o[p] ??= {});
+    o[parts[parts.length - 1]] = v;
+  }
+}
+{
+  const K: Record<string, Record<string, string>> = {"quizMenu.unlockByQuest":{"en":"Complete the \"%{quest}\" quest in your Passport to unlock this quiz.","es":"Completa la misión \"%{quest}\" en tu Pasaporte para desbloquear este quiz.","fr":"Termine la quête « %{quest} » dans ton Passeport pour débloquer ce quiz.","hi":"इस क्विज़ को अनलॉक करने के लिए अपने पासपोर्ट में \"%{quest}\" क्वेस्ट पूरा करें।","zh-Hans":"在护照中完成「%{quest}」任务即可解锁此测验。","he":"השלם את המשימה \"%{quest}\" בדרכון שלך כדי לפתוח את החידון.","ar":"أكمل مهمة \"%{quest}\" في جوازك لفتح هذا الاختبار."},"quizMenu.goToQuest":{"en":"Go to quest","es":"Ir a la misión","fr":"Voir la quête","hi":"क्वेस्ट पर जाएँ","zh-Hans":"前往任务","he":"למשימה","ar":"اذهب إلى المهمة"}};
+  for (const [path, byLoc] of Object.entries(K)) for (const [loc, v] of Object.entries(byLoc)) {
+    const parts = path.split(".");
+    let o: any = translations[loc];
+    for (const p of parts.slice(0, -1)) o = (o[p] ??= {});
+    o[parts[parts.length - 1]] = v;
+  }
+}
+{
+  const K: Record<string, Record<string, string>> = {"millionaireQuiz.ruleClimb":{"en":"%{n} questions, more gold each step, %{jackpot} jackpot","es":"%{n} preguntas, más oro en cada paso, bote de %{jackpot}","fr":"%{n} questions, plus d'or à chaque étape, jackpot de %{jackpot}","hi":"%{n} सवाल, हर कदम पर ज़्यादा सोना, %{jackpot} जैकपॉट","zh-Hans":"%{n} 道题，步步金币更多，大奖 %{jackpot}","he":"%{n} שאלות, יותר זהב בכל שלב, קופה של %{jackpot}","ar":"%{n} سؤالًا، ذهب أكثر في كل خطوة، جائزة كبرى %{jackpot}"},"millionaireQuiz.ruleTimer":{"en":"%{s} seconds per question","es":"%{s} segundos por pregunta","fr":"%{s} secondes par question","hi":"हर सवाल के लिए %{s} सेकंड","zh-Hans":"每题 %{s} 秒","he":"%{s} שניות לכל שאלה","ar":"%{s} ثانية لكل سؤال"},"millionaireQuiz.ruleOneMistake":{"en":"One wrong answer or timeout: no gold","es":"Un fallo o se acaba el tiempo: sin oro","fr":"Une erreur ou temps écoulé : pas d'or","hi":"एक गलती या समय खत्म: कोई सोना नहीं","zh-Hans":"答错或超时：没有金币","he":"טעות אחת או שנגמר הזמן: אין זהב","ar":"خطأ واحد أو نفاد الوقت: بلا ذهب"},"millionaireQuiz.ruleLifelines":{"en":"50/50 and Audience: once each","es":"50/50 y Público: una vez cada uno","fr":"50/50 et Public : une fois chacun","hi":"50/50 और दर्शक: एक-एक बार","zh-Hans":"50/50 和观众求助：各一次","he":"50/50 וקהל: פעם אחת כל אחד","ar":"50/50 والجمهور: مرة لكل منهما"},"millionaireQuiz.ruleExits":{"en":"Exit points: take your gold or risk it all","es":"Puntos de salida: llévate el oro o arriésgalo todo","fr":"Sorties : prenez votre or ou risquez tout","hi":"निकास बिंदु: सोना लें या सब दांव पर लगाएं","zh-Hans":"退出点：带走金币或孤注一掷","he":"נקודות יציאה: קחו את הזהב או סכנו הכול","ar":"نقاط الخروج: خذ ذهبك أو خاطر بكل شيء"},"millionaireQuiz.exitQ":{"en":"Q%{n}","es":"P%{n}","fr":"Q%{n}","hi":"प्र%{n}","zh-Hans":"第%{n}题","he":"ש%{n}","ar":"س%{n}"}};
+  for (const [path, byLoc] of Object.entries(K)) for (const [loc, v] of Object.entries(byLoc)) {
+    const parts = path.split(".");
+    let o: any = translations[loc];
+    for (const p of parts.slice(0, -1)) o = (o[p] ??= {});
+    o[parts[parts.length - 1]] = v;
+  }
+}
+{
+  const K: Record<string, Record<string, string>> = {"millionaireQuiz.bringSwap":{"en":"Bring a Swap","es":"Llevar un Cambio","fr":"Prendre un Échange","hi":"स्वैप साथ लें","zh-Hans":"携带换题","he":"קחו החלפה","ar":"خذ تبديلًا"},"millionaireQuiz.swapFailed":{"en":"Couldn't buy the Swap","es":"No se pudo comprar el Cambio","fr":"Impossible d'acheter l'Échange","hi":"स्वैप नहीं खरीदा जा सका","zh-Hans":"无法购买换题","he":"לא ניתן לקנות החלפה","ar":"تعذّر شراء التبديل"}};
+  for (const [path, byLoc] of Object.entries(K)) for (const [loc, v] of Object.entries(byLoc)) {
+    const parts = path.split(".");
+    let o: any = translations[loc];
+    for (const p of parts.slice(0, -1)) o = (o[p] ??= {});
+    o[parts[parts.length - 1]] = v;
+  }
+}

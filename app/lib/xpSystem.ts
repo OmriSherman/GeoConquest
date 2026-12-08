@@ -40,6 +40,7 @@ export const XP_PER_CORRECT: Partial<Record<QuizType, number>> = {
   get borders() { return cfg('quiz.xp.borders'); },
   get trail() { return cfg('quiz.xp.trail'); },
   get compass() { return cfg('quiz.xp.compass'); },
+  get remix() { return cfg('quiz.xp.remix', 10); },
 };
 
 /**

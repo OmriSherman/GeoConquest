@@ -17,6 +17,8 @@ interface Props {
   cardState?: PaletteName;
   /** Small cost badge shown inline with rewards */
   costBadge?: React.ReactNode;
+  /** Overrides the badge pill colours (lock badges tint the whole pill) */
+  costBadgeStyle?: ViewStyle;
   /** If true, play single blink animation */
   shouldBlink?: boolean;
   /** Vertical card for the 2x2 grid */
@@ -25,7 +27,7 @@ interface Props {
   eventMult?: number;
 }
 
-export default function QuizCard({ title, goldReward, goldRewardParts, xpReward, emoji, onPress, style, iconNode, isLocked, cardState, costBadge, shouldBlink, compact, eventMult }: Props) {
+export default function QuizCard({ title, goldReward, goldRewardParts, xpReward, emoji, onPress, style, iconNode, isLocked, cardState, costBadge, costBadgeStyle, shouldBlink, compact, eventMult }: Props) {
   const isNightmare = !isLocked && (title === '???' || title.toLowerCase().includes('nightmare'));
   const palette = isLocked ? CARD_PALETTES.unique : cardState && cardState !== 'normal' ? CARD_PALETTES[cardState] : null;
 
@@ -95,7 +97,7 @@ export default function QuizCard({ title, goldReward, goldRewardParts, xpReward,
           </View>
           {compact && !costBadge && <View style={styles.costBadgeSpacer} />}
           {!!costBadge && (
-            <View style={styles.costBadge}>
+            <View style={[styles.costBadge, costBadgeStyle]}>
               {typeof costBadge === 'string'
                 ? <Text style={styles.costBadgeText}>{costBadge}</Text>
                 : costBadge}

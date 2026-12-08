@@ -27,3 +27,7 @@ fs.writeFileSync('app/assets/sfx/compass_bullseye.wav', wav(a));
 const b = new Array(Math.floor(0.55 * RATE)).fill(0);
 note(b, 0, 440, 0.5, 0.45, 7);
 fs.writeFileSync('app/assets/sfx/compass_close.wav', wav(b));
+// Dead centre (0 deg off): longer, richer fanfare with an octave shimmer
+const c = new Array(Math.floor(1.8 * RATE)).fill(0);
+[[0, 1046.5], [0.08, 1318.5], [0.16, 1568], [0.24, 2093], [0.34, 2637], [0.34, 1046.5], [0.34, 1568]].forEach(([t, f], i) => note(c, t, f, 1.4, 0.22, 2.5 + i * 0.3));
+fs.writeFileSync('app/assets/sfx/compass_perfect.wav', wav(c));

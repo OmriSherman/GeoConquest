@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import QuizLockPanel, { useQuizLock } from '../components/QuizLockPanel';
 import Svg, { Circle, Defs, Polygon, RadialGradient, Stop } from 'react-native-svg';
 import TopFallConfetti from '../components/TopFallConfetti';
 import { ActivityIndicator, Animated, Easing, Dimensions, Image, Keyboard, KeyboardEvent, LayoutChangeEvent, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
@@ -64,10 +65,8 @@ function PulseButton({ label, onPress, disabled }: { label: string; onPress: () 
     return () => loop.stop();
   }, [v]);
   const scale = v.interpolate({ inputRange: [0, 1], outputRange: [1, 1.05] });
-  const glow = v.interpolate({ inputRange: [0, 1], outputRange: [0, 0.55] });
   return (
     <Animated.View style={{ alignSelf: 'stretch', transform: [{ scale }] }}>
-      <Animated.View pointerEvents="none" style={[s.glow, { opacity: glow }]} />
       <TouchableOpacity style={s.primary} disabled={disabled} onPress={onPress}>
         <Text style={s.primaryText}>{label}</Text>
       </TouchableOpacity>
@@ -189,6 +188,7 @@ function Finale({ won }: { won: boolean }) {
 
 /** Pigment Hunt: the endgame quiz. Server-run: 15 hard questions, one mistake ends it, a win earns one pigment. */
 export default function PigmentHuntScreen({ navigation }: any) {
+  const lock = useQuizLock('PigmentHunt');
   useLocale();
   const { refreshProfile } = useAuth();
   const [phase, setPhase] = useState<Phase>('intro');
@@ -384,7 +384,7 @@ export default function PigmentHuntScreen({ navigation }: any) {
 
           <Text style={s.sub}>{t('wonders.huntIntro', { n: cfg('wonders.hunt_questions', 15) })}</Text>
           {!!msg && <Text style={s.err}>{msg}</Text>}
-          {busy ? <ActivityIndicator color="#FFD700" /> : <PulseButton label={t('wonders.huntEnter')} onPress={() => void enter()} />}
+          {busy ? <ActivityIndicator color="#FFD700" /> : (lock.locked ? <QuizLockPanel lock={lock} /> : <PulseButton label={t('wonders.huntEnter')} onPress={() => void enter()} />)}
         </ScrollView>
       {modal}</Shell>
     );
@@ -563,7 +563,6 @@ const s = StyleSheet.create({
   xpText: { color: '#6ee7a8', fontSize: 15, fontWeight: '800' },
   primary: { backgroundColor: '#FFD700', borderRadius: 14, paddingVertical: 14, paddingHorizontal: 28, alignSelf: 'stretch', alignItems: 'center', marginTop: 6 },
   primaryText: { color: '#1a1a2e', fontSize: 16, fontWeight: '800' },
-  glow: { position: 'absolute', left: -4, right: -4, top: -4, bottom: -4, borderRadius: 18, backgroundColor: '#FFD700' },
   top: { paddingHorizontal: 16, gap: 8, paddingBottom: 6 },
   gems: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 3 },
   stage: { color: '#ffd9a8', fontSize: 12, fontWeight: '800', textAlign: 'center', letterSpacing: 0.5 },

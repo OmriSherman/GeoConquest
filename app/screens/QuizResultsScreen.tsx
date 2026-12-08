@@ -70,7 +70,7 @@ const SHARE_QUIZ_ICON_IMAGES: Record<string, any> = {
   trail: require('../../assets/avatars/ancient_map.png'),
   millionaire: require('../../assets/avatars/gold_bag.png'),
   nightmare: require('../../assets/avatars/skull.png'),
-  gauntlet: require('../../assets/avatars/crucible.png'),
+  gauntlet: require('../../assets/avatars/galaxy.png'),
   compass: require('../../assets/avatars/compass.png'),
 };
 let ViewShot: any = FallbackView;
@@ -306,7 +306,7 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
     const gainStart = Math.max(0, delta);
     const penaltyTarget = Math.abs(Math.min(0, delta));
 
-    await animateCounterValue(start, target, 2200, (value) => {
+    await animateCounterValue(start, target, 900, (value) => {
       displayGoldRef.current = value;
       setDisplayGoldTotal(value);
       if (delta > 0) {
@@ -327,7 +327,7 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
     onLevelBonusApplied?: () => void,
   ) {
     if (delta <= 0) return;
-    const xpAnimationDurationMs = 3200;
+    const xpAnimationDurationMs = 1300;
     if (isUnmountedRef.current) return;
     const xpTickSound = playXpGain(xpAnimationDurationMs, 10, () => isUnmountedRef.current);
 
@@ -547,7 +547,7 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
           .then(() => (route.params.answers?.length ? supabase.rpc('record_quiz_answers', { p_key: route.key, p_answers: route.params.answers }) : null))
           // Weekly Challenge: Compass average error
           .then(() => (quizType === 'compass' && typeof route.params.serverExtra?.avgErr === 'number' ? supabase.rpc('record_quiz_error', { p_key: route.key, p_avg: route.params.serverExtra.avgErr }) : null))
-          .then(() => newlyCompletedQuests())
+          .then(() => newlyCompletedQuests(isConqueror))
           .then((done) => {
             if (!done.length) return;
             playQuestComplete();
@@ -633,7 +633,7 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
       }
 
       if (isUnmountedRef.current) return;
-      await playResultSound(millionairePerfectWin);
+      void playResultSound(millionairePerfectWin); // plays alongside the counters, nothing waits for it to end
       if (isUnmountedRef.current) return;
       await animateXpDelta(effectiveXp, levelUpGoldBonus, () => {
         setDisplayGoldGain((prev) => prev + levelUpGoldBonus);
@@ -719,6 +719,7 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
     else if (quizType === 'gauntlet') navigation.replace('Gauntlet' as any);
     else if (quizType === 'draw') navigation.replace('BorderDrawQuiz' as any);
     else if (quizType === 'compass') navigation.replace('CompassQuiz' as any);
+    else if (quizType === 'remix') navigation.replace('RemixQuiz' as any);
   }
 
   async function handleWatchAdForMap() {

@@ -19,7 +19,7 @@ import { t, useLocale } from '../lib/i18n';
 import { playCompassBullseye, playVictory, playWrong } from '../lib/audio';
 
 type Props = { navigation: StackNavigationProp<RootStackParamList, 'DailyChallenge'> };
-type Phase = 'loading' | 'error' | 'intro' | 'playing' | 'feedback' | 'summary';
+type Phase = 'loading' | 'error' | 'locked' | 'intro' | 'playing' | 'feedback' | 'summary';
 
 const ASK: Record<DcKind, string> = { palette: 'askPalette', zoom: 'askZoom', neighbours: 'askNeighbours' };
 const SUGGESTION_ROWS = 3; // suggestions float above the input, so they never move the layout
@@ -55,10 +55,8 @@ function PulseButton({ label, onPress, disabled }: { label: string; onPress: () 
     return () => loop.stop();
   }, [v]);
   const scale = v.interpolate({ inputRange: [0, 1], outputRange: [1, 1.05] });
-  const glow = v.interpolate({ inputRange: [0, 1], outputRange: [0, 0.55] });
   return (
     <Animated.View style={{ alignSelf: 'stretch', transform: [{ scale }] }}>
-      <Animated.View pointerEvents="none" style={[styles.glow, { opacity: glow }]} />
       <TouchableOpacity style={styles.primary} disabled={disabled} onPress={onPress}>
         <Text style={styles.primaryText}>{label}</Text>
       </TouchableOpacity>
@@ -118,7 +116,7 @@ export default function DailyChallengeScreen({ navigation }: Props) {
     try {
       const [s, list] = await Promise.all([fetchDcStatus(), fetchCountries()]);
       setCountries(list); setIndex(buildNameIndex(list, getOfflineFullCountries()));
-      setStatus(s); setPhase(s.done ? 'summary' : 'intro');
+      setStatus(s); setPhase(s.done ? 'summary' : s.locked ? 'locked' : 'intro');
     } catch { setPhase('error'); }
   }, []);
   useEffect(() => { void load(); }, [load]);
@@ -135,7 +133,9 @@ export default function DailyChallengeScreen({ navigation }: Props) {
       if ((data.hints ?? 0) > 0) void getDcHint(q, data.hints!).then(setHintInfo).catch(() => {});
       setStartAt(Date.now() - (limitMs - data.remaining_ms));
       setQuestion(data); setPhase('playing');
-    } catch { setPhase('error'); } finally { setBusy(false); }
+    } catch (e: any) {
+      if (String(e?.message).includes('DC_WEEKLY_LOCK')) void load(); else setPhase('error');
+    } finally { setBusy(false); }
   };
 
   const submit = useCallback(async (guess: string | null) => {
@@ -215,9 +215,23 @@ export default function DailyChallengeScreen({ navigation }: Props) {
     </SafeAreaView>
   );
 
+  const goPremium = () => navigation.navigate('Premium');
+  const levelMult = status?.level_mult ?? 1;
+
+  if (phase === 'locked' && status) return (
+    <SafeAreaView style={styles.safe}>{header}
+      <ScrollView contentContainerStyle={styles.body}>
+        <Image source={require('../../assets/avatars/conqueror.png')} style={{ width: 96, height: 96 }} resizeMode="contain" />
+        <Text style={styles.bigTitle}>{t('dailyChallenge.lockedTitle')}</Text>
+        <Text style={styles.sub}>{t('dailyChallenge.lockedBody', { time: formatCountdown(status.next_free_in ?? 0) })}</Text>
+        <PulseButton onPress={goPremium} label={t('dailyChallenge.goConqueror')} />
+      </ScrollView>
+    </SafeAreaView>
+  );
+
   if (phase === 'intro' && status) {
     const answered = status.questions.filter((q) => q.status === 'answered').length;
-    const mult = profile?.is_conquerer ? 2 : 1;
+    const mult = (profile?.is_conquerer ? 2 : 1) * levelMult;
     return (
       <SafeAreaView style={styles.safe}>{header}
         <ScrollView contentContainerStyle={styles.body}>
@@ -229,8 +243,8 @@ export default function DailyChallengeScreen({ navigation }: Props) {
                 <Text style={styles.introTitle}>{t(`dailyChallenge.${q.kind}`)}</Text>
                 <Text style={styles.introDesc}>{t(`dailyChallenge.${ASK[q.kind]}`)}</Text>
                 <View style={styles.introReward}>
-                  <GoldCoinIcon size={13} /><Text style={styles.introRewardText}>{DC_GOLD * mult}</Text>
-                  <XpIcon size={11} /><Text style={styles.introRewardText}>{DC_XP * mult}</Text>
+                  <GoldCoinIcon size={13} /><Text style={styles.introRewardText}>{Math.round(DC_GOLD * mult)}</Text>
+                  <XpIcon size={11} /><Text style={styles.introRewardText}>{Math.round(DC_XP * mult)}</Text>
                   <Text style={styles.introRewardCap}>{t('dailyChallenge.perCorrect')}</Text>
                 </View>
               </View>
@@ -241,6 +255,8 @@ export default function DailyChallengeScreen({ navigation }: Props) {
             <Text style={styles.reward}>+{status.ticket_bonus}</Text><Ticket n={status.ticket_bonus} />
           </View>
           <Text style={styles.small}>{t('dailyChallenge.hintCost', { pct: HINT_PCT })}</Text>
+          {levelMult > 1 && <Text style={styles.small}>{t('dailyChallenge.levelBonus', { n: levelMult })}</Text>}
+          {status.weekly_limit && <Text style={styles.small}>{t('dailyChallenge.weeklyNote')}</Text>}
           <Streak n={status.streak} />
           <PulseButton disabled={busy} onPress={() => void begin(nextQ)} label={answered > 0 ? t('dailyChallenge.resume') : t('dailyChallenge.start')} />
           {answered > 0 && devButton}
@@ -270,10 +286,14 @@ export default function DailyChallengeScreen({ navigation }: Props) {
           {profile?.is_conquerer && <Text style={styles.small}>{t('dailyChallenge.conquerorNote')}</Text>}
           {status.correct === 3 && <View style={styles.ticketRow}><Text style={styles.reward}>{t('dailyChallenge.perfect')} +{status.ticket_bonus}</Text><Ticket n={status.ticket_bonus} size={22} /></View>}
           <Streak n={status.streak} />
-          <Text style={styles.small}>{t('dailyChallenge.resetsIn', { time: formatCountdown(status.resets_in) })}</Text>
+          {levelMult > 1 && <Text style={styles.small}>{t('dailyChallenge.levelBonus', { n: levelMult })}</Text>}
+          {status.weekly_limit
+            ? <Text style={styles.small}>{t('dailyChallenge.nextFree', { time: formatCountdown(status.next_free_in ?? 0) })}</Text>
+            : <Text style={styles.small}>{t('dailyChallenge.resetsIn', { time: formatCountdown(status.resets_in) })}</Text>}
           <TouchableOpacity style={styles.primary} onPress={() => void Share.share({ message: shareText(status) }).catch(() => {})}>
             <Text style={styles.primaryText}>{t('dailyChallenge.share')}</Text>
           </TouchableOpacity>
+          {status.weekly_limit && <TouchableOpacity onPress={goPremium}><Text style={[styles.small, { color: '#a78bfa', fontWeight: '700' }]}>{t('dailyChallenge.goConqueror')}</Text></TouchableOpacity>}
           {devButton}
           {!!hint && <Text style={styles.hint}>{hint}</Text>}
         </ScrollView>
@@ -382,7 +402,6 @@ const styles = StyleSheet.create({
   err: { color: '#ff8a8a', textAlign: 'center', margin: 24 },
   bigTitle: { color: '#fff', fontSize: 22, fontWeight: '800' },
   bigScore: { color: '#FFD700', fontSize: 44, fontWeight: '900' },
-  glow: { position: 'absolute', left: -4, right: -4, top: -4, bottom: -4, borderRadius: 18, backgroundColor: '#FFD700' },
   ticketRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   reward: { color: '#FFD700', fontSize: 15, fontWeight: '800' },
   ask: { color: '#fff', fontSize: 16, fontWeight: '700', textAlign: 'center' },

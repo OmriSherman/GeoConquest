@@ -1,11 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from './supabase';
 import { t } from './i18n';
+import type { ChestReward } from './dailyChest';
 
 export type QuestTier = 'easy' | 'medium' | 'hard';
 
 export interface DailyQuest {
-  slot: 1 | 2 | 3;
+  slot: 1 | 2 | 3 | 4;   // 4 = Conqueror quest (Hard, Conquerors only; reward: a chest one tier up)
   tier: QuestTier;
   code: string;
   metric: string;
@@ -20,6 +21,9 @@ export interface DailyQuest {
   reward_gold: number;   // snapshot taken when the quest was created (level band applied); Conqueror doubling is added on claim
   reward_xp: number;
   reward_maps: number;
+  bonus_gold?: number;     // extra reward of "special" quests (Passport, Gem Hunt, level checkpoints...); Conqueror doubles gold / XP
+  bonus_xp?: number;
+  bonus_tickets?: number;
 }
 
 export interface DailyQuestsState {
@@ -36,21 +40,29 @@ export async function fetchDailyQuests(): Promise<DailyQuestsState> {
   return data as DailyQuestsState;
 }
 
-export async function claimDailyQuest(slot: number): Promise<{ gold: number; xp: number; maps: number }> {
+export async function claimDailyQuest(slot: number): Promise<{ gold: number; xp: number; maps: number; tickets?: number }> {
   const { data, error } = await supabase.rpc('claim_daily_quest', { p_slot: slot });
   if (error || !data) throw new Error(error?.message ?? 'Could not claim');
-  return data as { gold: number; xp: number; maps: number };
+  return data as { gold: number; xp: number; maps: number; tickets?: number };
+}
+
+/** Opens the Conqueror quest's chest (one tier above the Daily Chest countdown). */
+export async function claimConquerorChest(): Promise<ChestReward> {
+  const { data, error } = await supabase.rpc('claim_conqueror_chest');
+  if (error || !data) throw new Error(error?.message ?? 'Could not open');
+  return (data as { reward: ChestReward }).reward;
 }
 
 /**
  * Quests that are done but unclaimed and that we have not told the player about yet (remembered per day on this device).
  * Call after anything that can complete a quest; show a toast for what it returns.
  */
-export async function newlyCompletedQuests(): Promise<DailyQuest[]> {
+export async function newlyCompletedQuests(isConqueror = false): Promise<DailyQuest[]> {
   const state = await fetchDailyQuests();
   const key = `questNotified:${state.server_date}`;
   const seen: number[] = JSON.parse((await AsyncStorage.getItem(key)) ?? '[]');
-  const fresh = state.quests.filter((q) => !q.claimed && q.progress >= q.target && !seen.includes(q.slot));
+  // the Conqueror quest only counts for Conquerors (others see it locked and cannot claim it)
+  const fresh = state.quests.filter((q) => !q.claimed && q.progress >= q.target && !seen.includes(q.slot) && (q.slot !== 4 || isConqueror));
   if (fresh.length) await AsyncStorage.setItem(key, JSON.stringify([...seen, ...fresh.map((q) => q.slot)]));
   return fresh;
 }
@@ -69,5 +81,6 @@ export function formatCountdown(totalSeconds: number): string {
   const s = Math.max(0, Math.floor(totalSeconds));
   const h = Math.floor(s / 3600);
   const m = Math.floor((s % 3600) / 60);
+  if (h >= 24) return `${Math.floor(h / 24)}d ${h % 24}h`;
   return h > 0 ? `${h}h ${m}m` : `${m}m ${s % 60}s`;
 }

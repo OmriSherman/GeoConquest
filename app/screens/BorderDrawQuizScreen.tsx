@@ -1,4 +1,6 @@
 import EventStartNote from '../components/EventStartNote';
+import ExpeditionPicker from '../components/ExpeditionPicker';
+import QuizLockPanel, { useQuizLock } from '../components/QuizLockPanel';
 import { useStampDrop } from '../lib/useStampDrop';
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -34,7 +36,7 @@ const IMG_GOLD_COIN = require('../../assets/avatars/gold_coin.png');
 const IMG_GOLD_MEDAL = require('../../assets/avatars/gold_medal.png');
 const IMG_SILVER_MEDAL = require('../../assets/avatars/silver_medal.png');
 const IMG_BRONZE_MEDAL = require('../../assets/avatars/bronze_medal.png');
-const IMG_BORDER = require('../../assets/avatars/border_drawing_quiz.png');
+const IMG_BORDER = require('../../assets/avatars/map_maker.png');
 const IMG_SKULL = require('../../assets/avatars/skull.png');
 
 import worldAtlas from '../assets/map/countries-50m.json';
@@ -254,11 +256,12 @@ async function buildPairs(count: number): Promise<DrawPair[]> {
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
 export default function BorderDrawQuizScreen({ navigation }: Props) {
+  const lock = useQuizLock('BorderDrawQuiz');
   // Subscribe to locale changes so the ready screen and quiz labels update immediately.
   useLocale();
   const { addGold } = useGame();
   const { profile, unlockedItems, loading, effectiveMaxTurns } = useAuth();
-  const ROUND_COUNT = useRef(effectiveMaxTurns).current;
+  const ROUND_COUNT = effectiveMaxTurns; // set on the start screen (Expedition picker), fixed once the run starts
   const quizStartRef = useRef(0);
   const stamps = useStampDrop((ms) => { quizStartRef.current += ms; });
 
@@ -281,11 +284,8 @@ export default function BorderDrawQuizScreen({ navigation }: Props) {
   const onConfirmQuitRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
-    if (loading) return;
-    if (!DEV_MODE && !unlockedItems.has('upgrade_border_draw')) {
-      navigation.replace('QuizMenu');
-      return;
-    }
+    if (loading || phase === 'quiz') return; // locked players stay: the start screen shows the lock panel
+    setPhase('loading');
     buildPairs(ROUND_COUNT)
       .then((p) => {
         if (p.length < ROUND_COUNT) {
@@ -296,7 +296,7 @@ export default function BorderDrawQuizScreen({ navigation }: Props) {
         }
       })
       .catch(() => setPhase('error'));
-  }, [loading, unlockedItems.has('upgrade_border_draw'), navigation]);
+  }, [loading, ROUND_COUNT]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useFocusEffect(
     React.useCallback(() => {
@@ -503,9 +503,12 @@ export default function BorderDrawQuizScreen({ navigation }: Props) {
         <Text style={styles.readyTitle}>{t('drawQuiz.title')}</Text>
         <Text style={styles.readySubtitle}>{t('drawQuiz.subtitle')}</Text>
         <EventStartNote quiz="draw" />
+        {!lock.locked && <ExpeditionPicker />}
+        {lock.locked ? <QuizLockPanel lock={lock} /> : (
         <TouchableOpacity style={styles.readyBtn} onPress={() => { quizStartRef.current = Date.now(); setPhase('quiz'); }}>
           <Text style={styles.readyBtnText}>{t('quizCommon.letsGo')}</Text>
         </TouchableOpacity>
+        )}
         <TouchableOpacity onPress={() => navigation.goBack()} style={{ marginTop: 20 }}>
           <Text style={styles.goBackText}>{t('quizCommon.goBack')}</Text>
         </TouchableOpacity>
@@ -776,7 +779,7 @@ const styles = StyleSheet.create({
   readyContainer: { flex: 1, backgroundColor: '#0a0a1a', justifyContent: 'center', alignItems: 'center', paddingHorizontal: 32 },
   readyIcon: { width: 64, height: 64, marginBottom: 16 },
   readyTitle: { color: '#FFD700', fontSize: 28, fontWeight: 'bold', letterSpacing: 3, marginBottom: 12 },
-  readySubtitle: { color: '#888', fontSize: 14, textAlign: 'center', lineHeight: 22, marginBottom: 40 },
+  readySubtitle: { color: '#888', fontSize: 14, textAlign: 'center', lineHeight: 22, marginBottom: 24 },
   readyBtn: { backgroundColor: '#FFD700', paddingHorizontal: 40, paddingVertical: 15, borderRadius: 14 },
   readyBtnText: { color: '#0a0a1a', fontSize: 16, fontWeight: 'bold', letterSpacing: 1.5 },
   goBackText: { color: '#555', fontSize: 14 },

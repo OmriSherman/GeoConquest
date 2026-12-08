@@ -1,4 +1,5 @@
 import { useStampDrop } from '../lib/useStampDrop';
+import ExpeditionPicker from '../components/ExpeditionPicker';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -43,7 +44,7 @@ type AnswerState = 'default' | 'correct' | 'wrong' | 'disabled';
 
 export default function FlagQuizScreen({ navigation }: Props) {
   const { height: winH } = useWindowDimensions();
-  const sixH = Math.round(winH * 0.12); // six-answer rectangles scale with the screen
+  const sixH = Math.round(winH * 0.1); // six-answer rectangles scale with the screen (0.12 crowded the question area)
   const { addGold } = useGame();
   const { profile, effectiveMaxTurns } = useAuth();
   
@@ -175,6 +176,11 @@ export default function FlagQuizScreen({ navigation }: Props) {
     setBuilding(true);
     try { await buildFor(d); } finally { setBuilding(false); }
   }
+  // The Expedition picker on the start screen changed the question count: rebuild at the new length.
+  useEffect(() => {
+    if (!ready && questionsRef.current.length && questionsRef.current.length !== TOTAL_QUESTIONS) void selectDifficulty(difficultyRef.current);
+  }, [TOTAL_QUESTIONS]); // eslint-disable-line react-hooks/exhaustive-deps
+
 
   function handleAnswer(selectedIndex: number) {
     if (answered || paused) return;
@@ -320,6 +326,7 @@ export default function FlagQuizScreen({ navigation }: Props) {
         <Text style={styles.readySubtitle}>{t('flagQuiz.subtitle')}</Text>
         <EventStartNote quiz="flag" />
         <DifficultyPicker quiz="flag" baseGold={cfg('quiz.gold.flag')} value={difficulty} onChange={selectDifficulty} disabled={building} />
+        <ExpeditionPicker disabled={building} />
         <TouchableOpacity
           style={[styles.readyBtn, building && { opacity: 0.5 }]}
           disabled={building}
@@ -592,7 +599,7 @@ const styles = StyleSheet.create({
 
   readyContainer: { flex: 1, backgroundColor: '#0a0a1a', justifyContent: 'center', alignItems: 'center', paddingHorizontal: 32 },
   readyTitle: { color: '#FFD700', fontSize: 28, fontWeight: 'bold', letterSpacing: 3, marginBottom: 12 },
-  readySubtitle: { color: '#888', fontSize: 14, textAlign: 'center', lineHeight: 22, marginBottom: 40 },
+  readySubtitle: { color: '#888', fontSize: 14, textAlign: 'center', lineHeight: 22, marginBottom: 24 },
   readyBtn: { backgroundColor: '#FFD700', paddingHorizontal: 40, paddingVertical: 15, borderRadius: 14 },
   readyBtnText: { color: '#0a0a1a', fontSize: 16, fontWeight: 'bold', letterSpacing: 1.5 },
   readyBackLink: { marginTop: 20 },

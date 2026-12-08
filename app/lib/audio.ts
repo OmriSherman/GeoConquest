@@ -168,6 +168,11 @@ export function playCompassBullseye() {
   return playSfx(require('../assets/sfx/compass_bullseye.wav'));
 }
 
+/** Compass Quiz: exact 0 deg, a longer fanfare than the plain bullseye */
+export function playCompassPerfect() {
+  return playSfx(require('../assets/sfx/compass_perfect.wav'));
+}
+
 /** Compass Quiz: soft single note for a near miss (10-30 deg) */
 export function playCompassClose() {
   return playSfx(require('../assets/sfx/compass_close.wav'));

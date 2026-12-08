@@ -1,4 +1,6 @@
 import { useStampDrop } from '../lib/useStampDrop';
+import ExpeditionPicker from '../components/ExpeditionPicker';
+import QuizLockPanel, { useQuizLock } from '../components/QuizLockPanel';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -146,9 +148,10 @@ function trailRewardMultiplier(lives: number): number {
 }
 
 export default function TrailQuizScreen({ navigation }: Props) {
+  const lock = useQuizLock('TrailQuiz');
   const { addGold } = useGame();
   const { profile, effectiveMaxTurns } = useAuth();
-  const TRAIL_QUESTION_COUNT = useRef(effectiveMaxTurns).current;
+  const TRAIL_QUESTION_COUNT = effectiveMaxTurns; // set on the start screen (Expedition picker), fixed once the run starts
 
   const [loading, setLoading] = useState(true);
   const [ready, setReady] = useState(false);
@@ -459,9 +462,12 @@ export default function TrailQuizScreen({ navigation }: Props) {
         <Text style={styles.readyTitle}>{t('nav.trailQuiz').toUpperCase()}</Text>
         <Text style={styles.readySubtitle}>{t('trailQuiz.subtitle')}</Text>
         <EventStartNote quiz="trail" />
+        {!lock.locked && <ExpeditionPicker />}
+        {lock.locked ? <QuizLockPanel lock={lock} /> : (
         <TouchableOpacity style={styles.readyBtn} onPress={() => { quizStartRef.current = Date.now(); setReady(true); }}>
           <Text style={styles.readyBtnText}>{t('quizCommon.letsGo')}</Text>
         </TouchableOpacity>
+        )}
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.readyBackLink}>
           <Text style={styles.readyBackLinkText}>{t('quizCommon.goBack')}</Text>
         </TouchableOpacity>
@@ -506,17 +512,13 @@ export default function TrailQuizScreen({ navigation }: Props) {
               <Image source={require('../../assets/avatars/footprint_trail.png')} style={styles.trailIcon} resizeMode="contain" />
               <Text style={styles.longestTrailText}>{questionNumber}/{TRAIL_QUESTION_COUNT}</Text>
             </View>
+            {/* gold sits in the top row; no accuracy here, lives already tell the story */}
+            <EarningsStrip inline goldTotal={goldEarned} goldDelta={goldDelta} animTrigger={animTrigger} />
             <TouchableOpacity onPress={() => !answered && setPaused(p => !p)} style={styles.pauseBtn}>
               <View style={styles.pauseIconBar} />
               <View style={styles.pauseIconBar} />
             </TouchableOpacity>
           </View>
-          <EarningsStrip
-            goldTotal={goldEarned}
-            goldDelta={goldDelta}
-            animTrigger={animTrigger}
-            accuracy={null}
-          />
 
           <View style={styles.questionArea}>
             <View style={styles.shapeContainer}>
@@ -695,7 +697,7 @@ const styles = StyleSheet.create({
 
   // ── Ready screen ──────────────────────────────────────────────────────────
   readyTitle: { color: '#fff', fontSize: 26, fontWeight: 'bold', letterSpacing: 2, marginBottom: 8 },
-  readySubtitle: { color: '#888', fontSize: 14, textAlign: 'center', paddingHorizontal: 32, marginBottom: 36 },
+  readySubtitle: { color: '#888', fontSize: 14, textAlign: 'center', paddingHorizontal: 32, marginBottom: 24 },
   readyBtn: { backgroundColor: '#4d96ff', paddingHorizontal: 36, paddingVertical: 14, borderRadius: 14 },
   readyBtnText: { color: '#fff', fontSize: 16, fontWeight: 'bold', letterSpacing: 1 },
   readyBackLink: { marginTop: 20 },

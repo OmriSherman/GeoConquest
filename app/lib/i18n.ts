@@ -7,6 +7,8 @@ import { translations } from './locales/strings';
 import './locales/questStrings'; // adds the dailyQuests section to the catalog before the I18n instance reads it
 import './locales/dailyChallengeStrings';
 import './locales/weeklyStrings';
+import './locales/questMoreStrings'; // new daily quest titles (Passport, Gem Hunt, Daily Challenge)
+import './locales/questDataMoreStrings'; // titles + descriptions of the new big Quests (Passport > Quests)
 import './locales/notificationStrings';
 
 export const SUPPORTED = ['en', 'es', 'fr', 'hi', 'zh-Hans', 'he', 'ar'] as const;

@@ -117,6 +117,11 @@ export const CUSTOM_AVATAR_COMPONENTS: Record<string, CustomAvatarEntry> = {
 
   // Avatar shop
   png_demon:    require('../../assets/avatars/demon.png'),
+  png_devil_unimpressed: require('../../assets/avatars/devil_unimpressed.png'),
+  png_pip: require('../../assets/avatars/pip_happy.png'),
+  png_madame_merchant: require('../../assets/avatars/madame_merchant_happy.png'),
+  png_captain_compass: require('../../assets/avatars/captain_compass_happy.png'),
+  png_atlas: require('../../assets/avatars/atlas_awake.png'),
   png_lmao:     require('../../assets/avatars/lmao.png'),
   png_commando: require('../../assets/avatars/commando.png'),
 

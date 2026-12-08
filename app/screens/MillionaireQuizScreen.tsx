@@ -7,6 +7,7 @@ import {
   Modal,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TouchableOpacity,
   View,
@@ -34,6 +35,7 @@ import CountryShapeView from '../components/CountryShapeView';
 import { playDing, playWrong, playTick, playTextToSpeech, playMillionaireSwap } from '../lib/audio';
 import * as Speech from 'expo-speech';
 import { t } from '../lib/i18n';
+import { cfg } from '../lib/gameConfig';
 import { addQuizTabGuard } from '../lib/quizTabGuard';
 
 const ANSWER_COLORS = ['#4FC3F7', '#F44336', '#FFD700', '#4CAF50']; // blue, red, yellow, green
@@ -125,7 +127,7 @@ function AudienceVoteCircle({ percentage, isCorrect }: { percentage: number; isC
 export default function MillionaireQuizScreen({ navigation }: Props) {
   const ladderScrollRef = useRef<ScrollView>(null);
   const [ladderWidth, setLadderWidth] = useState(0);
-  const { profile, disabledUpgrades, spendTicket } = useAuth();
+  const { profile, disabledUpgrades, toggleUpgrade, spendTicket, refreshProfile } = useAuth();
   const { showAlert } = useAlert();
 
   const [allCountries, setAllCountries] = useState<Country[]>([]);
@@ -140,7 +142,12 @@ export default function MillionaireQuizScreen({ navigation }: Props) {
   const [fiftyFiftyUsed, setFiftyFiftyUsed] = useState(false);
   const [audienceUsed, setAudienceUsed] = useState(false);
   const [skipUsed, setSkipUsed] = useState(false);
-  const [ownsSkip, setOwnsSkip] = useState(false);
+  const [ownsSkip, setOwnsSkip] = useState(false); // legacy permanent upgrade: free Swap every run
+  const [wantSwap, setWantSwap] = useState(false);  // "Bring a Swap" toggle on the start page (paid per run)
+  const [boughtSwap, setBoughtSwap] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const swapPrice = cfg('millionaire.swap_price', 500);
+  const hasSwap = (ownsSkip && !disabledUpgrades.has('upgrade_millionaire_skip')) || boughtSwap;
   const [hiddenOptions, setHiddenOptions] = useState<Set<number>>(new Set());
   const [audienceVotes, setAudienceVotes] = useState<number[] | null>(null);
 
@@ -387,8 +394,7 @@ export default function MillionaireQuizScreen({ navigation }: Props) {
 
   function useSkipLifeline() {
     if (skipUsed || answered) return;
-    const isSkipEnabled = ownsSkip && !disabledUpgrades.has('upgrade_millionaire_skip');
-    if (!isSkipEnabled) return;
+    if (!hasSwap) return;
 
     setSkipUsed(true);
     playMillionaireSwap();
@@ -399,21 +405,7 @@ export default function MillionaireQuizScreen({ navigation }: Props) {
 
   function handleSkipPress() {
     if (skipUsed || answered) return;
-    const isSkipEnabled = ownsSkip && !disabledUpgrades.has('upgrade_millionaire_skip');
-    if (isSkipEnabled) {
-      useSkipLifeline();
-      return;
-    }
-
-    showAlert({
-      variant: 'unique',
-      title: t('millionaireQuiz.powerUpLocked'),
-      message: t('millionaireQuiz.powerUpLockedBody'),
-      buttons: [
-        { text: 'Display in Shop', style: 'cta', onPress: () => navigation.getParent()?.navigate('Shop', { initialTab: 'upgrades' }) },
-        { text: 'Got it', style: 'cancel' },
-      ],
-    });
+    useSkipLifeline();
   }
 
   function swapCurrentQuestionAndContinue() {
@@ -603,12 +595,71 @@ export default function MillionaireQuizScreen({ navigation }: Props) {
   if (!ready) {
     return (
       <View style={styles.readyContainer}>
-        <Image source={require('../../assets/avatars/gold_bag.png')} style={{ width: 80, height: 80, marginBottom: 20 }} resizeMode="contain" />
+        <Image source={require('../../assets/avatars/gold_bag.png')} style={{ width: 64, height: 64, marginBottom: 8 }} resizeMode="contain" />
         <Text style={styles.readyTitle}>{t('nav.millionaireQuiz').toUpperCase()}</Text>
-        <Text style={styles.readySubtitle}>{t('millionaireQuiz.readySubtitle')}</Text>
+        {/* how a run works: climb, timer, one mistake, lifelines, then the exit points (walk away or keep going) */}
+        <View style={styles.readyRules}>
+          {[
+            { icon: require('../../assets/avatars/trophy.png'), text: t('millionaireQuiz.ruleClimb', { n: 15, jackpot: MILLIONAIRE_GOLD_LADDER[14].toLocaleString() }) },
+            { icon: require('../../assets/avatars/hourglass.png'), text: t('millionaireQuiz.ruleTimer', { s: TIMER_SECONDS }) },
+            { icon: require('../../assets/avatars/skull.png'), text: t('millionaireQuiz.ruleOneMistake') },
+            { icon: require('../../assets/avatars/eyes.png'), text: t('millionaireQuiz.ruleLifelines') },
+            { icon: require('../../assets/avatars/treasure_chest.png'), text: t('millionaireQuiz.ruleExits') },
+          ].map((r, i) => (
+            <View key={i} style={styles.readyRule}>
+              <Image source={r.icon} style={styles.readyRuleIcon} resizeMode="contain" />
+              <Text style={styles.readyRuleText}>{r.text}</Text>
+            </View>
+          ))}
+          <View style={styles.readyExits}>
+            {[...WALK_AWAY_CHECKPOINT_INDICES, 15].map(q => (
+              <View key={q} style={[styles.readyExit, q === 15 && styles.readyExitJackpot]}>
+                <Text style={styles.readyExitQ}>{t('millionaireQuiz.exitQ', { n: q })}</Text>
+                <Text style={styles.readyExitGold}>{MILLIONAIRE_GOLD_LADDER[q - 1].toLocaleString()}</Text>
+              </View>
+            ))}
+          </View>
+        </View>
+        {(
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 16, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 12, borderWidth: 1, borderColor: '#2a2a4e', backgroundColor: '#1a1a2e' }}>
+            <Image source={require('../../assets/avatars/swap.png')} style={{ width: 26, height: 26 }} resizeMode="contain" />
+            <Text style={{ color: '#fff', fontSize: 14, fontWeight: '700' }}>{ownsSkip ? t('shop.millionaireSwap') : t('millionaireQuiz.bringSwap')}</Text>
+            {!ownsSkip && (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+                <Image source={require('../../assets/avatars/gold_coin.png')} style={{ width: 14, height: 14 }} resizeMode="contain" />
+                <Text style={{ color: '#FFD700', fontSize: 13, fontWeight: '800' }}>{swapPrice.toLocaleString()}</Text>
+              </View>
+            )}
+            {(() => {
+              const on = ownsSkip ? !disabledUpgrades.has('upgrade_millionaire_skip') : wantSwap;
+              const canAfford = ownsSkip || (profile?.gold_balance ?? 0) >= swapPrice;
+              return (
+                <Switch
+                  value={on}
+                  disabled={!canAfford && !on}
+                  onValueChange={() => ownsSkip ? void toggleUpgrade('upgrade_millionaire_skip') : setWantSwap(v => !v)}
+                  trackColor={{ false: '#2a2a4e', true: '#FFD700' }}
+                  thumbColor={on ? '#1a1a2e' : '#888'}
+                />
+              );
+            })()}
+          </View>
+        )}
         <TouchableOpacity
-          style={styles.readyBtn}
-          onPress={() => { quizStartRef.current = Date.now(); setReady(true); startTimer(); }}
+          style={[styles.readyBtn, starting && { opacity: 0.6 }]}
+          disabled={starting}
+          onPress={async () => {
+            if (wantSwap && !ownsSkip) {
+              // charge happens on the server when the run starts, never earlier
+              setStarting(true);
+              const { error: swapErr } = await supabase.rpc('buy_millionaire_swap');
+              setStarting(false);
+              if (swapErr) { showAlert({ title: t('millionaireQuiz.swapFailed'), message: swapErr.message }); return; }
+              setBoughtSwap(true);
+              void refreshProfile();
+            }
+            quizStartRef.current = Date.now(); setReady(true); startTimer();
+          }}
         >
           <Text style={styles.readyBtnText}>{t('quizCommon.letsGo')}</Text>
         </TouchableOpacity>
@@ -748,8 +799,8 @@ export default function MillionaireQuizScreen({ navigation }: Props) {
               >
                 <Text style={styles.lifelineBtnText}>50/50</Text>
               </TouchableOpacity>
-              {(() => {
-                const isSkipEnabled = ownsSkip && !disabledUpgrades.has('upgrade_millionaire_skip');
+              {hasSwap && (() => {
+                const isSkipEnabled = true;
                 return (
                   <TouchableOpacity
                     style={[styles.lifelineBtn, (skipUsed || answered || !isSkipEnabled) && styles.lifelineBtnUsed]}
@@ -1190,9 +1241,18 @@ const styles = StyleSheet.create({
   dimBtnText: { color: '#ccc', fontSize: 15, fontWeight: '500' },
 
   // Ready screen
-  readyContainer: { flex: 1, backgroundColor: '#0a0a1a', justifyContent: 'center', alignItems: 'center', paddingHorizontal: 32 },
-  readyTitle: { color: '#FFD700', fontSize: 28, fontWeight: 'bold', letterSpacing: 3, marginBottom: 12 },
-  readySubtitle: { color: '#888', fontSize: 14, textAlign: 'center', lineHeight: 22, marginBottom: 40 },
+  readyContainer: { flex: 1, backgroundColor: '#0a0a1a', justifyContent: 'center', alignItems: 'center', paddingHorizontal: 24 },
+  readyTitle: { color: '#FFD700', fontSize: 28, fontWeight: 'bold', letterSpacing: 3, marginBottom: 16 },
+  readySubtitle: { color: '#888', fontSize: 14, textAlign: 'center', lineHeight: 22, marginBottom: 16 },
+  readyRules: { alignSelf: 'stretch', marginBottom: 20, gap: 10, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, borderColor: '#3a3320', backgroundColor: 'rgba(26,22,8,0.85)' },
+  readyRule: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  readyRuleIcon: { width: 26, height: 26 },
+  readyRuleText: { flex: 1, color: '#e6dcc0', fontSize: 13, lineHeight: 18 },
+  readyExits: { flexDirection: 'row', gap: 6, marginTop: 2 },
+  readyExit: { flex: 1, alignItems: 'center', paddingVertical: 6, borderRadius: 10, borderWidth: 1, borderColor: '#5a4a1a', backgroundColor: '#1a1608' },
+  readyExitJackpot: { borderColor: '#FFD700', backgroundColor: '#2a2208' },
+  readyExitQ: { color: '#aaa', fontSize: 11, fontWeight: '700' },
+  readyExitGold: { color: '#FFD700', fontSize: 14, fontWeight: '800' },
   readyBtn: { backgroundColor: '#FFD700', paddingHorizontal: 40, paddingVertical: 15, borderRadius: 14 },
   readyBtnText: { color: '#0a0a1a', fontSize: 16, fontWeight: 'bold', letterSpacing: 1.5 },
   readyBackLink: { marginTop: 20 },

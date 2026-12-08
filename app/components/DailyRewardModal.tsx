@@ -10,6 +10,7 @@ import TopFallConfetti from './TopFallConfetti';
 import { DEV_MODE } from '../lib/devMode';
 import { t, useLocale } from '../lib/i18n';
 import { XpIcon } from './XpIcon';
+import QuestBonusRow from './QuestBonusRow';
 import { MYTHIC_REWARD_IMAGES } from '../lib/mythicChest';
 import { loadPotionPreview, activatePotionPreview } from '../lib/potionPreview';
 
@@ -191,6 +192,7 @@ export default function DailyRewardModal({ inventoryRequest = 0, openRequest = 0
   const daysPerUpgrade = profile.is_conquerer ? 2 : 4;
   const remainingDays = Math.max(0, daysPerUpgrade - progress);
   const nextChestText = t('dailyChest.nextChestTomorrow', { tier: tierName(tier.name) });
+  const locked = !isPreview && !!chest && !chest.available && chest.last_claim_date !== chest.server_date; // today's Hard quest not done yet
   const canOpen = isPreview ? previewAvailable : !!chest?.available;
   const selectPreview = (update: () => void) => { update(); setReward(null); setPhase('ready'); setError(''); };
   return <>
@@ -229,24 +231,26 @@ export default function DailyRewardModal({ inventoryRequest = 0, openRequest = 0
           </View>}
           <View style={styles.stage}>
             <Animated.View style={[styles.halo, { backgroundColor: tier.color, opacity: idle.interpolate({ inputRange: [0, 1], outputRange: [isHighTier ? 0.14 : 0.09, isHighTier ? 0.3 : 0.2] }), transform: [{ scale: idle.interpolate({ inputRange: [0, 1], outputRange: [1, isHighTier ? 1.16 : 1.12] }) }] }]} />
-            {phase !== 'revealed' ? <Animated.Image source={tier.closed} resizeMode="contain" style={[styles.chestImage, { transform: [{ translateY: idle.interpolate({ inputRange: [0, 1], outputRange: [0, -8] }) }, { rotate: wobble.interpolate({ inputRange: [-1, 1], outputRange: ['-7deg', '7deg'] }) }, { scale: phase === 'opening' ? 1.08 : 1 }] }]} /> : <>
+            {phase !== 'revealed' ? <Animated.Image source={tier.closed} resizeMode="contain" style={[styles.chestImage, locked && { opacity: 0.4 }, { transform: [{ translateY: idle.interpolate({ inputRange: [0, 1], outputRange: [0, -8] }) }, { rotate: wobble.interpolate({ inputRange: [-1, 1], outputRange: ['-7deg', '7deg'] }) }, { scale: phase === 'opening' ? 1.08 : 1 }] }]} /> : <>
               <Image source={tier.open} resizeMode="contain" style={styles.openChest} />
               {reward && <Animated.View style={[styles.rewardHero, { opacity: reveal, transform: [{ scale: reveal }, { translateY: reveal.interpolate({ inputRange: [0, 1], outputRange: [45, 0] }) }] }]}><Image source={rewardImage(reward)} style={styles.rewardRevealImage} resizeMode="contain" /></Animated.View>}
               {phase === 'revealed' && !reducedMotion && <TopFallConfetti />}
             </>}
+            {locked && phase !== 'revealed' && <Text style={styles.lockBadge}>🔒</Text>}
           </View>
           {phase === 'revealed' && reward ? <View style={styles.rewardDetails}>
             <Text style={[styles.rewardTitle, { color: tier.color }]}>{reward.kind === 'gold' || reward.kind === 'tickets' ? `+${reward.quantity.toLocaleString()} ${rewardDisplayName(reward.kind)}` : reward.avatar_id ? rewardName(reward) : rewardDisplayName(reward.kind)}</Text>
             <Text style={styles.subtitle}>{reward.kind.includes('potion') ? t('dailyChest.rewardPotion', { boost: reward.boost_percent, n: reward.duration }) : reward.kind === 'avatar' ? t('dailyChest.rewardAvatar') : reward.duplicate_fallback ? t('dailyChest.rewardDuplicate') : t('dailyChest.rewardBalance')}</Text>
+            {!!chest?.quest_bonus && (chest.quest_bonus.gold > 0 || chest.quest_bonus.xp > 0 || chest.quest_bonus.tickets > 0) && <View style={{ alignItems: 'center', marginTop: 8, gap: 4 }}><Text style={styles.subtitle}>{t('dailyQuests.bonus')}</Text><QuestBonusRow gold={chest.quest_bonus.gold} xp={chest.quest_bonus.xp} tickets={chest.quest_bonus.tickets} size={14} /></View>}
           </View> : <>
             <View style={styles.tierTrail}>{CHEST_TIERS.map((t, i) => <View key={t.name} style={[styles.tierStep, i === tierIndex && { backgroundColor: '#292439', borderColor: t.color }]}><Image source={t.closed} style={[styles.tierIcon, i > tierIndex && { opacity: 0.4 }]} resizeMode="contain" /><Text style={[styles.tierText, { color: i === tierIndex ? t.color : '#A7A4B9' }]}>{tierName(t.name)}</Text></View>)}</View>
-            <Text style={styles.progressText}>{!chest?.available ? nextChestText : tierIndex === 5 ? t('dailyChest.maxTier') : t('dailyChest.daysToUpgrade', { n: remainingDays, day: remainingDays === 1 ? 'day' : 'days', tier: tierName(CHEST_TIERS[tierIndex + 1].name) })}</Text>
+            <Text style={styles.progressText}>{locked ? t('dailyQuests.chestLocked') : !chest?.available ? nextChestText : tierIndex === 5 ? t('dailyChest.maxTier') : t('dailyChest.daysToUpgrade', { n: remainingDays, day: remainingDays === 1 ? 'day' : 'days', tier: tierName(CHEST_TIERS[tierIndex + 1].name) })}</Text>
             {tierIndex < 5 && <View style={styles.progressTrack}>{Array.from({ length: daysPerUpgrade }, (_, i) => <View key={i} style={[styles.progressSegment, { backgroundColor: i < progress ? tier.color : '#302B42' }]} />)}</View>}
             <Text style={styles.rules}>{t('dailyChest.rules')}</Text>
           </>}
           {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
           {phase === 'revealed' ? <TouchableOpacity accessibilityRole="button" style={[styles.primary, { backgroundColor: tier.color }]} onPress={close}><Text style={styles.primaryText}>{t('dailyChest.letsPlay')}</Text></TouchableOpacity> : <TouchableOpacity accessibilityRole="button" accessibilityState={{ disabled: phase === 'opening' || !canOpen, busy: phase === 'opening' }} disabled={phase === 'opening'} style={[styles.primary, { backgroundColor: tier.color, opacity: phase === 'opening' || !canOpen ? 0.7 : 1 }]} onPress={() => canOpen ? void openChest() : isPreview ? undefined : chest ? close() : void load()}>
-            {phase === 'opening' ? <View style={styles.row}><ActivityIndicator color="#20172B" /><Text style={styles.primaryText}>{t('dailyChest.opening')}</Text></View> : <Text style={styles.primaryText}>{!chest && !isPreview ? t('dailyChest.retry') : canOpen ? (isPreview ? t('dailyChest.previewChest') : t('dailyChest.openChest')) : t('dailyChest.comeBackTomorrow')}</Text>}
+            {phase === 'opening' ? <View style={styles.row}><ActivityIndicator color="#20172B" /><Text style={styles.primaryText}>{t('dailyChest.opening')}</Text></View> : <Text style={styles.primaryText}>{!chest && !isPreview ? t('dailyChest.retry') : canOpen ? (isPreview ? t('dailyChest.previewChest') : t('dailyChest.openChest')) : locked ? t('dailyChest.lockedBtn') : t('dailyChest.comeBackTomorrow')}</Text>}
           </TouchableOpacity>}
           {phase !== 'opening' && <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded: oddsVisible }} style={styles.oddsButton} onPress={() => setOddsVisible(v => !v)}><Text style={styles.small}>{oddsVisible ? t('dailyChest.hideOdds') : t('dailyChest.viewOdds')}</Text></TouchableOpacity>}
           {oddsVisible && <View style={styles.odds}>
@@ -289,6 +293,7 @@ const styles = StyleSheet.create({
   hubChest: { flex: 1, flexDirection: 'row', alignItems: 'center', padding: 10, gap: 9 }, hubImage: { width: 60, height: 60 }, hubTitle: { color: '#F8F1E6', fontSize: 15, fontWeight: '800' },
   small: { color: '#C2BDD1', fontSize: 12, marginTop: 3 }, dot: { width: 8, height: 8, borderRadius: 4 },
   potionsButton: { minWidth: 78, padding: 10, alignItems: 'center', justifyContent: 'center', borderLeftWidth: 1, borderLeftColor: '#39324F' }, potionSmall: { width: 30, height: 30 }, activeLabel: { fontSize: 8, fontWeight: '800', color: '#B4EEBD' },
+  lockBadge: { position: 'absolute', fontSize: 56, alignSelf: 'center' },
   previewButton: { alignSelf: 'center', borderWidth: 1, borderColor: '#5D4F7D', borderRadius: 10, paddingHorizontal: 14, paddingVertical: 8, marginBottom: 12 }, previewButtonText: { color: '#CDBBFF', fontSize: 12, fontWeight: '800' },
   activeSummaryRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 12, marginTop: 4 },
   activeSummaryItem: { flexDirection: 'row', alignItems: 'center', gap: 4, direction: 'ltr' },

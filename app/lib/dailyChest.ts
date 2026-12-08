@@ -19,6 +19,7 @@ export interface ChestState {
   available: boolean;
   reward: ChestReward | null;
   server_date: string;
+  quest_bonus?: { gold: number; xp: number; tickets: number }; // extra reward of today's Hard quest, paid with the chest
 }
 export interface Potion {
   kind: PotionKind;

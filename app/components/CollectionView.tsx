@@ -8,6 +8,7 @@ import { playEquip } from '../lib/audio';
 import { getDisplayFlagEmoji } from '../lib/flagDisplay';
 import { CUSTOM_AVATARS, CustomAvatarOption, FLAG_OPTIONS } from '../lib/avatarData';
 import AvatarDisplay from './AvatarDisplay';
+import StampsView from './StampsView';
 
 // Passport > Collection: every avatar and every shop flag. Owned ones can be equipped; the rest show as dark silhouettes.
 // Backgrounds are equipped from the Wonders tab.
@@ -21,7 +22,7 @@ export default function CollectionView() {
   useLocale();
   const { profile, unlockedItems, setUsername } = useAuth();
   const { showAlert } = useAlert();
-  const [mode, setMode] = useState<'avatars' | 'flags'>('avatars');
+  const [mode, setMode] = useState<'avatars' | 'flags' | 'stamps'>('avatars');
   const [open, setOpen] = useState<Item | null>(null);
 
   const ownsAvatar = (a: CustomAvatarOption) => (!a.isPremium && !a.questOnly) || unlockedItems.has(a.key);
@@ -36,7 +37,8 @@ export default function CollectionView() {
 
   // Country flags are sold in the Shop as premium; symbols / fun flags follow each flag's own isPremium.
   const flagSections = useMemo(() => {
-    const shop = FLAG_OPTIONS.filter((f) => !f.questOnly);
+    const seen = new Set<string>();
+    const shop = FLAG_OPTIONS.filter((f) => !f.questOnly && !seen.has(f.emoji) && !!seen.add(f.emoji)); // FLAG_OPTIONS repeats a few flags (Timor-Leste)
     return [
       { key: 'symbols', title: t('collection.symbols'), list: shop.filter((f) => f.category !== 'country') },
       { key: 'countries', title: t('collection.countries'), list: shop.filter((f) => f.category === 'country') },
@@ -71,15 +73,28 @@ export default function CollectionView() {
 
   const big = Math.min(Dimensions.get('window').width - 80, 300);
 
+  const modeBar = (
+    <View style={s.modeBar}>
+      {(['avatars', 'flags', 'stamps'] as const).map((m) => (
+        <TouchableOpacity key={m} style={[s.modeBtn, mode === m && s.modeBtnOn]} onPress={() => setMode(m)}>
+          <Text style={[s.modeText, mode === m && s.modeTextOn]}>{m === 'stamps' ? t('passport.stamps') : t('collection.' + m)}</Text>
+        </TouchableOpacity>
+      ))}
+    </View>
+  );
+
+  if (mode === 'stamps') {
+    return (
+      <View style={{ flex: 1 }}>
+        <View style={{ paddingHorizontal: 16, paddingTop: 16 }}>{modeBar}</View>
+        <StampsView />
+      </View>
+    );
+  }
+
   return (
     <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
-      <View style={s.modeBar}>
-        {(['avatars', 'flags'] as const).map((m) => (
-          <TouchableOpacity key={m} style={[s.modeBtn, mode === m && s.modeBtnOn]} onPress={() => setMode(m)}>
-            <Text style={[s.modeText, mode === m && s.modeTextOn]}>{t('collection.' + m)}</Text>
-          </TouchableOpacity>
-        ))}
-      </View>
+      {modeBar}
       <Text style={s.title}>{counts(all)}</Text>
       {sections.map((sec) => (
         <View key={sec.key} style={{ marginBottom: 14 }}>
@@ -117,8 +132,15 @@ export default function CollectionView() {
 
 function Art({ item, size }: { item: Item; size: number }) {
   if (item.kind === 'avatar') return <AvatarDisplay avatarId={item.id} size={size} silhouette={!item.owned} />;
-  // ponytail: emoji can't be tinted, so a locked flag is just very faint
-  return <Text style={{ fontSize: size * 0.9, lineHeight: size * 1.1, opacity: item.owned ? 1 : 0.12 }}>{getDisplayFlagEmoji(item.id)}</Text>;
+  const base = { fontSize: size * 0.9, lineHeight: size * 1.1 };
+  if (item.owned) return <Text style={base}>{getDisplayFlagEmoji(item.id)}</Text>;
+  // ponytail: colour emoji ignore text colour/shadow tricks, so a locked flag is the emoji under an almost opaque dark cover
+  return (
+    <View style={{ borderRadius: 5, overflow: 'hidden' }}>
+      <Text style={base}>{getDisplayFlagEmoji(item.id)}</Text>
+      <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(8,8,18,0.93)' }} />
+    </View>
+  );
 }
 
 const s = StyleSheet.create({

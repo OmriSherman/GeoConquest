@@ -75,7 +75,7 @@ export function doubleFor(list: GameEvent[], quizType: string): GameEvent | unde
 
 export const SCREEN_TO_QUIZ_TYPE: Record<string, string> = {
   FlagQuiz: 'flag', ShapeQuiz: 'shape', CapitalsQuiz: 'capitals', BordersQuiz: 'borders',
-  TrailQuiz: 'trail', BorderDrawQuiz: 'draw', CompassQuiz: 'compass',
+  TrailQuiz: 'trail', BorderDrawQuiz: 'draw', CompassQuiz: 'compass', RemixQuiz: 'remix',
 };
 
 /** The sale (best discount) covering a shop item. Targets: 'avatars' | 'avatar:<id>' | 'countries' | 'countries:<continent>' | 'tickets' | 'upgrades' | 'potions'. */

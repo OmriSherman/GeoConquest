@@ -326,43 +326,43 @@ for (const l of Object.keys(K)) Object.assign(S[l].metric, K[l]);
 const K2: Record<string, Record<string, any>> = {
   en: {
     compass_pct: { one: 'In a %{mode}, get %{pct}% of the rounds within 10°', other: 'In %{n} %{mode} runs, get %{pct}% of the rounds within 10°' },
-    bullseyes: 'Hit %{n} bullseyes (within 5°) in the %{mode}', compass_ace: 'Hit a bullseye in every round of a %{mode}',
+    bullseyes: 'Hit %{n} bullseyes (within 3°) in the %{mode}', compass_ace: 'Hit a bullseye in every round of a %{mode}',
     trail_lives: { one: 'Finish a %{mode} quiz with %{q} or more lives left', other: 'Finish %{n} %{mode} quizzes with %{q} or more lives left' },
     draw_perfects: 'Draw %{n} borders with a Perfect rating in %{mode}',
   },
   es: {
     compass_pct: { one: 'En un %{mode}, deja el %{pct}% de las rondas a menos de 10°', other: 'En %{n} partidas de %{mode}, deja el %{pct}% de las rondas a menos de 10°' },
-    bullseyes: 'Da en la diana %{n} veces (a menos de 5°) en el %{mode}', compass_ace: 'Da en la diana en todas las rondas de un %{mode}',
+    bullseyes: 'Da en la diana %{n} veces (a menos de 3°) en el %{mode}', compass_ace: 'Da en la diana en todas las rondas de un %{mode}',
     trail_lives: { one: 'Termina un quiz de %{mode} con %{q} o más vidas', other: 'Termina %{n} quizzes de %{mode} con %{q} o más vidas' },
     draw_perfects: 'Dibuja %{n} fronteras con valoración Perfecta en %{mode}',
   },
   fr: {
     compass_pct: { one: 'Dans un %{mode}, placez %{pct} % des manches à moins de 10°', other: 'Dans %{n} parties de %{mode}, placez %{pct} % des manches à moins de 10°' },
-    bullseyes: 'Faites %{n} en plein dans le mille (à moins de 5°) dans le %{mode}', compass_ace: 'Faites mouche à chaque manche d’un %{mode}',
+    bullseyes: 'Faites %{n} en plein dans le mille (à moins de 3°) dans le %{mode}', compass_ace: 'Faites mouche à chaque manche d’un %{mode}',
     trail_lives: { one: 'Terminez un quiz %{mode} avec au moins %{q} vies restantes', other: 'Terminez %{n} quiz %{mode} avec au moins %{q} vies restantes' },
     draw_perfects: 'Tracez %{n} frontières avec la note Parfait dans %{mode}',
   },
   hi: {
     compass_pct: { one: '%{mode} में %{pct}% राउंड 10° के भीतर रखें', other: '%{n} %{mode} में %{pct}% राउंड 10° के भीतर रखें' },
-    bullseyes: '%{mode} में %{n} बार बुल्सआई (5° के भीतर) लगाएँ', compass_ace: '%{mode} के हर राउंड में बुल्सआई लगाएँ',
+    bullseyes: '%{mode} में %{n} बार बुल्सआई (3° के भीतर) लगाएँ', compass_ace: '%{mode} के हर राउंड में बुल्सआई लगाएँ',
     trail_lives: { one: '%{mode} क्विज़ कम से कम %{q} जीवन बचे रहते पूरा करें', other: '%{n} %{mode} क्विज़ कम से कम %{q} जीवन बचे रहते पूरे करें' },
     draw_perfects: '%{mode} में %{n} सीमाएँ “परफेक्ट” रेटिंग के साथ बनाएँ',
   },
   'zh-Hans': {
     compass_pct: { one: '在一次%{mode}中，让 %{pct}% 的回合误差在 10° 以内', other: '在 %{n} 次%{mode}中，让 %{pct}% 的回合误差在 10° 以内' },
-    bullseyes: '在%{mode}中命中 %{n} 次靶心（误差 5° 以内）', compass_ace: '在一次%{mode}中每一轮都命中靶心',
+    bullseyes: '在%{mode}中命中 %{n} 次靶心（误差 3° 以内）', compass_ace: '在一次%{mode}中每一轮都命中靶心',
     trail_lives: { one: '完成一次%{mode}测验并保留至少 %{q} 条生命', other: '完成 %{n} 次%{mode}测验并保留至少 %{q} 条生命' },
     draw_perfects: '在%{mode}中画出 %{n} 条获得“完美”评级的边界',
   },
   he: {
     compass_pct: { one: 'ב%{mode}, השיגו %{pct}% מהסיבובים בטווח 10°', other: 'ב-%{n} משחקי %{mode}, השיגו %{pct}% מהסיבובים בטווח 10°' },
-    bullseyes: 'קלעו %{n} פעמים בול (בטווח 5°) ב%{mode}', compass_ace: 'קלעו בול בכל סיבוב של %{mode}',
+    bullseyes: 'קלעו %{n} פעמים בול (בטווח 3°) ב%{mode}', compass_ace: 'קלעו בול בכל סיבוב של %{mode}',
     trail_lives: { one: 'סיימו חידון %{mode} עם %{q} חיים או יותר', other: 'סיימו %{n} חידוני %{mode} עם %{q} חיים או יותר' },
     draw_perfects: 'צרו %{n} גבולות בדירוג מושלם ב%{mode}',
   },
   ar: {
     compass_pct: { one: 'في %{mode}، اجعل %{pct}% من الجولات ضمن 10°', other: 'في %{n} جولات من %{mode}، اجعل %{pct}% من الجولات ضمن 10°' },
-    bullseyes: 'أصب المركز %{n} مرات (ضمن 5°) في %{mode}', compass_ace: 'أصب المركز في كل جولة من %{mode}',
+    bullseyes: 'أصب المركز %{n} مرات (ضمن 3°) في %{mode}', compass_ace: 'أصب المركز في كل جولة من %{mode}',
     trail_lives: { one: 'أنهِ اختبار %{mode} مع بقاء %{q} أرواح أو أكثر', other: 'أنهِ %{n} اختبارات %{mode} مع بقاء %{q} أرواح أو أكثر' },
     draw_perfects: 'ارسم %{n} حدود بتقييم ممتاز في %{mode}',
   },
@@ -459,3 +459,21 @@ for (const l of Object.keys(SHORT)) {
 const QC: Record<string, string> = { en: 'Daily Quests complete!', es: '¡Misiones diarias completadas!', fr: 'Quêtes quotidiennes terminées !', hi: 'दैनिक क्वेस्ट पूरे!', 'zh-Hans': '每日任务完成！', he: 'המשימות היומיות הושלמו!', ar: 'اكتملت المهام اليومية!' };
 for (const l of Object.keys(QC)) S[l].questsComplete = QC[l];
 for (const locale of Object.keys(S)) (translations[locale] as any).dailyQuests = S[locale];
+{
+  const K: Record<string, Record<string, string>> = {"dailyQuests.conquerorTier":{"en":"Conqueror","es":"Conquistador","fr":"Conquérant","hi":"विजेता","zh-Hans":"征服者","he":"כובש","ar":"الفاتح"},"dailyQuests.conquerorChest":{"en":"%{tier} Chest","es":"Cofre %{tier}","fr":"Coffre %{tier}","hi":"%{tier} संदूक","zh-Hans":"%{tier}宝箱","he":"תיבת %{tier}","ar":"صندوق %{tier}"},"dailyQuests.conquerorLocked":{"en":"Finish today's Conqueror quest to open this chest. It is one tier above your Daily Chest.","es":"Completa la misión de Conquistador de hoy para abrir este cofre. Es un nivel superior a tu Cofre diario.","fr":"Terminez la quête Conquérant du jour pour ouvrir ce coffre. Il a un niveau de plus que votre Coffre quotidien.","hi":"यह संदूक खोलने के लिए आज की विजेता क्वेस्ट पूरी करें। यह आपके दैनिक संदूक से एक स्तर ऊपर है।","zh-Hans":"完成今天的征服者任务即可打开这个宝箱。它比你的每日宝箱高一级。","he":"סיימו את משימת הכובש של היום כדי לפתוח את התיבה. היא דרגה אחת מעל התיבה היומית שלכם.","ar":"أكمل مهمة الفاتح اليوم لفتح هذا الصندوق. إنه أعلى بمستوى واحد من صندوقك اليومي."}};
+  for (const [path, byLoc] of Object.entries(K)) for (const [loc, v] of Object.entries(byLoc)) {
+    const parts = path.split(".");
+    let o: any = translations[loc];
+    for (const p of parts.slice(0, -1)) o = (o[p] ??= {});
+    o[parts[parts.length - 1]] = v;
+  }
+}
+{
+  const K: Record<string, Record<string, string>> = {"dailyQuests.conquerorOnly":{"en":"Conqueror only","es":"Solo Conquistador","fr":"Conquérant uniquement","hi":"केवल विजेता","zh-Hans":"仅限征服者","he":"לכובשים בלבד","ar":"للفاتحين فقط"}};
+  for (const [path, byLoc] of Object.entries(K)) for (const [loc, v] of Object.entries(byLoc)) {
+    const parts = path.split(".");
+    let o: any = translations[loc];
+    for (const p of parts.slice(0, -1)) o = (o[p] ??= {});
+    o[parts[parts.length - 1]] = v;
+  }
+}

@@ -196,6 +196,13 @@ export const CUSTOM_AVATARS: CustomAvatarOption[] = [
     { key: 'png_surprised_explorer',    label: 'Surprised Explorer',    culture: 'Internet Legends', price: 5500, isPremium: true, cosmetic: false },
     { key: 'png_wojak_wanderer',        label: 'Wojak Wanderer',        culture: 'Internet Legends', price: 5000, isPremium: true, cosmetic: false },
 
+    // ── Mascot collection ───────────────────────────────────────────────────
+    { key: 'png_devil_unimpressed',  label: 'Whatever..',      culture: 'Mascots', price: 50000, isPremium: true, isPremiumSubscription: true, requiresLevel: 60 },
+    { key: 'png_pip',                label: 'Pip',             culture: 'Mascots', price: 3000, isPremium: true },
+    { key: 'png_madame_merchant',    label: 'Madame Merchant', culture: 'Mascots', price: 4500, isPremium: true },
+    { key: 'png_captain_compass',    label: 'Captain Compass', culture: 'Mascots', price: 6000, isPremium: true },
+    { key: 'png_atlas',              label: 'Atlas',           culture: 'Mascots', price: 7500, isPremium: true },
+
 ];
 
 

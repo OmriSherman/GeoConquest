@@ -36,7 +36,7 @@ const ITEM_IMAGES: Record<string, any> = {
 };
 
 // PNG achievement icon map (for icons stored as png_ keys)
-const ACHIEVEMENT_ICON_IMAGES: Record<string, any> = {
+export const ACHIEVEMENT_ICON_IMAGES: Record<string, any> = {
   png_domination:      require('../../assets/avatars/domination.png'),
   png_evil_vanquished: require('../../assets/avatars/evil_vanquished.png'),
   png_demon:           require('../../assets/avatars/demon.png'),
@@ -79,6 +79,30 @@ const ACHIEVEMENT_ICON_IMAGES: Record<string, any> = {
   png_eternal_seal:    require('../../assets/avatars/eternal_seal.png'),
   png_the_singularity: require('../../assets/avatars/the_singularity.png'),
   png_winner:          require('../../assets/avatars/winner.png'),
+  png_passport_first_stamp: require('../../assets/avatars/passport_first_stamp.png'),
+  png_passport_frequent_flyer: require('../../assets/avatars/passport_frequent_flyer.png'),
+  png_passport_seasoned_traveler: require('../../assets/avatars/passport_seasoned_traveler.png'),
+  png_passport_full: require('../../assets/avatars/passport_full.png'),
+  png_wonder_brush: require('../../assets/avatars/wonder_brush.png'),
+  png_wonder_painter: require('../../assets/avatars/wonder_painter.png'),
+  png_wonder_curator: require('../../assets/avatars/wonder_curator.png'),
+  png_wonder_master: require('../../assets/avatars/wonder_master.png'),
+  png_gem_hunter: require('../../assets/avatars/gem_hunter.png'),
+  png_gem_seeker: require('../../assets/avatars/gem_seeker.png'),
+  png_gem_hoarder: require('../../assets/avatars/gem_hoarder.png'),
+  png_gem_legend: require('../../assets/avatars/gem_legend.png'),
+  png_daily_week_warrior: require('../../assets/avatars/daily_week_warrior.png'),
+  png_daily_habit_formed: require('../../assets/avatars/daily_habit_formed.png'),
+  png_daily_scholar: require('../../assets/avatars/daily_scholar.png'),
+  png_compass_sharpshooter: require('../../assets/avatars/compass_sharpshooter.png'),
+  png_compass_true_north: require('../../assets/avatars/compass_true_north.png'),
+  png_compass_perfect_bearing: require('../../assets/avatars/compass_perfect_bearing.png'),
+  png_mapmaker_steady_hand: require('../../assets/avatars/mapmaker_steady_hand.png'),
+  png_mapmaker_master_cartographer: require('../../assets/avatars/mapmaker_master_cartographer.png'),
+  png_mapmaker_regular: require('../../assets/avatars/mapmaker_regular.png'),
+  png_level_realm_breaker: require('../../assets/avatars/level_realm_breaker.png'),
+  png_level_titan_of_knowledge: require('../../assets/avatars/level_titan_of_knowledge.png'),
+  png_level_last_horizon: require('../../assets/avatars/level_last_horizon.png'),
 };
 
 // Small visual preview of a trophy item reward (avatar emoji/SVG or flag)
@@ -230,6 +254,21 @@ export async function recordQuizCompletion(opts: {
   }
 }
 
+// Pages of the Quests tab. Every quest belongs to one page; a page lists its quests in data order.
+const SECTIONS = [
+  { key: 'levels' }, { key: 'territory' }, { key: 'quizzes' }, { key: 'collection' }, { key: 'endgame' }, { key: 'wonders' },
+] as const;
+function sectionOf(id: string): string {
+  if (id.startsWith('level_')) return 'levels';
+  if (id === 'first_blood' || id.startsWith('empire_') || id === 'streak_20' || id.startsWith('area_') || id.startsWith('conquer_')) return 'territory';
+  if (id.startsWith('stamp_') || id === 'avatar_collector_10' || id === 'max_tier_avatar') return 'collection';
+  if (['complete_the_world', 'nightmare_complete', 'true_conqueror', 'never_enough'].includes(id)) return 'endgame';
+  if (id.startsWith('wonder_') || id.startsWith('hunt_')) return 'wonders';
+  return 'quizzes';
+}
+const SECTION_OF: Record<string, string> = {};
+for (const a of ACHIEVEMENTS_DATA) SECTION_OF[a.id] = sectionOf(a.id);
+
 type StatsType = {
   ownedCount: number;
   areaSqKm: number;
@@ -248,6 +287,7 @@ type StatsType = {
   dailyFirstPlaceWins?: number;
   perfectAccuracyCount?: number;
   gameMasterCompleted?: boolean;
+  server?: Record<string, number>;
 };
 
 function renderAchievementCard(
@@ -269,7 +309,7 @@ function renderAchievementCard(
   const pct = Math.min((current / target) * 100, 100);
   // Normalise: prefer rewardItems array; fall back to single rewardItem
   const rewardItems = achievement.rewardItems ?? (achievement.rewardItem ? [achievement.rewardItem] : []);
-  const totalRewardCount = (achievement.rewardGold > 0 ? 1 : 0) + rewardItems.length + (achievement.rewardTickets ? 1 : 0);
+  const totalRewardCount = (achievement.rewardGold > 0 ? 1 : 0) + rewardItems.length + (achievement.rewardTickets ? 1 : 0) + (achievement.rewardGems ? 1 : 0);
   // Show rewards inline when there's only 1 reward; use popup button for 2+
   const useRewardButton = totalRewardCount > 1;
 
@@ -415,6 +455,7 @@ export default function AchievementsScreen() {
   const [claimingId, setClaimingId] = useState<string | null>(null);
   const [showConfetti, setShowConfetti] = useState(false);
   const [highlightId, setHighlightId] = useState<string | null>(null);
+  const [activeSec, setActiveSec] = useState<string>(SECTIONS[0].key);
 
   const [fastFlagMastery, setFastFlagMastery] = useState(false);
   const [fastCapitalsMastery, setFastCapitalsMastery] = useState(false);
@@ -427,6 +468,7 @@ export default function AchievementsScreen() {
   const [gauntletBestScore, setGauntletBestScore] = useState(0);
   const [dailyFirstPlaceWins, setDailyFirstPlaceWins] = useState(0);
   const [perfectAccuracyCount, setPerfectAccuracyCount] = useState(0);
+  const [serverStats, setServerStats] = useState<Record<string, number>>({});
 
   useEffect(() => {
     fetchCountries().then(setAllCountries).catch(console.warn);
@@ -443,6 +485,7 @@ export default function AchievementsScreen() {
 
   function activateHighlight(hid: string) {
     lastProcessedHighlightId.current = hid;
+    if (SECTION_OF[hid]) setActiveSec(SECTION_OF[hid]);
     setHighlightId(hid);
     // NOTE: do NOT call navigation.setParams here — it would trigger useEffect cleanup
     // and cancel the scroll/animation timers. setParams is deferred to the 3.5s callback.
@@ -571,6 +614,10 @@ export default function AchievementsScreen() {
         .eq('awarded_user_id', profile.id)
         .eq('reward_rank', 1);
       setDailyFirstPlaceWins((champRows ?? []).length);
+
+      // Passport / Wonders / Gem Hunt / Daily Challenge / Compass / Map Maker counters (server; missing on an old database)
+      const { data: srv } = await supabase.rpc('get_achievement_stats');
+      if (srv) setServerStats(srv as Record<string, number>);
     } catch (err) {
       console.warn('Failed to load achievements:', err);
     } finally {
@@ -610,6 +657,7 @@ export default function AchievementsScreen() {
     const lines: string[] = [];
     if (ach.rewardGold > 0) lines.push(`${ach.rewardGold.toLocaleString()} gold`);
     if (ach.rewardTickets) lines.push(`${ach.rewardTickets} Ticket${ach.rewardTickets > 1 ? 's' : ''}`);
+    if (ach.rewardGems) lines.push(`${ach.rewardGems} Gem${ach.rewardGems > 1 ? 's' : ''}`);
     items.forEach(item => lines.push(`+ ${item.label}`));
     showAlert({ title: `${t(`questData.${ach.id}.title`, { defaultValue: ach.title })} — ${t('achievements.rewards')}`, icon, message: lines.join('\n') });
   }
@@ -659,8 +707,20 @@ export default function AchievementsScreen() {
     gauntletBestScore,
     dailyFirstPlaceWins,
     perfectAccuracyCount,
+    server: serverStats,
   };
 
+
+  const sectionCounts = useMemo(() => {
+    const m: Record<string, { total: number; claimed: number }> = {};
+    for (const a of ACHIEVEMENTS_DATA) {
+      const k = SECTION_OF[a.id];
+      m[k] = m[k] ?? { total: 0, claimed: 0 };
+      m[k].total += 1;
+      if (claimedIds.has(a.id)) m[k].claimed += 1;
+    }
+    return m;
+  }, [claimedIds]);
 
   if (loading && allCountries.length === 0) {
     return (
@@ -683,14 +743,26 @@ export default function AchievementsScreen() {
         </View>
       </View>
 
+      {/* one straight line: every claimed quest adds 1 / (number of quests) */}
       <View style={styles.overallBar}>
-        <View
-          style={[
-            styles.overallFill,
-            { width: `${(claimedIds.size / ACHIEVEMENTS_DATA.length) * 100}%` as any },
-          ]}
-        />
+        <View style={[styles.overallFill, { width: `${(claimedIds.size / ACHIEVEMENTS_DATA.length) * 100}%` as any }]} />
       </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll} contentContainerStyle={styles.chipRow}>
+        {SECTIONS.map((sec) => {
+          const c = sectionCounts[sec.key] ?? { total: 0, claimed: 0 };
+          const done = c.total > 0 && c.claimed >= c.total;
+          return (
+            <TouchableOpacity
+              key={sec.key}
+              style={[styles.chip, done && styles.chipDone, activeSec === sec.key && styles.chipActive]}
+              onPress={() => { setActiveSec(sec.key); scrollRef.current?.scrollTo({ y: 0, animated: false }); }}
+            >
+              <Text style={[styles.chipText, done && styles.chipTextDone]}>{t('achievements.sec.' + sec.key)}</Text>
+              <Text style={[styles.chipCount, done && styles.chipTextDone]}>{c.claimed}/{c.total}</Text>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
 
       {!profile?.is_conquerer && (
         <TouchableOpacity
@@ -705,7 +777,13 @@ export default function AchievementsScreen() {
         </TouchableOpacity>
       )}
 
-      {ACHIEVEMENTS_DATA.map((achievement) => {
+      <View style={styles.secHeader}>
+        <Text style={styles.secTitle}>{t('achievements.sec.' + activeSec)}</Text>
+        <Text style={styles.secCount}>{sectionCounts[activeSec]?.claimed ?? 0}/{sectionCounts[activeSec]?.total ?? 0}</Text>
+      </View>
+
+      {ACHIEVEMENTS_DATA.filter((a) => SECTION_OF[a.id] === activeSec).map((achievement) => (<React.Fragment key={'f_' + achievement.id}>
+      {(() => {
         // Prerequisite lock — shown as ??? void card until prerequisite is claimed
         if (achievement.prerequisite && !claimedIds.has(achievement.prerequisite)) {
           return (
@@ -807,7 +885,8 @@ export default function AchievementsScreen() {
             )}
           </View>
         );
-      })}
+      })()}
+      </React.Fragment>))}
 
       {showConfetti && (
         <View style={StyleSheet.absoluteFill} pointerEvents="none">
@@ -857,18 +936,31 @@ const styles = StyleSheet.create({
     borderColor: '#FFD700',
   },
   progressSummaryText: { color: '#FFD700', fontSize: 12, fontWeight: '600' },
+  chipScroll: { flexGrow: 0, marginBottom: 12 },
+  chipRow: { gap: 6, paddingRight: 8 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#1a1a2e', borderRadius: 14, borderWidth: 1, borderColor: '#2a2a4e', paddingHorizontal: 10, height: 28 },
+  chipDone: { borderColor: '#FFD700' },
+  chipText: { color: '#ccc', fontSize: 12, fontWeight: '700' },
+  chipCount: { color: '#888', fontSize: 11, fontWeight: '800' },
+  chipTextDone: { color: '#FFD700' },
+  secHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginTop: 14, marginBottom: 6, paddingHorizontal: 2 },
+  secTitle: { color: '#fff', fontSize: 15, fontWeight: '900', letterSpacing: 0.3 },
+  secCount: { color: '#888', fontSize: 12, fontWeight: '800' },
   overallBar: {
-    height: 6,
-    backgroundColor: '#1a1a2e',
-    borderRadius: 3,
-    marginBottom: 16,
+    height: 16,
+    backgroundColor: '#14142a',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#2a2a44',
+    marginBottom: 10,
     overflow: 'hidden',
   },
   overallFill: {
     height: '100%',
     backgroundColor: '#FFD700',
-    borderRadius: 3,
+    borderRadius: 8,
   },
+  chipActive: { backgroundColor: '#23233f', borderColor: '#4D96FF' },
   card: {
     flexDirection: 'row',
     alignItems: 'flex-start',

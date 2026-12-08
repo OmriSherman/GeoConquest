@@ -76,7 +76,7 @@ export interface OwnedCountry {
 
 // ─── Quiz ─────────────────────────────────────────────────────────────────────
 
-export type QuizType = 'flag' | 'shape' | 'borders' | 'millionaire' | 'capitals' | 'nightmare' | 'trail' | 'gauntlet' | 'draw' | 'compass';
+export type QuizType = 'flag' | 'shape' | 'borders' | 'millionaire' | 'capitals' | 'nightmare' | 'trail' | 'gauntlet' | 'draw' | 'compass' | 'remix';
 
 export interface QuizResult {
   id: string;
@@ -155,6 +155,7 @@ export type QuizStackParamList = {
   BorderDrawQuiz: undefined;
   CompassQuiz: undefined;
   PigmentHunt: undefined;
+  RemixQuiz: undefined;
   QuizResults: {
     score: number;
     total: number;
@@ -173,6 +174,7 @@ export type QuizStackParamList = {
     xpOverride?: number;
     difficulty?: 'easy' | 'medium' | 'hard';
     penaltyPercent?: number; // Nightmare loss: % of gold taken (1-10)
+    repeatWin?: boolean; // Nightmare: won again after the first time
   };
 };
 
@@ -213,4 +215,5 @@ export const GOLD_REWARDS: Record<QuizType, number> = {
   gauntlet: 0,    // per-round gold is calculated dynamically in GauntletScreen
   draw: 0,        // per-question gold calculated dynamically based on drawing accuracy
   compass: 50,
+  remix: 16,   // mirror game_config quiz.gold.remix (Conqueror-only Remix quiz)
 };

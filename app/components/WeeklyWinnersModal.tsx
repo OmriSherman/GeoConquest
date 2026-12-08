@@ -6,7 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { t } from '../lib/i18n';
 import { playMillionairePrize, playQuestComplete } from '../lib/audio';
 import {
-  WeeklyChallenge, WeeklyResults, claimWeeklyPrize, fetchWeekly, fetchWeeklyResults, setAnnouncement, weeklySeen, weeklyTitle,
+  WeeklyChallenge, WeeklyResults, claimWeeklyPrize, fetchWeekly, fetchWeeklyResults, markWeeklySeen, setAnnouncement, weeklySeen, weeklyTitle,
 } from '../lib/weeklyChallenge';
 import WeeklyPodium, { WeeklyRunnersUp } from './WeeklyPodium';
 import TopFallConfetti from './TopFallConfetti';
@@ -208,7 +208,10 @@ export function WeeklyWinnersGate() {
     checking.current = true;
     try {
       const r = await fetchWeeklyResults();
-      if (r && r.players > 0 && !(await weeklySeen(user.id, r.week_start))) setAnnouncement(r);
+      if (r && r.players > 0 && !(await weeklySeen(user.id, r.week_start))) {
+        if (r.me) setAnnouncement(r);
+        else await markWeeklySeen(user.id, r.week_start); // did not play that week: no podium pages, no red dot
+      }
     } finally { checking.current = false; }
   }, [user?.id]);
 

@@ -1427,7 +1427,8 @@ export default function ShopScreen() {
             </TouchableOpacity>;
           })}
 
-          <TouchableOpacity
+          {/* Owned upgrades are listed in Passport → Collection; the Shop only shows what is still for sale. */}
+          {!unlockedItems.has('upgrade_border_draw') && <TouchableOpacity
             accessibilityRole="button"
             style={[styles.upgradeCard, unlockedItems.has('upgrade_border_draw') && styles.upgradeCardOwned]}
             disabled={actionLoading}
@@ -1442,107 +1443,18 @@ export default function ShopScreen() {
               ],
             })}
           >
-            <Image source={require('../../assets/avatars/border_drawing_quiz.png')} style={styles.upgradeCardImage} resizeMode="contain" />
+            <Image source={require('../../assets/avatars/map_maker.png')} style={styles.upgradeCardImage} resizeMode="contain" />
             <View style={styles.upgradeInfo}>
               <Text style={styles.upgradeTitle}>{t('quiz.draw')} ⓘ</Text>
               <Text style={styles.upgradeDesc}>{t('shop.permanentQuizUnlock')}</Text>
             </View>
             {unlockedItems.has('upgrade_border_draw') ? <View style={styles.uniqueOwnedBadge}><Text style={styles.uniqueOwnedBadgeText}>{t('shop.ownedMinus')}</Text></View> :
-              <View style={styles.goldBadge}><View style={styles.goldRow}><Image source={require('../../assets/avatars/gold_coin.png')} style={styles.goldCoinSmall} resizeMode="contain" /><Text style={styles.goldText}>50,000</Text></View></View>}
-          </TouchableOpacity>
+              <View style={styles.goldBadge}><View style={styles.goldRow}><Image source={require('../../assets/avatars/gold_coin.png')} style={styles.goldCoinSmall} resizeMode="contain" /><Text style={styles.goldText}>{sp(cfg('shop.upgrade.border_draw'), 'upgrades').toLocaleString()}</Text></View></View>}
+          </TouchableOpacity>}
 
-          {/* Capitals Quiz Unlock (complete Speed Detective quest) */}
-          {(() => {
-            const isOwned = unlockedItems.has('upgrade_capitals');
-            const isQuestUnlocked = claimedAchievementIds.has('flag_mastery_30s');
-            const cs = resolveCardState({ isUnlocked: isOwned, isUniqueUnlock: !isOwned });
-            const cp = CARD_PALETTES[cs.primaryState];
-            const bp = CARD_PALETTES[cs.badgeState];
-            return (
-              <TouchableOpacity
-                style={[styles.upgradeCard, isOwned ? { backgroundColor: cp.cardBg, borderColor: cp.cardBorder } : { backgroundColor: cp.cardBg, borderColor: cp.cardBorder, opacity: 0.8 }]}
-                onPress={handleBuyCapitalsQuiz}
-                disabled={actionLoading || isOwned}
-                activeOpacity={0.8}
-              >
-                <Image source={require('../../assets/avatars/building.png')} style={styles.upgradeCardImage} resizeMode="contain" />
-                <View style={styles.upgradeInfo}>
-                  <Text style={styles.upgradeTitle}>{t('shop.capitalsQuizUpgrade')}</Text>
-                  {!isQuestUnlocked && !isOwned && <Text style={{ fontSize: 12, color: '#aaa', marginTop: 4 }}>{t('shop.speedDetectiveQuest')}</Text>}
-                </View>
-                {isOwned ? (
-                  <View style={styles.uniqueOwnedBadge}>
-                    <Text style={styles.uniqueOwnedBadgeText}>{t('shop.ownedMinus')}</Text>
-                  </View>
-                ) : isQuestUnlocked ? (
-                  <View style={styles.goldBadge}>
-                    <View style={styles.goldRow}>
-                      <Image source={require('../../assets/avatars/gold_coin.png')} style={styles.goldCoinSmall} resizeMode="contain" />
-                      <Text style={styles.goldText}>{sp(cfg('shop.upgrade.capitals'), 'upgrades')}</Text>
-                    </View>
-                  </View>
-                ) : (
-                  <View style={[styles.upgradeBadge, { backgroundColor: bp.badgeBg, borderColor: bp.badgeBorder, flexDirection: 'row', alignItems: 'center', gap: 5 }]}>
-                    <Image source={require('../../assets/avatars/lock.png')} style={{ width: 12, height: 12 }} resizeMode="contain" />
-                    <Text style={[styles.upgradeBadgeText, { color: bp.badgeColor }]}>{t('shop.locked')}</Text>
-                  </View>
-                )}
-              </TouchableOpacity>
-            );
-          })()}
+          {/* Capitals and Borders are no longer sold: their quests unlock them (see QuizLockPanel) */}
 
-          {/* Borders Quiz Unlock (complete Ground Invasion quest) */}
-          {(() => {
-            const isOwned = unlockedItems.has('upgrade_borders');
-            const isQuestUnlocked = claimedAchievementIds.has('ground_invasion');
-            const cs = resolveCardState({ isUnlocked: isOwned, isUniqueUnlock: !isOwned });
-            const cp = CARD_PALETTES[cs.primaryState];
-            const bp = CARD_PALETTES[cs.badgeState];
-            return (
-              <TouchableOpacity
-                style={[styles.upgradeCard, isOwned ? { backgroundColor: cp.cardBg, borderColor: cp.cardBorder } : { backgroundColor: cp.cardBg, borderColor: cp.cardBorder, opacity: 0.8 }]}
-                onPress={handleBuyBordersQuiz}
-                disabled={actionLoading || isOwned}
-                activeOpacity={0.8}
-              >
-                <Image source={require('../../assets/avatars/border.png')} style={styles.upgradeCardImage} resizeMode="contain" />
-                <View style={styles.upgradeInfo}>
-                  <Text style={styles.upgradeTitle}>{t('shop.bordersQuizUpgrade')}</Text>
-                  {!isQuestUnlocked && !isOwned && <Text style={{ fontSize: 12, color: '#aaa', marginTop: 4 }}>{t('shop.groundInvasionQuest')}</Text>}
-                </View>
-                {isOwned ? (
-                  <View style={styles.uniqueOwnedBadge}>
-                    <Text style={styles.uniqueOwnedBadgeText}>{t('shop.ownedMinus')}</Text>
-                  </View>
-                ) : isQuestUnlocked ? (
-                  <View style={styles.goldBadge}>
-                    <View style={styles.goldRow}>
-                      <Image source={require('../../assets/avatars/gold_coin.png')} style={styles.goldCoinSmall} resizeMode="contain" />
-                      <Text style={styles.goldText}>{sp(cfg('shop.upgrade.borders'), 'upgrades')}</Text>
-                    </View>
-                  </View>
-                ) : (
-                  <View style={[styles.upgradeBadge, { backgroundColor: bp.badgeBg, borderColor: bp.badgeBorder, flexDirection: 'row', alignItems: 'center', gap: 5 }]}>
-                    <Image source={require('../../assets/avatars/lock.png')} style={{ width: 12, height: 12 }} resizeMode="contain" />
-                    <Text style={[styles.upgradeBadgeText, { color: bp.badgeColor }]}>{t('shop.locked')}</Text>
-                  </View>
-                )}
-              </TouchableOpacity>
-            );
-          })()}
-
-          {(profile?.max_quiz_turns || 10) >= 20 && (
-            <TouchableOpacity style={[styles.upgradeCard, styles.upgradeCardOwned]} onPress={() => void selectExpedition(10)} activeOpacity={0.8}>
-              <View style={styles.upgradeInfo}>
-                <Text style={styles.upgradeTitle}>{t('shop.standardExpedition')}</Text>
-              </View>
-              <View style={styles.ownedItemBadgeRow}>
-                <View style={styles.radioOuter}>{effectiveMaxTurns === 10 && <View style={styles.radioInner} />}</View>
-              </View>
-            </TouchableOpacity>
-          )}
-
-          {(
+          {(profile?.max_quiz_turns || 10) < 20 && (
             <TouchableOpacity
               style={[styles.upgradeCard, (profile?.max_quiz_turns || 10) >= 20 && styles.upgradeCardOwned]}
               onPress={() => {
@@ -1576,6 +1488,7 @@ export default function ShopScreen() {
 
           {(() => {
             const isOwned = (profile?.max_quiz_turns || 10) >= 30;
+            if (isOwned) return null;
             const cs = resolveCardState({ isUnlocked: isOwned, requiredLevel: cfg('level.expedition30', 25), playerLevel });
             const cp = CARD_PALETTES[cs.primaryState];
             const bp = CARD_PALETTES[cs.badgeState];
@@ -1621,45 +1534,11 @@ export default function ShopScreen() {
             );
           })()}
 
-          {/* Millionaire Swap (before Dark Scroll) */}
-          {(
-            <TouchableOpacity
-              style={[styles.upgradeCard, unlockedItems.has('upgrade_millionaire_skip') && styles.upgradeCardOwned]}
-              onPress={() => {
-                if (unlockedItems.has('upgrade_millionaire_skip')) return;
-                handleBuyMillionaireSkip();
-              }}
-              disabled={actionLoading || unlockedItems.has('upgrade_millionaire_skip')}
-              activeOpacity={0.8}
-            >
-              <Image source={require('../../assets/avatars/swap.png')} style={styles.upgradeCardImage} resizeMode="contain" />
-              <View style={styles.upgradeInfo}>
-                <Text style={styles.upgradeTitle}>{t('shop.millionaireSwap')}</Text>
-                {!unlockedItems.has('upgrade_millionaire_skip') && <Text style={styles.upgradeDesc}>{t('shop.millionaireSwapDesc')}</Text>}
-              </View>
-              {unlockedItems.has('upgrade_millionaire_skip') ? (
-                <View style={styles.ownedItemBadgeRow}>
-                  <Switch
-                    value={!disabledUpgrades.has('upgrade_millionaire_skip')}
-                    onValueChange={() => toggleUpgrade('upgrade_millionaire_skip')}
-                    trackColor={{ false: '#2a2a4e', true: '#FFD700' }}
-                    thumbColor={!disabledUpgrades.has('upgrade_millionaire_skip') ? '#1a1a2e' : '#888'}
-                  />
-                </View>
-              ) : (
-                <View style={styles.goldBadge}>
-                  <View style={styles.goldRow}>
-                    <Image source={require('../../assets/avatars/gold_coin.png')} style={styles.goldCoinSmall} resizeMode="contain" />
-                    <Text style={styles.goldText}>{sp(cfg('shop.upgrade.millionaire_skip'), 'upgrades')}</Text>
-                  </View>
-                </View>
-              )}
-            </TouchableOpacity>
-          )}
-
+          {/* Millionaire Swap: now bought per run (500 gold) on the Millionaire start page */}
           {/* Dark Scroll (after Millionaire Swap) */}
           {(() => {
             const isOwned = unlockedItems.has('upgrade_nightmare');
+            if (isOwned) return null;
             const cs = resolveCardState({ isUnlocked: isOwned, requiredLevel: cfg('level.dark_scroll', 33), playerLevel });
             const cp = CARD_PALETTES[cs.primaryState];
             const bp = CARD_PALETTES[cs.badgeState];
@@ -1711,6 +1590,7 @@ export default function ShopScreen() {
           {/* Infinite Maps */}
           {!profile?.is_conquerer && (() => {
             const isOwned = unlockedItems.has('upgrade_infinite_maps');
+            if (isOwned) return null;
             const cs = resolveCardState({ isUnlocked: isOwned, requiredLevel: cfg('level.infinite_maps', 100), playerLevel });
             const cp = CARD_PALETTES[cs.primaryState];
             const bp = CARD_PALETTES[cs.badgeState];
@@ -1746,7 +1626,7 @@ export default function ShopScreen() {
                   <View style={styles.goldBadge}>
                     <View style={styles.goldRow}>
                       <Image source={require('../../assets/avatars/gold_coin.png')} style={styles.goldCoinSmall} resizeMode="contain" />
-                      <Text style={styles.goldText}>50,000</Text>
+                      <Text style={styles.goldText}>{sp(cfg('shop.upgrade.infinite_maps'), 'upgrades').toLocaleString()}</Text>
                     </View>
                   </View>
                 )}

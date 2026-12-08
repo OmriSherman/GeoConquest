@@ -1,4 +1,6 @@
 import { useStampDrop } from '../lib/useStampDrop';
+import ExpeditionPicker from '../components/ExpeditionPicker';
+import QuizLockPanel, { useQuizLock } from '../components/QuizLockPanel';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -43,8 +45,9 @@ type Props = {
 type AnswerState = 'default' | 'correct' | 'wrong' | 'disabled';
 
 export default function CapitalsQuizScreen({ navigation }: Props) {
+  const lock = useQuizLock('CapitalsQuiz');
   const { height: winH } = useWindowDimensions();
-  const sixH = Math.round(winH * 0.12); // six-answer rectangles scale with the screen
+  const sixH = Math.round(winH * 0.1); // six-answer rectangles scale with the screen (0.12 crowded the question area)
   const { addGold } = useGame();
   const { profile, effectiveMaxTurns } = useAuth();
   
@@ -188,6 +191,11 @@ export default function CapitalsQuizScreen({ navigation }: Props) {
     setBuilding(true);
     try { await buildFor(d); } finally { setBuilding(false); }
   }
+  // The Expedition picker on the start screen changed the question count: rebuild at the new length.
+  useEffect(() => {
+    if (!ready && questionsRef.current.length && questionsRef.current.length !== TOTAL_QUESTIONS) void selectDifficulty(difficultyRef.current);
+  }, [TOTAL_QUESTIONS]); // eslint-disable-line react-hooks/exhaustive-deps
+
 
   function handleAnswer(selectedIndex: number) {
     if (answered || paused) return;
@@ -346,6 +354,8 @@ export default function CapitalsQuizScreen({ navigation }: Props) {
         <Text style={styles.readySubtitle}>{t('capitalsQuiz.subtitle')}</Text>
         <EventStartNote quiz="capitals" />
         <DifficultyPicker quiz="capitals" baseGold={cfg('quiz.gold.capitals')} value={difficulty} onChange={selectDifficulty} disabled={building} />
+        {!lock.locked && <ExpeditionPicker disabled={building} />}
+        {lock.locked ? <QuizLockPanel lock={lock} /> : (
         <TouchableOpacity
           style={[styles.readyBtn, building && { opacity: 0.5 }]}
           disabled={building}
@@ -359,6 +369,7 @@ export default function CapitalsQuizScreen({ navigation }: Props) {
         >
           <Text style={styles.readyBtnText}>{t('quizCommon.letsGo')}</Text>
         </TouchableOpacity>
+        )}
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.readyBackLink}>
           <Text style={styles.readyBackLinkText}>{t('quizCommon.goBack')}</Text>
         </TouchableOpacity>
@@ -672,7 +683,7 @@ const styles = StyleSheet.create({
 
   readyContainer: { flex: 1, backgroundColor: '#0a0a1a', justifyContent: 'center', alignItems: 'center', paddingHorizontal: 32 },
   readyTitle: { color: '#FFD700', fontSize: 28, fontWeight: 'bold', letterSpacing: 3, marginBottom: 12 },
-  readySubtitle: { color: '#888', fontSize: 14, textAlign: 'center', lineHeight: 22, marginBottom: 40 },
+  readySubtitle: { color: '#888', fontSize: 14, textAlign: 'center', lineHeight: 22, marginBottom: 24 },
   readyBtn: { backgroundColor: '#FFD700', paddingHorizontal: 40, paddingVertical: 15, borderRadius: 14 },
   readyBtnText: { color: '#0a0a1a', fontSize: 16, fontWeight: 'bold', letterSpacing: 1.5 },
   readyBackLink: { marginTop: 20 },

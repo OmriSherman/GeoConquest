@@ -29,6 +29,11 @@ export interface DcStatus {
   xp: number;
   ticket_bonus: number;
   questions: DcQuestionStatus[];
+  // from migration 20261211000000 (absent before it runs)
+  locked?: boolean;        // free player who already played on another day this week
+  weekly_limit?: boolean;  // free player under the once-a-week rule
+  next_free_in?: number;   // seconds to next Monday 00:00 UTC
+  level_mult?: number;
 }
 
 export interface DcQuestion {

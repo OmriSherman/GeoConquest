@@ -1,4 +1,5 @@
 import EventStartNote from '../components/EventStartNote';
+import QuizLockPanel, { useQuizLock } from '../components/QuizLockPanel';
 import { useStampDrop } from '../lib/useStampDrop';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -28,7 +29,7 @@ import { useGame } from '../context/GameContext';
 import { useAuth } from '../context/AuthContext';
 import EarningsStrip from '../components/EarningsStrip';
 import QuitConfirmModal from '../components/QuitConfirmModal';
-import { playCompassBullseye, playCompassClose, playDingStreak, playTick, playWrong } from '../lib/audio';
+import { playCompassPerfect, playCompassBullseye, playCompassClose, playDingStreak, playTick, playWrong } from '../lib/audio';
 import { XpIcon } from '../components/XpIcon';
 import { addQuizTabGuard } from '../lib/quizTabGuard';
 import { cfg, serverRewardsFor } from '../lib/gameConfig';
@@ -37,9 +38,9 @@ import { t } from '../lib/i18n';
 const ROUNDS = 10;
 const ROUND_SECONDS = 15;
 // Reward tiers (100% = quiz.gold.compass / quiz.xp.compass): bullseye 100%, good compass.w.good, close compass.w.close
-const BULLSEYE_DEG = 5;
+const BULLSEYE_DEG = 3;
 const FULL_DEG = 10; // good: counts as a correct answer (combo continues)
-const PARTIAL_DEG = 30; // close: partial credit, combo resets
+const PARTIAL_DEG = 18; // close: partial credit, combo resets
 const MIN_DIST = 110; // map units (map is 800 wide): pairs closer than this are too easy / ambiguous
 const MAX_DIST = 520;
 const MAP_W = 800; // the flat map wraps horizontally: a country can be reached east or west
@@ -125,6 +126,7 @@ const MapPaths = React.memo(function MapPaths({ items, fromCode, targetCode, tar
 });
 
 export default function CompassQuizScreen({ navigation }: Props) {
+  const lock = useQuizLock('CompassQuiz');
   const { width: winW, height: winH } = useWindowDimensions();
   const SIZE = Math.round(Math.min(winW - 56, winH * 0.38));
   const R = SIZE * 0.44; // dial radius
@@ -295,7 +297,7 @@ export default function CompassQuizScreen({ navigation }: Props) {
   useEffect(() => {
     if (!ready || phase !== 'guess' || paused) return;
     if (secondsLeft > 0 && secondsLeft <= 5) playTick(); // countdown for the last seconds
-    if (secondsLeft <= 0) lockRound(true); // time is up: wrong, whatever the arrow says
+    if (secondsLeft <= 0) lockRound(true); // time is up: the arrow's last angle counts, confirmed or not
   }, [secondsLeft]);
 
   function setAim(deg: number) {
@@ -328,7 +330,6 @@ export default function CompassQuizScreen({ navigation }: Props) {
     if (phaseRef.current !== 'guess') return;
     phaseRef.current = 'reveal';
     const r = roundsRef.current[indexRef.current];
-    if (timedOut) { angleRef.current = null; setAngle(null); }
     const a = angleRef.current;
     const fc = idxRef.current[r.from.cca2].c, tc = idxRef.current[r.target.cca2].c;
     const sgn = tc[0] - fc[0] >= 0 ? 1 : -1;
@@ -349,7 +350,7 @@ export default function CompassQuizScreen({ navigation }: Props) {
       stamps.onCorrect(r.target.cca2);
       if (bull) bullRef.current += 1;
       earned = Math.round(goldBase * ((bull ? 1 : cfg('compass.w.good')) + (comboRef.current - 1) * 0.1));
-      if (bull) playCompassBullseye(); else playDingStreak(comboRef.current);
+      if (d < 0.5) playCompassPerfect(); else if (bull) playCompassBullseye(); else playDingStreak(comboRef.current);
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
     } else if (d != null && d <= PARTIAL_DEG) {
       comboRef.current = 0;
@@ -483,12 +484,14 @@ export default function CompassQuizScreen({ navigation }: Props) {
             </View>
           ))}
         </View>
+        {lock.locked ? <QuizLockPanel lock={lock} /> : (
         <TouchableOpacity
           style={styles.readyBtn}
           onPress={() => { startRef.current = Date.now(); setReady(true); }}
         >
           <Text style={styles.readyBtnText}>{t('quizCommon.letsGo')}</Text>
         </TouchableOpacity>
+        )}
         <TouchableOpacity onPress={() => navigation.goBack()} style={{ marginTop: 20 }}>
           <Text style={{ color: '#555', fontSize: 14 }}>{t('quizCommon.goBack')}</Text>
         </TouchableOpacity>
@@ -508,7 +511,7 @@ export default function CompassQuizScreen({ navigation }: Props) {
   const tpos: Pt = [targetE.c[0] + ox, targetE.c[1]];
   const lineLen = dist(fromE.c, tpos);
   const guessEnd: Pt | null = angle == null ? null : [fromE.c[0] + lineLen * Math.sin(rad(angle)), fromE.c[1] - lineLen * Math.cos(rad(angle))];
-  const verdict = diff == null ? t('compass.noAnswer') : diff <= BULLSEYE_DEG ? t('compass.bullseye') : diff <= FULL_DEG ? t('compass.perfect') : diff <= PARTIAL_DEG ? t('compass.close') : t('compass.miss');
+  const verdict = diff == null ? t('compass.noAnswer') : Math.round(diff) === 0 ? t('compass.dead') : diff <= BULLSEYE_DEG ? t('compass.bullseye') : diff <= FULL_DEG ? t('compass.perfect') : diff <= PARTIAL_DEG ? t('compass.close') : t('compass.miss');
   const verdictColor = diff != null && diff <= FULL_DEG ? '#4CAF50' : diff != null && diff <= PARTIAL_DEG ? '#FFD700' : '#f44336';
 
   return (
@@ -540,7 +543,6 @@ export default function CompassQuizScreen({ navigation }: Props) {
         goldTotal={goldEarned}
         goldDelta={goldDelta}
         animTrigger={animTrigger}
-        accuracy={answeredCount > 0 ? Math.round((score / answeredCount) * 100) : null}
         combo={combo}
       />
 

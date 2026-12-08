@@ -1,4 +1,6 @@
 import { useStampDrop } from '../lib/useStampDrop';
+import ExpeditionPicker from '../components/ExpeditionPicker';
+import QuizLockPanel, { useQuizLock } from '../components/QuizLockPanel';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -45,8 +47,9 @@ type Props = {
 type AnswerState = 'default' | 'correct' | 'wrong' | 'disabled';
 
 export default function BordersQuizScreen({ navigation }: Props) {
+  const lock = useQuizLock('BordersQuiz');
   const { height: winH } = useWindowDimensions();
-  const sixH = Math.round(winH * 0.12); // six-answer rectangles scale with the screen
+  const sixH = Math.round(winH * 0.1); // six-answer rectangles scale with the screen (0.12 crowded the question area)
   const { addGold } = useGame();
   const { profile, effectiveMaxTurns } = useAuth();
   const TOTAL_QUESTIONS = effectiveMaxTurns;
@@ -176,6 +179,11 @@ export default function BordersQuizScreen({ navigation }: Props) {
     setBuilding(true);
     try { await buildFor(d); } finally { setBuilding(false); }
   }
+  // The Expedition picker on the start screen changed the question count: rebuild at the new length.
+  useEffect(() => {
+    if (!ready && questionsRef.current.length && questionsRef.current.length !== TOTAL_QUESTIONS) void selectDifficulty(difficultyRef.current);
+  }, [TOTAL_QUESTIONS]); // eslint-disable-line react-hooks/exhaustive-deps
+
 
   function handleAnswer(selectedIndex: number) {
     if (answered || paused) return;
@@ -327,6 +335,8 @@ export default function BordersQuizScreen({ navigation }: Props) {
         <Text style={styles.readySubtitle}>{t('bordersQuiz.subtitle')}</Text>
         <EventStartNote quiz="borders" />
         <DifficultyPicker quiz="borders" baseGold={cfg('quiz.gold.borders')} value={difficulty} onChange={selectDifficulty} disabled={building} />
+        {!lock.locked && <ExpeditionPicker disabled={building} />}
+        {lock.locked ? <QuizLockPanel lock={lock} /> : (
         <TouchableOpacity
           style={[styles.readyBtn, building && { opacity: 0.5 }]}
           disabled={building}
@@ -340,6 +350,7 @@ export default function BordersQuizScreen({ navigation }: Props) {
         >
           <Text style={styles.readyBtnText}>{t('quizCommon.letsGo')}</Text>
         </TouchableOpacity>
+        )}
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.readyBackLink}>
           <Text style={styles.readyBackLinkText}>{t('quizCommon.goBack')}</Text>
         </TouchableOpacity>
@@ -398,7 +409,7 @@ export default function BordersQuizScreen({ navigation }: Props) {
 
           <Animated.View style={[styles.quizBody, { opacity: fadeAnim }]}>
             <View style={styles.questionCenter}>
-              <Text style={styles.prompt}>{t('bordersQuiz.doesNotBorder', { country: question.country.name })}</Text>
+              <Text style={styles.prompt} numberOfLines={2} adjustsFontSizeToFit>{t('bordersQuiz.doesNotBorder', { country: question.country.name })}</Text>
 
               <View style={styles.shapeContainer}>
                 <BordersMapView
@@ -484,7 +495,7 @@ const styles = StyleSheet.create({
   comboText: { color: '#ff8888', fontWeight: 'bold', fontSize: 13 },
   scoreFill: { height: '100%', backgroundColor: '#FFD700', borderRadius: 2 },
   questionArea: { padding: 20 },
-  prompt: { color: '#fff', fontSize: 20, fontWeight: 'bold', textAlign: 'center', marginBottom: 8, marginTop: 4 },
+  prompt: { color: '#fff', fontSize: 18, fontWeight: 'bold', textAlign: 'center', marginBottom: 8, marginTop: 4 },
   shapeContainer: { backgroundColor: '#1a1a2e', borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: '#2a2a4e', marginBottom: 8 },
   answers: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   answerGridButton: { width: '48%', minHeight: 84, marginVertical: 0, paddingHorizontal: 10 },
@@ -518,7 +529,7 @@ const styles = StyleSheet.create({
 
   readyContainer: { flex: 1, backgroundColor: '#0a0a1a', justifyContent: 'center', alignItems: 'center', paddingHorizontal: 32 },
   readyTitle: { color: '#FFD700', fontSize: 28, fontWeight: 'bold', letterSpacing: 3, marginBottom: 12 },
-  readySubtitle: { color: '#888', fontSize: 14, textAlign: 'center', lineHeight: 22, marginBottom: 40 },
+  readySubtitle: { color: '#888', fontSize: 14, textAlign: 'center', lineHeight: 22, marginBottom: 24 },
   readyBtn: { backgroundColor: '#FFD700', paddingHorizontal: 40, paddingVertical: 15, borderRadius: 14 },
   readyBtnText: { color: '#0a0a1a', fontSize: 16, fontWeight: 'bold', letterSpacing: 1.5 },
   readyBackLink: { marginTop: 20 },

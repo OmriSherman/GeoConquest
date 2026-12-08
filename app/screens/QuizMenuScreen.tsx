@@ -20,8 +20,7 @@ import { getLevelInfo } from '../lib/xpSystem';
 import AnalogCountdownClock from '../components/AnalogCountdownClock';
 import { t } from '../lib/i18n';
 import { doubleFor, SCREEN_TO_QUIZ_TYPE, useEvents } from '../lib/events';
-import { Ionicons } from '@expo/vector-icons';
-import { useWondersUnlock } from '../components/WondersView';
+import { setDevPreviewLocks, useQuizLock } from '../components/QuizLockPanel';
 import { DEV_MODE } from '../lib/devMode';
 import { CARD_PALETTES } from '../lib/cardStates';
 import { cfg, useGameConfig } from '../lib/gameConfig';
@@ -41,8 +40,9 @@ const QUIZ_ICON_IMAGES: Record<string, any> = {
   '🧩': require('../../assets/avatars/border.png'),
   '🧭': require('../../assets/avatars/ancient_map.png'), // Trail
   '💰': require('../../assets/avatars/gold_bag.png'),
-  '✏️': require('../../assets/avatars/border_drawing_quiz.png'),
+  '✏️': require('../../assets/avatars/map_maker.png'),
   '🐦': require('../../assets/avatars/compass.png'), // Compass Quiz
+  '🎛️': require('../../assets/avatars/crucible.png'), // Remix (Conqueror only)
 };
 
 
@@ -111,6 +111,14 @@ const QUIZZES = [
     goldSuffix: '10',
     emoji: '🐦',
   },
+  {
+    screen: 'RemixQuiz' as const,
+    category: 'unique',
+    titleKey: 'quiz.remix',
+    goldAmount: '16',
+    goldSuffix: '10',
+    emoji: '🎛️',
+  },
 ];
 
 export default function QuizMenuScreen({ navigation }: Props) {
@@ -134,7 +142,26 @@ export default function QuizMenuScreen({ navigation }: Props) {
   const [questsOpen, setQuestsOpen] = useState(true);
   const navigatingRef = useRef(false);
   const tickets = profile?.tickets ?? 0;
-  const wondersGate = useWondersUnlock();
+  // Locked quizzes still open their start screen (which shows the lock); the menu only badges them.
+  const locks: Partial<Record<string, ReturnType<typeof useQuizLock>>> = {
+    CapitalsQuiz: useQuizLock('CapitalsQuiz'), BordersQuiz: useQuizLock('BordersQuiz'), BorderDrawQuiz: useQuizLock('BorderDrawQuiz'),
+    TrailQuiz: useQuizLock('TrailQuiz'), CompassQuiz: useQuizLock('CompassQuiz'), Gauntlet: useQuizLock('Gauntlet'), PigmentHunt: useQuizLock('PigmentHunt'),
+  };
+  // tinted pill, same colour code as the start-screen lock box (blue level, gold shop, teal quest)
+  const lockBadge = (name: string) => {
+    const l = locks[name];
+    if (!l?.locked) return undefined;
+    const pal = CARD_PALETTES[l.quest ? 'unique' : l.shop ? 'normal' : 'leveled'];
+    // gold-priced locks show a coin instead of the padlock
+    const icon = l.shop ? require('../../assets/avatars/gold_coin.png') : require('../../assets/avatars/lock.png');
+    return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Image source={icon} style={{ width: 12, height: 12 }} resizeMode="contain" /><Text style={{ color: pal.badgeColor, fontSize: 12, fontWeight: '700' }}>{l.badge}</Text></View>;
+  };
+  const lockBadgeStyle = (name: string) => {
+    const l = locks[name];
+    if (!l?.locked) return undefined;
+    const pal = CARD_PALETTES[l.quest ? 'unique' : l.shop ? 'normal' : 'leveled'];
+    return { borderColor: pal.badgeBorder, backgroundColor: pal.badgeBorder + '40' };
+  };
   const gold = profile?.gold_balance ?? 0;
   const playerLevel = getLevelInfo(profile?.xp ?? 0).level;
   const isConqueror = profile?.is_conquerer ?? false;
@@ -326,14 +353,14 @@ export default function QuizMenuScreen({ navigation }: Props) {
           <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('quizMenu.openPotions')} onPress={() => setInventoryRequest(n => n + 1)} style={[styles.currencyPill, { borderColor: '#b995ef', paddingHorizontal: 7, minWidth: 40, minHeight: 36, justifyContent: 'center' }]}>
             <Image source={require('../../assets/avatars/xp_potion.png')} style={{ width: 24, height: 28 }} resizeMode="contain" />
           </TouchableOpacity>
-          {!skipMapCheck && (
-            <TouchableOpacity onPress={() => setShowMapsModal(true)}>
-              <View style={[styles.currencyPill, maps === 0 && { borderColor: '#ff4444' }]}>
+          {( // Infinite maps (upgrade or Conqueror) shows ∞ instead of a count
+            <TouchableOpacity disabled={skipMapCheck} onPress={() => setShowMapsModal(true)}>
+              <View style={[styles.currencyPill, !skipMapCheck && maps === 0 && { borderColor: '#ff4444' }]}>
                 <View style={[styles.currencyIcon, { backgroundColor: '#0a1a0a' }]}>
                   <Image source={require('../../assets/avatars/ancient_map.png')} style={{ width: 18, height: 18 }} resizeMode="contain" />
                 </View>
-                <Text style={[styles.currencyAmount, maps === 0 && { color: '#ff8888' }]}>
-                  {maps}
+                <Text style={[styles.currencyAmount, !skipMapCheck && maps === 0 && { color: '#ff8888' }]}>
+                  {skipMapCheck ? '∞' : maps}
                 </Text>
               </View>
             </TouchableOpacity>
@@ -368,7 +395,7 @@ export default function QuizMenuScreen({ navigation }: Props) {
           accessibilityRole="switch"
           accessibilityState={{ checked: previewQuizLocks }}
           accessibilityLabel={t('quizMenu.previewLocks')}
-          onPress={() => setPreviewQuizLocks(value => !value)}
+          onPress={() => { setDevPreviewLocks(!previewQuizLocks); setPreviewQuizLocks(!previewQuizLocks); }}
           style={{ padding: 12, marginBottom: 8, borderRadius: 12, borderWidth: 1, borderColor: '#2ae8c8', backgroundColor: '#0a1c1a' }}
         >
           <Text style={{ color: '#2ae8c8', textAlign: 'center', fontWeight: '700' }}>DEV · {previewQuizLocks ? 'Quizzes locked — tap to unlock all' : 'Quizzes unlocked — tap to preview locks'}</Text>
@@ -401,32 +428,11 @@ export default function QuizMenuScreen({ navigation }: Props) {
           <Text style={{ color: '#93c5fd', textAlign: 'center', fontWeight: '700' }}>DEV · Infinite maps {devInfiniteMapsEnabled ? 'enabled' : 'disabled'} — tap to toggle</Text>
         </TouchableOpacity>}
         <DailyRewardModal inventoryRequest={inventoryRequest} openRequest={chestRequest} onClaimed={() => setQuestsRefresh(n => n + 1)} onShopPotions={() => navigation.getParent()?.navigate('Shop', { initialTab: 'upgrades' })} />
-        <TouchableOpacity onPress={() => setQuestsOpen(o => !o)} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8 }}>
-          <Text style={{ color: '#fff', fontSize: 16, fontWeight: '800' }}>{t('quizMenu.dailyQuests')}</Text>
-          <Ionicons name={questsOpen ? 'chevron-up' : 'chevron-down'} size={22} color="#aaa" />
-        </TouchableOpacity>
-        {questsOpen && <View style={{ marginBottom: 12 }}><DailyQuestsCard refreshKey={questsRefresh} onOpenChest={() => setChestRequest(n => n + 1)} /></View>}
+        <DailyQuestsCard refreshKey={questsRefresh} onOpenChest={() => setChestRequest(n => n + 1)} open={questsOpen} onToggle={() => setQuestsOpen(o => !o)} onUpgrade={() => navigation.getParent()?.navigate('Premium')} />
         {(() => {
         const renderQuiz = (quiz: (typeof QUIZZES)[number], index: number) => {
-          let isLocked = false;
-          let lockReason: 'upgrade_capitals' | 'upgrade_borders' | 'upgrade_border_draw' | 'trail_level' | 'compass_level' | null = null;
-
-          if (quiz.screen === 'CapitalsQuiz') {
-            isLocked = DEV_MODE ? previewQuizLocks : !unlockedItems.has('upgrade_capitals');
-            if (isLocked) lockReason = 'upgrade_capitals';
-          } else if (quiz.screen === 'BordersQuiz') {
-            isLocked = DEV_MODE ? previewQuizLocks : !unlockedItems.has('upgrade_borders');
-            if (isLocked) lockReason = 'upgrade_borders';
-          } else if (quiz.screen === 'BorderDrawQuiz') {
-            isLocked = DEV_MODE ? previewQuizLocks : !unlockedItems.has('upgrade_border_draw');
-            if (isLocked) lockReason = 'upgrade_border_draw';
-          } else if (quiz.screen === 'TrailQuiz') {
-            isLocked = DEV_MODE ? previewQuizLocks : playerLevel < cfg('level.trail', 40);
-            if (isLocked) lockReason = 'trail_level';
-          } else if (quiz.screen === 'CompassQuiz') {
-            isLocked = DEV_MODE ? previewQuizLocks : playerLevel < cfg('level.compass');
-            if (isLocked) lockReason = 'compass_level';
-          }
+          const isRemix = quiz.screen === 'RemixQuiz';
+          const isLocked = !!locks[quiz.screen]?.locked || (isRemix && !isConqueror); // Remix: its screen shows the Conqueror upsell
 
           const isMillionaire = quiz.screen === 'MillionaireQuiz';
 
@@ -446,61 +452,21 @@ export default function QuizMenuScreen({ navigation }: Props) {
               title={t(quiz.titleKey)}
               iconNode={QUIZ_ICON_IMAGES[quiz.emoji] ? <Image source={QUIZ_ICON_IMAGES[quiz.emoji]} style={{ width: 42, height: 42 }} resizeMode="contain" /> : undefined}
               emoji={QUIZ_ICON_IMAGES[quiz.emoji] ? undefined : quiz.emoji}
-              isLocked={isLocked}
-              cardState={isLocked ? 'unique' : undefined}
-              costBadge={isLocked && quiz.category !== 'featured' ? undefined : isMillionaire ? (
+              cardState={isRemix ? 'premium' : undefined /* Conqueror-only look, same as Conqueror avatars in the Shop */}
+              costBadgeStyle={isRemix ? undefined : lockBadgeStyle(quiz.screen)}
+              costBadge={isRemix ? undefined : isLocked ? lockBadge(quiz.screen) : isMillionaire ? (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                   <Image source={require('../../assets/avatars/raffle_ticket.png')} style={{ width: 13, height: 13 }} resizeMode="contain" />
                   <Text style={{ color: '#aaa', fontSize: 12 }}>1 ticket</Text>
                 </View>
-              ) : lockReason === 'compass_level' ? (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                  <Image source={require('../../assets/avatars/lock.png')} style={{ width: 12, height: 12 }} resizeMode="contain" />
-                  <Text style={{ color: CARD_PALETTES.unique.badgeColor, fontSize: 12, fontWeight: '700' }}>Lvl {cfg('level.compass')}</Text>
-                </View>
-              ) : lockReason === 'trail_level' ? (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                  <Image source={require('../../assets/avatars/lock.png')} style={{ width: 12, height: 12 }} resizeMode="contain" />
-                  <Text style={{ color: CARD_PALETTES.unique.badgeColor, fontSize: 12, fontWeight: '700' }}>Lvl {cfg('level.trail', 40)}</Text>
-                </View>
-              ) : isLocked && lockReason === 'upgrade_border_draw' ? (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Image source={require('../../assets/avatars/gold_coin.png')} style={{ width: 14, height: 14 }} resizeMode="contain" /><Text style={{ color: '#FFD700', fontSize: 12, fontWeight: '700' }}>50,000</Text></View>
-              ) : isLocked ? (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Image source={require('../../assets/avatars/lock.png')} style={{ width: 12, height: 12 }} resizeMode="contain" /><Text style={{ color: CARD_PALETTES.unique.badgeColor, fontSize: 12, fontWeight: '700' }}>Quest</Text></View>
               ) : undefined}
               style={isMillionaire ? { borderColor: '#FFD700', borderWidth: 1 } : undefined}
               shouldBlink={shouldBlink}
               eventMult={doubleFor(events, SCREEN_TO_QUIZ_TYPE[quiz.screen] ?? '')?.multiplier}
               onPress={async () => {
                 if (isLocked) {
-                  if (lockReason === 'compass_level') {
-                    showAlert({
-                      variant: 'unique',
-                      title: t('compass.lockedTitle'),
-                      message: t('quizMenu.reachLevelBody', { level: cfg('level.compass'), quiz: t('compass.title'), current: playerLevel }),
-                    });
-                  } else if (lockReason === 'trail_level') {
-                    showAlert({
-                      variant: 'unique',
-                      title: t('quizMenu.trailLocked'),
-                      message: t('quizMenu.reachLevelBody', { level: 40, quiz: t('quiz.trail'), current: playerLevel }),
-                    });
-                  } else {
-                    const isCapitals = quiz.screen === 'CapitalsQuiz';
-                    showAlert({
-                      variant: 'unique',
-                      title: t('quizMenu.quizLocked'),
-                      message: lockReason === 'upgrade_border_draw'
-                        ? t('quizMenu.drawLockedBody')
-                        : isCapitals
-                        ? t('quizMenu.unlockCapitals')
-                        : t('quizMenu.unlockBorders'),
-                      buttons: [
-                        { text: t('quizMenu.displayInShop'), style: 'cta', onPress: () => navigation.getParent()?.navigate('Shop', { initialTab: 'upgrades' }) },
-                        { text: t('quizMenu.gotIt'), style: 'cancel' },
-                      ],
-                    });
-                  }
+                  if (navigatingRef.current) return; navigatingRef.current = true;
+                  navigation.navigate(quiz.screen); // start screen shows the lock; no map spent
                 } else if (isMillionaire && tickets < 1) {
                   showAlert({
                     variant: 'ticket',
@@ -540,27 +506,16 @@ export default function QuizMenuScreen({ navigation }: Props) {
 
         <Text style={styles.quizCategoryTitle}>{t('quizMenu.legendaryQuizzes')}</Text>
         {(() => {
-          const gauntletLocked = DEV_MODE ? previewQuizLocks : playerLevel < cfg('level.gauntlet', 60);
+          const gauntletLocked = !!locks.Gauntlet?.locked;
           return (
             <QuizCard
               title={t('quiz.gauntlet')}
               iconNode={<Image source={require('../../assets/avatars/galaxy.png')} style={{ width: 42, height: 42 }} resizeMode="contain" />}
-              isLocked={gauntletLocked}
-              cardState={gauntletLocked ? 'unique' : undefined}
-              costBadge={gauntletLocked
-                ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Image source={require('../../assets/avatars/lock.png')} style={{ width: 12, height: 12 }} resizeMode="contain" /><Text style={{ color: CARD_PALETTES.unique.badgeColor, fontSize: 12, fontWeight: '700' }}>Lvl {cfg('level.gauntlet', 60)}</Text></View>
-                : <Text style={{ color: '#ff6b35', fontSize: 11, fontWeight: '800', letterSpacing: 1 }}>{t('quizMenu.endgame')}</Text>
-              }
+              costBadgeStyle={lockBadgeStyle('Gauntlet')}
+              costBadge={lockBadge('Gauntlet') ?? <Text style={{ color: '#ff6b35', fontSize: 11, fontWeight: '800', letterSpacing: 1 }}>{t('quizMenu.endgame')}</Text>}
               style={{ borderColor: '#ff6b35', borderWidth: 1.5 }}
               onPress={async () => {
-                if (gauntletLocked) {
-                  showAlert({
-                    variant: 'unique',
-                    title: t('quizMenu.gauntletLocked'),
-                    message: `Reach Level ${cfg('level.gauntlet', 60)} to unlock The Gauntlet.\n\nCurrent level: ${playerLevel}`,
-                  });
-                  return;
-                }
+                if (gauntletLocked) { if (navigatingRef.current) return; navigatingRef.current = true; navigation.navigate('Gauntlet' as any); return; }
                 if (!skipMapCheck && maps <= 0) {
                   setShowMapsModal(true);
                   return;
@@ -580,21 +535,19 @@ export default function QuizMenuScreen({ navigation }: Props) {
         {(() => {
           // Pigment Hunt (Feature 12): wide legendary card, costs tickets like Millionaire
           const huntCost = cfg('wonders.hunt_tickets', 30);
-          const locked = !wondersGate.unlocked;
+          const locked = !!locks.PigmentHunt?.locked;
           return (
             <QuizCard
               title={t('wonders.huntTitle')}
               iconNode={<Image source={require('../../assets/avatars/omni_stone.png')} style={{ width: 52, height: 52 }} resizeMode="contain" />}
-              isLocked={locked}
-              cardState={locked ? 'unique' : undefined}
               costBadge={locked
-                ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Image source={require('../../assets/avatars/lock.png')} style={{ width: 12, height: 12 }} resizeMode="contain" /><Text style={{ color: CARD_PALETTES.unique.badgeColor, fontSize: 12, fontWeight: '700' }}>{t('wonders.title')}</Text></View>
+                ? lockBadge('PigmentHunt')
                 : <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Image source={require('../../assets/avatars/raffle_ticket.png')} style={{ width: 13, height: 13 }} resizeMode="contain" /><Text style={{ color: '#aaa', fontSize: 12 }}>{t('wonders.ticketsN', { n: huntCost })}</Text></View>
               }
               style={{ borderColor: '#e0457b', borderWidth: 1.5 }}
               onPress={() => {
                 if (locked) {
-                  showAlert({ variant: 'unique', title: t('wonders.huntTitle'), message: t('wonders.huntLockedBody', { level: wondersGate.levelReq, countries: wondersGate.countriesReq }) });
+                  navigation.navigate('PigmentHunt' as any);
                 } else if (cfg('wonders.test_mode', 0) !== 1 && tickets < huntCost) {
                   showAlert({ variant: 'ticket', title: t('maps.noTickets'), message: t('quizMenu.noTicketsBody'), buttons: storeButtons('tickets') });
                 } else {
@@ -609,8 +562,7 @@ export default function QuizMenuScreen({ navigation }: Props) {
 
         {(() => {
           const isBought = unlockedItems.has('upgrade_nightmare');
-          const isEnabled = !disabledUpgrades.has('upgrade_nightmare');
-          const isUnlocked = DEV_MODE ? !previewQuizLocks : isBought && isEnabled;
+          const isUnlocked = DEV_MODE ? !previewQuizLocks : isBought;
 
           return (
             <QuizCard

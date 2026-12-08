@@ -61,7 +61,7 @@ export default function NightmareQuizScreen({ navigation }: Props) {
   const [allCountries, setAllCountries] = useState<Country[]>([]);
   const [questions, setQuestions] = useState<MillionaireQuestion[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [buttonStates, setButtonStates] = useState<AnswerState[]>(['default', 'default', 'default', 'default']);
+  const [buttonStates, setButtonStates] = useState<AnswerState[]>(Array(6).fill('default'));
   const [answered, setAnswered] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -81,6 +81,7 @@ export default function NightmareQuizScreen({ navigation }: Props) {
 
   // Game-over / win state
   const [showWin, setShowWin] = useState(false);
+  const [showRepeatWin, setShowRepeatWin] = useState(false);
   const [winPrize, setWinPrize] = useState(cfg('nightmare.prize', 50000));
   const [confettiActive, setConfettiActive] = useState(false);
   const [ready, setReady] = useState(false);
@@ -95,6 +96,8 @@ export default function NightmareQuizScreen({ navigation }: Props) {
   const fadeAnim = useRef(new Animated.Value(1)).current;
   const currentIndexRef = useRef(0);
   const questionsRef = useRef<MillionaireQuestion[]>([]);
+  const lostRef = useRef(false); // once the loss sequence starts nothing may advance or restart the run
+  const answeredRef = useRef(false);
   const autoAdvanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const quizStartRef = useRef<number>(0);
   const elapsedIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -180,7 +183,8 @@ export default function NightmareQuizScreen({ navigation }: Props) {
 
   function applyNewCurse(question: MillionaireQuestion) {
     clearCurseTimers();
-    setDisplayOrder([0, 1, 2, 3]);
+    const nOpt = question.options.length;
+    setDisplayOrder(Array.from({ length: nOpt }, (_, i) => i));
     setPhantomIndex(null);
     blindCover.setValue(0);
 
@@ -201,15 +205,15 @@ export default function NightmareQuizScreen({ navigation }: Props) {
         if (question.type === 'flag') {
           setBlindFlag(true);
           blindProg.setValue(0);
-          Animated.timing(blindProg, { toValue: 1, duration: 6500, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
+          Animated.timing(blindProg, { toValue: 1, duration: 9000, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
         } else {
           blindCover.setValue(1);
-          Animated.timing(blindCover, { toValue: 0, duration: 6500, useNativeDriver: true }).start();
+          Animated.timing(blindCover, { toValue: 0, duration: 9000, useNativeDriver: true }).start();
         }
       }
       if (curse === 'shuffle') {
         shuffleTimerRef.current = setInterval(() => {
-          setDisplayOrder([0, 1, 2, 3].sort(() => Math.random() - 0.5));
+          setDisplayOrder(Array.from({ length: nOpt }, (_, i) => i).sort(() => Math.random() - 0.5));
           playMillionaireSwap();
         }, 2000);
       }
@@ -229,6 +233,10 @@ export default function NightmareQuizScreen({ navigation }: Props) {
 
   // Loss penalty: a dice roll picks 1-10% of the player's current gold.
   async function endGameWithLoss() {
+    if (lostRef.current) return;
+    lostRef.current = true;
+    stopTimer();
+    if (autoAdvanceTimer.current) { clearTimeout(autoAdvanceTimer.current); autoAdvanceTimer.current = null; }
     if (elapsedIntervalRef.current) clearInterval(elapsedIntervalRef.current);
     const gold = Math.max(0, profile?.gold_balance ?? 0);
     // Server rolls the penalty and takes the gold (nightmare_loss); old databases fall back to a local roll.
@@ -263,6 +271,7 @@ export default function NightmareQuizScreen({ navigation }: Props) {
       if (n === last) n = (n % 10) + 1;
       last = n;
       setPenaltyRoll({ shown: n, final: false });
+      playTick(); // one tick per number, slowing down with the roll
       const d = 45 + Math.pow(t / ROLL_MS, 2) * 260;
       await wait(d);
       t += d;
@@ -285,6 +294,8 @@ export default function NightmareQuizScreen({ navigation }: Props) {
   }
 
   function handleAutoTimeout() {
+    if (lostRef.current || answeredRef.current) return;
+    answeredRef.current = true;
     const question = questionsRef.current[currentIndexRef.current];
     if (!question) return;
     playWrong();
@@ -439,7 +450,8 @@ export default function NightmareQuizScreen({ navigation }: Props) {
   // ── Answer handling ────────────────────────────────────────────────────────
 
   async function handleAnswer(selectedIndex: number) {
-    if (answered || paused) return;
+    if (answered || answeredRef.current || lostRef.current || paused) return;
+    answeredRef.current = true;
     stopTimer();
     setAnswered(true);
 
@@ -466,6 +478,10 @@ export default function NightmareQuizScreen({ navigation }: Props) {
         const prize = wasAlreadyCompletedRef.current ? cfg('nightmare.repeat_prize', 2000) : cfg('nightmare.prize', 50000);
         setWinPrize(prize);
         if (!serverRewardsFor('nightmare')) await addGold(prize);
+        if (wasAlreadyCompletedRef.current) { // the Beastmark screen is for the first win only
+          setShowRepeatWin(true);
+          return;
+        }
         setConfettiActive(true);
         setShowWin(true);
         return;
@@ -480,6 +496,7 @@ export default function NightmareQuizScreen({ navigation }: Props) {
   }
 
   function advanceQuestion() {
+    if (lostRef.current) return;
     if (autoAdvanceTimer.current) {
       clearTimeout(autoAdvanceTimer.current);
       autoAdvanceTimer.current = null;
@@ -489,15 +506,16 @@ export default function NightmareQuizScreen({ navigation }: Props) {
     Animated.timing(fadeAnim, { toValue: 0, duration: 150, useNativeDriver: true }).start(() => {
       currentIndexRef.current = nextIdx;
       setCurrentIndex(nextIdx);
+      answeredRef.current = false;
       setAnswered(false);
-      setButtonStates(['default', 'default', 'default', 'default']);
+      setButtonStates(Array(questionsRef.current[nextIdx].options.length).fill('default'));
       applyNewCurse(questionsRef.current[nextIdx]); // calls startTimer after reveal
       Animated.timing(fadeAnim, { toValue: 1, duration: 200, useNativeDriver: true }).start();
     });
   }
 
   function skipToNext() {
-    if (!answered || showWin) return;
+    if (!answered || showWin || lostRef.current) return;
     advanceQuestion();
   }
 
@@ -513,6 +531,7 @@ export default function NightmareQuizScreen({ navigation }: Props) {
       quizType: 'nightmare',
       elapsedSeconds: Math.floor((Date.now() - quizStartRef.current) / 1000),
       xpOverride: wasAlreadyCompletedRef.current ? 0 : undefined,
+      repeatWin: wasAlreadyCompletedRef.current,
       serverExtra: { outcome: 'win' },
     });
   }
@@ -788,8 +807,8 @@ export default function NightmareQuizScreen({ navigation }: Props) {
                 const country = allCountries.find(c => c.name === option);
                 if (country) {
                   detail = question.type.startsWith('population')
-                    ? `Pop: ${country.population.toLocaleString()}`
-                    : `Area: ${country.area.toLocaleString()} km²`;
+                    ? t('questionText.pop', { n: country.population.toLocaleString() })
+                    : t('questionText.area', { n: country.area.toLocaleString() });
                 }
               }
               const isPhantom = phantomIndex === logicalIdx && buttonStates[logicalIdx] === 'default';
@@ -844,7 +863,25 @@ export default function NightmareQuizScreen({ navigation }: Props) {
             <Image source={require('../../assets/avatars/evil_vanquished.png')} style={styles.modalImage} resizeMode="contain" />
             <Text style={styles.modalTitle}>{t('nightmareQuiz.winTitle')}</Text>
             <Text style={styles.modalBody}>{t('nightmareQuiz.winKing')}</Text>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 24 }}>
+              <Image source={require('../../assets/avatars/gold_bag.png')} style={{ width: 28, height: 28 }} resizeMode="contain" />
+              <Text style={styles.modalGoldLarge}>{winPrize.toLocaleString()}</Text>
+            </View>
+            <TouchableOpacity style={styles.primaryBtnWin} onPress={handleWinContinue}>
+              <Text style={styles.primaryBtnWinText}>{t('nightmareQuiz.takeOwed')}</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Repeat-win Modal: the devil is not impressed the second time */}
+      <Modal visible={showRepeatWin} transparent animationType="fade">
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <Image source={require('../../assets/avatars/devil_unimpressed.png')} style={styles.modalImage} resizeMode="contain" />
+            <Text style={styles.modalTitle}>{t('nightmareQuiz.winRepeatTitle')}</Text>
+            <Text style={styles.modalBody}>{t('nightmareQuiz.winRepeatBody')}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 24 }}>
               <Image source={require('../../assets/avatars/gold_bag.png')} style={{ width: 28, height: 28 }} resizeMode="contain" />
               <Text style={styles.modalGoldLarge}>{winPrize.toLocaleString()}</Text>
             </View>
@@ -1094,7 +1131,7 @@ const styles = StyleSheet.create({
   modalImage: { width: 120, height: 120, marginBottom: 12 },
   modalTitle: { color: '#fff', fontSize: 24, fontWeight: 'bold', marginBottom: 12, textAlign: 'center' },
   modalBody: { color: '#ff8888', fontSize: 15, textAlign: 'center', marginBottom: 20, lineHeight: 22 },
-  modalGoldLarge: { color: '#FFD700', fontSize: 32, fontWeight: 'bold', marginBottom: 24 },
+  modalGoldLarge: { color: '#FFD700', fontSize: 32, fontWeight: 'bold' },
   
   primaryBtnLoss: {
     backgroundColor: '#ff4444',

@@ -14,7 +14,7 @@ export const CONFIG_DEFAULTS: Record<string, number> = {
   'shop.ticket.price': 2000, 'shop.ticket_pack.price': 8500, 'shop.ticket_pack40.price': 56000,
   'shop.country.area_factor': 0.01, 'shop.country.min': 20,
   'shop.upgrade.capitals': 2000, 'shop.upgrade.borders': 2000, 'shop.upgrade.nightmare': 66666,
-  'shop.upgrade.infinite_maps': 50000, 'shop.upgrade.millionaire_skip': 30000, 'shop.upgrade.border_draw': 50000,
+  'shop.upgrade.infinite_maps': 50000, 'shop.upgrade.millionaire_skip': 30000, 'millionaire.swap_price': 500, 'shop.upgrade.border_draw': 50000,
   'shop.quiz_turns.20': 2000, 'shop.quiz_turns.30': 5000,
   'feature.server_quiz_rewards': 0, 'feature.server_all_modes': 0, 'feature.rc_webhook': 0, 'feature.rc_verify': 0, 'xp.levelup_gold_per_level': 20, 'nightmare.penalty_min_pct': 1, 'nightmare.penalty_max_pct': 10,
   'mythic.odds.gold_25000': 56, 'mythic.odds.gold_75000': 10, 'mythic.odds.gold_150000': 5, 'mythic.odds.xp': 3,
@@ -73,6 +73,6 @@ export function serverQuizRewards(): boolean {
 
 /** Does the server pay this quiz type? (standard modes: 5c; every other mode: the all-modes migration) */
 export function serverRewardsFor(quizType: string): boolean {
-  if (['flag', 'shape', 'capitals', 'borders'].includes(quizType)) return serverQuizRewards();
+  if (['flag', 'shape', 'capitals', 'borders', 'remix'].includes(quizType)) return serverQuizRewards();
   return serverQuizRewards() && cfg('feature.server_all_modes') === 1;
 }

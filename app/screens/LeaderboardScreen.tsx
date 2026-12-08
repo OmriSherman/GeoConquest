@@ -31,44 +31,7 @@ import WeeklyChallengeTab from '../components/WeeklyChallengeTab';
 import { compactNumber, fetchWeekly, markWeeklySeen, setAnnouncement, useWeeklyAnnouncement } from '../lib/weeklyChallenge';
 import WeeklyWinnersModal from '../components/WeeklyWinnersModal';
 
-const ACHIEVEMENT_ICON_IMAGES: Record<string, any> = {
-  png_domination:      require('../../assets/avatars/domination.png'),
-  png_evil_vanquished: require('../../assets/avatars/evil_vanquished.png'),
-  png_demon:           require('../../assets/avatars/demon.png'),
-  png_star:            require('../../assets/avatars/star.png'),
-  png_star2:           require('../../assets/avatars/star2.png'),
-  png_war_medal:       require('../../assets/avatars/war_medal.png'),
-  png_diamond:         require('../../assets/avatars/diamond.png'),
-  png_crown:           require('../../assets/avatars/crown.png'),
-  png_sun:             require('../../assets/avatars/sun.png'),
-  png_flags:           require('../../assets/avatars/flags.png'),
-  png_shape:           require('../../assets/avatars/shape.png'),
-  png_castle:          require('../../assets/avatars/castle.png'),
-  png_globe:           require('../../assets/avatars/globe.png'),
-  png_calendar:        require('../../assets/avatars/calendar.png'),
-  png_galaxy:          require('../../assets/avatars/galaxy.png'),
-  png_lightning:       require('../../assets/avatars/lightning.png'),
-  png_crossed_swords:  require('../../assets/avatars/crossed_swords.png'),
-  png_trophy:          require('../../assets/avatars/trophy.png'),
-  png_commando:        require('../../assets/avatars/commando.png'),
-  png_ruler:           require('../../assets/avatars/ruler.png'),
-  png_mountain:        require('../../assets/avatars/mountain.png'),
-  png_wave:            require('../../assets/avatars/wave.png'),
-  png_eagle:           require('../../assets/avatars/eagle.png'),
-  png_theater_mask:    require('../../assets/avatars/theater_mask.png'),
-  png_skull:           require('../../assets/avatars/skull.png'),
-  png_bullseye:        require('../../assets/avatars/bullseye.png'),
-  png_open_scroll:     require('../../assets/avatars/open_scroll.png'),
-  png_compass:         require('../../assets/avatars/compass.png'),
-  png_ascended_sigil:  require('../../assets/avatars/ascended_sigil.png'),
-  png_atlas_rune:      require('../../assets/avatars/atlas_rune.png'),
-  png_eternal_seal:    require('../../assets/avatars/eternal_seal.png'),
-  png_the_singularity: require('../../assets/avatars/the_singularity.png'),
-  png_hourglass:       require('../../assets/avatars/hourglass.png'),
-  png_caravel:         require('../../assets/avatars/caravel.png'),
-  png_crucible:        require('../../assets/avatars/crucible.png'),
-  png_sextant:         require('../../assets/avatars/sextant.png'),
-};
+import { ACHIEVEMENT_ICON_IMAGES } from './AchievementsScreen'; // one shared icon map, so newly added achievements never fall back to raw text
 import { ACHIEVEMENTS_DATA } from '../lib/achievementsData';
 import { CUSTOM_FLAG_COMPONENTS, isCustomFlag } from '../lib/customFlags';
 
@@ -849,8 +812,9 @@ export default function LeaderboardScreen() {
 
 function formatNumberShort(num: number | null | undefined): string {
   if (num == null) return '—';
-  if (num >= 1_000_000) return (num / 1_000_000).toFixed(1).replace(/\.0$/, '') + 'M';
-  if (num >= 1_000) return (num / 1_000).toFixed(1).replace(/\.0$/, '') + 'K';
+  // two decimals on the passport card (1.23M), trailing zeros dropped
+  if (num >= 1_000_000) return +(num / 1_000_000).toFixed(2) + 'M';
+  if (num >= 1_000) return +(num / 1_000).toFixed(2) + 'K';
   return num.toLocaleString();
 }
 

@@ -1,4 +1,5 @@
 import { useStampDrop } from '../lib/useStampDrop';
+import QuizLockPanel, { useQuizLock } from '../components/QuizLockPanel';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Animated,
@@ -405,6 +406,7 @@ const AnimatedTouchable = Animated.createAnimatedComponent(TouchableOpacity);
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
 export default function GauntletScreen({ navigation }: Props) {
+  const lock = useQuizLock('Gauntlet');
   const insets = useSafeAreaInsets();
   const { profile } = useAuth();
   const { addGold } = useGame();
@@ -930,15 +932,34 @@ export default function GauntletScreen({ navigation }: Props) {
     return (
       <View style={[styles.container, { justifyContent: 'center', alignItems: 'center', backgroundColor: '#020610' }]}>
         <TierBackground tierLabel="DANGER" />
-        <Image source={require('../../assets/avatars/crucible.png')} style={{ width: 80, height: 80, marginBottom: 20 }} resizeMode="contain" />
-        <Text style={styles.readyTitle}>THE GAUNTLET</Text>
-        <Text style={styles.readySubtitle}>{t('gauntlet.readySubtitle')}</Text>
+        <Image source={require('../../assets/avatars/galaxy.png')} style={{ width: 60, height: 60, marginBottom: 8 }} resizeMode="contain" />
+        <Text style={styles.readyTitle}>{t('gauntlet.title')}</Text>
+        <Text style={[styles.readySubtitle, { marginBottom: 16 }]}>{t('gauntlet.readySubtitle')}</Text>
+
+        {/* What the run looks like: the 8 stages (every 10 correct answers goes one deeper) and the rules */}
+        {/* instructions only: the stage names and art stay a surprise until you reach them */}
+        <View style={styles.readyRules}>
+          {[
+            { icon: require('../../assets/avatars/skull.png'), text: t('gauntlet.ruleOneLife') },
+            { icon: require('../../assets/avatars/hourglass.png'), text: t('gauntlet.ruleTimer', { s: timerForRound(0, false) }) },
+            { icon: require('../../assets/avatars/shield.png'), text: t('gauntlet.ruleShield', { n: 8, max: 3 }) },
+            { icon: require('../../assets/avatars/doomscroll_skull.png'), text: t('gauntlet.ruleBoss', { n: 7 }) },
+            { icon: require('../../assets/avatars/gold_coin.png'), text: t('gauntlet.stagesHint', { bonus: 100 }) },
+          ].map((r, i) => (
+            <View key={i} style={styles.readyRule}>
+              <Image source={r.icon} style={styles.readyRuleIcon} resizeMode="contain" />
+              <Text style={styles.readyRuleText}>{r.text}</Text>
+            </View>
+          ))}
+        </View>
+        {lock.locked ? <QuizLockPanel lock={lock} /> : (
         <TouchableOpacity
           style={styles.readyBtn}
           onPress={() => { startTimeRef.current = Date.now(); setPhase('playing'); beginRound(0); }}
         >
           <Text style={styles.readyBtnText}>{t('quizCommon.letsGo')}</Text>
         </TouchableOpacity>
+        )}
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.readyBackLink}>
           <Text style={styles.readyBackLinkText}>{t('quizCommon.goBack')}</Text>
         </TouchableOpacity>
@@ -1398,6 +1419,10 @@ const styles = StyleSheet.create({
   // ── Ready screen ──────────────────────────────────────────────────────────
   readyTitle:    { color: '#fff', fontSize: 28, fontWeight: 'bold', letterSpacing: 3, marginBottom: 10 },
   readySubtitle: { color: '#666', fontSize: 14, textAlign: 'center', paddingHorizontal: 36, marginBottom: 40 },
+  readyRules:    { alignSelf: 'stretch', marginHorizontal: 20, marginBottom: 20, gap: 10, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, borderColor: '#1f2a4a', backgroundColor: 'rgba(8,14,32,0.85)' },
+  readyRule:     { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  readyRuleIcon: { width: 26, height: 26 },
+  readyRuleText: { flex: 1, color: '#cfd8ee', fontSize: 13, lineHeight: 18 },
   readyBtn:          { backgroundColor: '#4D96FF', paddingHorizontal: 40, paddingVertical: 15, borderRadius: 14 },
   readyBtnText:      { color: '#fff', fontSize: 16, fontWeight: 'bold', letterSpacing: 1.5 },
   readyBackLink:     { marginTop: 20 },

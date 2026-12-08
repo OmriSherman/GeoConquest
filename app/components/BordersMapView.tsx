@@ -58,8 +58,8 @@ function buildShapeHtml(targetId: string, neighborIds: string[]): string {
   <script src="https://unpkg.com/topojson-client@3/dist/topojson-client.min.js"></script>
   <style>
     *{margin:0;padding:0;box-sizing:border-box}
-    html,body{width:100%;height:100%;overflow:hidden;background:#0a0a1a}
-    #map{width:100%;height:100%;background:#0a0a1a}
+    html,body{width:100%;height:100%;overflow:hidden;background:#0d2a4d}
+    #map{width:100%;height:100%;background:#0d2a4d}
     .leaflet-control-attribution,.leaflet-control-zoom{display:none!important}
     #loading{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:#555;font-family:sans-serif;font-size:12px;z-index:999}
   </style>
@@ -91,6 +91,7 @@ function buildShapeHtml(targetId: string, neighborIds: string[]): string {
         
         var targetFeature = null;
         var neighborFeatures = [];
+        var otherFeatures = [];
         
         var targetNum = parseInt(targetId, 10);
         var neighborNums = neighborIds.map(function(id) { return parseInt(id, 10); });
@@ -101,6 +102,8 @@ function buildShapeHtml(targetId: string, neighborIds: string[]): string {
             targetFeature = geojson.features[i];
           } else if (neighborNums.includes(featureId)) {
             neighborFeatures.push(geojson.features[i]);
+          } else {
+            otherFeatures.push(geojson.features[i]);
           }
         }
 
@@ -140,7 +143,14 @@ function buildShapeHtml(targetId: string, neighborIds: string[]): string {
         // Fit to target bounds instead of taking on the sheer size of massive neighbors like Russia
         // We call invalidateSize() to ensure Leaflet reads the actual WebView dimensions before fitting
         map.invalidateSize();
-        map.fitBounds(targetLayer.getBounds().pad(0.15), {animate: false});
+        var fitB = targetLayer.getBounds().pad(0.15);
+        map.fitBounds(fitB, {animate: false});
+        // Other land in the frame: dim grey, so empty areas read as land, and only the blue is sea
+        var viewB = map.getBounds().pad(0.2);
+        otherFeatures.forEach(function(feature) {
+          var l = L.geoJSON(feature, { style: { fillColor: '#2c2c44', fillOpacity: 1, color: '#45455f', weight: 1, opacity: 1 } });
+          if (viewB.intersects(l.getBounds())) { l.addTo(map); l.bringToBack(); }
+        });
       })
       .catch(function(){
         document.getElementById('loading').textContent='Failed to load';

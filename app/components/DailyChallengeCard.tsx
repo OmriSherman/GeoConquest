@@ -18,7 +18,8 @@ export default function DailyChallengeCard() {
     return () => { alive = false; };
   }, []));
 
-  const open = !status?.done;
+  const locked = !!status?.locked && !status?.done;
+  const open = !status?.done && !locked;
   useEffect(() => {
     if (!open) { pulse.setValue(0); return; }
     const loop = Animated.loop(Animated.sequence([
@@ -35,12 +36,12 @@ export default function DailyChallengeCard() {
 
   return (
     <TouchableOpacity activeOpacity={0.85} onPress={() => navigation.navigate('DailyChallenge')} style={styles.wrap}>
-      <View style={[styles.card, open && styles.cardOpen]}>
+      <View style={[styles.card, open && styles.cardOpen, locked && styles.cardLocked]}>
         {open && <Animated.View pointerEvents="none" style={[styles.ring, { opacity: glow }]} />}
         <View style={styles.iconBox}>
           <Animated.Image source={require('../../assets/avatars/star2.png')} style={[styles.icon, open && { transform: [{ scale: starScale }, { rotate: starTilt }] }]} resizeMode="contain" />
         </View>
-        <Text style={styles.title} numberOfLines={2}>{open ? t('dailyChallenge.available') : t('dailyChallenge.title') + ' · ' + t('dailyChallenge.doneToday')}</Text>
+        <Text style={styles.title} numberOfLines={2}>{open ? t('dailyChallenge.available') : locked ? t('dailyChallenge.lockedCard') : t('dailyChallenge.title') + ' · ' + t('dailyChallenge.doneToday')}</Text>
         <Ionicons name="chevron-forward" size={22} color={open ? '#FFD700' : '#5b6088'} />
       </View>
     </TouchableOpacity>
@@ -51,6 +52,7 @@ const styles = StyleSheet.create({
   wrap: { marginBottom: 12 },
   card: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: '#1a1a2e', borderRadius: 16, borderWidth: 1, borderColor: '#2a2a4e', padding: 12 },
   cardOpen: { borderColor: '#FFD700' },
+  cardLocked: { borderColor: '#a78bfa' },
   ring: { position: 'absolute', left: -1, right: -1, top: -1, bottom: -1, borderRadius: 16, borderWidth: 2, borderColor: '#FFD700', shadowColor: '#FFD700', shadowOpacity: 1, shadowRadius: 10, elevation: 8 },
   iconBox: { width: 54, height: 54, borderRadius: 14, backgroundColor: '#0a0a2a', alignItems: 'center', justifyContent: 'center' },
   icon: { width: 38, height: 38 },

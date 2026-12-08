@@ -64,7 +64,8 @@ function getCompareRows(): Array<{ label: string; free: string | boolean; pro: s
     { label: t('premium.compare4'), free: false, pro: true },
     { label: t('premium.compare5'), free: false, pro: true },
     { label: t('premium.compare6'), free: '1×', pro: '2×' },
-    { label: t('premium.compare7'), free: false, pro: true },
+    { label: t('premium.compareDc'), free: t('premium.oncePerWeek'), pro: t('premium.everyDay') },
+    { label: t('quiz.remix'), free: false, pro: true },
     { label: t('premium.compare8'), free: t('premium.flagOnly'), pro: t('premium.allQuizzes') },
   ];
 }
