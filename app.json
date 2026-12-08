@@ -58,7 +58,6 @@
       ],
       "./plugins/withAdIdPermission",
       "expo-localization",
-      "expo-notifications",
       "expo-font"
     ],
     "extra": {

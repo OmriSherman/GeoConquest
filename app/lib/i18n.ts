@@ -9,7 +9,7 @@ import './locales/dailyChallengeStrings';
 import './locales/weeklyStrings';
 import './locales/questMoreStrings'; // new daily quest titles (Passport, Gem Hunt, Daily Challenge)
 import './locales/questDataMoreStrings'; // titles + descriptions of the new big Quests (Passport > Quests)
-import './locales/notificationStrings';
+import './locales/settingsStrings';
 
 export const SUPPORTED = ['en', 'es', 'fr', 'hi', 'zh-Hans', 'he', 'ar'] as const;
 export type AppLocale = (typeof SUPPORTED)[number];

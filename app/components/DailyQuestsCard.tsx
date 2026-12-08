@@ -8,7 +8,6 @@ import { useToast } from '../context/ToastContext';
 import { supabase } from '../lib/supabase';
 import { CHEST_TIERS, ChestState, rewardImage, rewardName } from '../lib/dailyChest';
 import { DailyQuest, DailyQuestsState, claimConquerorChest, claimDailyQuest, fetchDailyQuests, formatCountdown, questTitle } from '../lib/dailyQuests';
-import { maybePromptForNotifications } from '../lib/notifications';
 import { playPurchasedItem, playVictory } from '../lib/audio';
 import { t, useLocale } from '../lib/i18n';
 import GoldCoinIcon from './GoldCoinIcon';
@@ -109,7 +108,6 @@ export default function DailyQuestsCard({ refreshKey = 0, onOpenChest, open = tr
     busy.current = true;
     try {
       const r = await claimDailyQuest(q.slot);
-      setTimeout(() => { void maybePromptForNotifications(); }, 2500); // good moment: first claimed quest
       playPurchasedItem();
       showToast({
         title: t('dailyQuests.rewardToast'), message: '',
