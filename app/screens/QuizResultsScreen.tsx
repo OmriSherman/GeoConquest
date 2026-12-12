@@ -101,13 +101,13 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
   const { score, total, goldEarned, quizType, elapsedSeconds, tierAccent, tierLabel, tierBg, rewardMultiplier = 1, comboExtra = 0, serverExtra, millionairePowerUpsUsed, xpOverride, penaltyPercent, difficulty, repeatWin } = route.params;
   const percentage = Math.round((score / total) * 100);
   const { showToast } = useToast();
-  const { user, addXP, addGold, profile, refreshProfile, incrementQuizCount, nextQuizBoostActive, setNextQuizBoostActive, consumeNextQuizBoost, maps, deductMap, mapsNextRefillAt, mapsAdsUsedToday, grantAdMap, unlockedItems, devInfiniteMapsEnabled } = useAuth();
+  const { user, addXP, addGold, profile, refreshProfile, incrementQuizCount, nextQuizBoostActive, setNextQuizBoostActive, consumeNextQuizBoost, maps, deductMap, mapsNextRefillAt, mapsAdsUsedToday, grantAdMap, unlockedItems } = useAuth();
   const { showAlert } = useAlert();
   const { triggerQuestToast } = useGame();
 
   const tickets = profile?.tickets ?? 0;
   const isConqueror = profile?.is_conquerer ?? false;
-  const skipMapCheck = isConqueror || devInfiniteMapsEnabled || (!DEV_MODE && unlockedItems.has('upgrade_infinite_maps'));
+  const skipMapCheck = isConqueror;
 
   const [xpEarned, setXpEarned] = useState(0);
   const [potionsUsed, setPotionsUsed] = useState<PotionEffect[]>([]);

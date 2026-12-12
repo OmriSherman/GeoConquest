@@ -10,6 +10,9 @@ interface Props {
   xpReward?: string;
   emoji?: string;
   onPress: () => void;
+  onLongPress?: () => void;
+  onPressIn?: () => void;
+  onPressOut?: () => void;
   style?: ViewStyle;
   iconNode?: React.ReactNode;
   isLocked?: boolean;
@@ -27,7 +30,7 @@ interface Props {
   eventMult?: number;
 }
 
-export default function QuizCard({ title, goldReward, goldRewardParts, xpReward, emoji, onPress, style, iconNode, isLocked, cardState, costBadge, costBadgeStyle, shouldBlink, compact, eventMult }: Props) {
+export default function QuizCard({ title, goldReward, goldRewardParts, xpReward, emoji, onPress, onLongPress, onPressIn, onPressOut, style, iconNode, isLocked, cardState, costBadge, costBadgeStyle, shouldBlink, compact, eventMult }: Props) {
   const isNightmare = !isLocked && (title === '???' || title.toLowerCase().includes('nightmare'));
   const palette = isLocked ? CARD_PALETTES.unique : cardState && cardState !== 'normal' ? CARD_PALETTES[cardState] : null;
 
@@ -81,6 +84,10 @@ export default function QuizCard({ title, goldReward, goldRewardParts, xpReward,
           isLocked && { backgroundColor: CARD_PALETTES.unique.cardBg, borderColor: CARD_PALETTES.unique.cardBorder, borderWidth: 2, shadowOpacity: 0, elevation: 0 },
         ]}
         onPress={onPress}
+        onLongPress={onLongPress}
+        onPressIn={onPressIn}
+        onPressOut={onPressOut}
+        delayLongPress={2500}
         activeOpacity={isLocked ? 1 : 0.85}
       >
       {compact && isLocked && <Image source={require('../../assets/avatars/lock.png')} style={styles.lockCorner} resizeMode="contain" />}

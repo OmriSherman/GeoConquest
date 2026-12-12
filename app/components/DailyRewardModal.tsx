@@ -12,7 +12,9 @@ import { t, useLocale } from '../lib/i18n';
 import { XpIcon } from './XpIcon';
 import QuestBonusRow from './QuestBonusRow';
 import { MYTHIC_REWARD_IMAGES } from '../lib/mythicChest';
-import { loadPotionPreview, activatePotionPreview } from '../lib/potionPreview';
+import { loadPotionPreview, activatePotionPreview, purchasePotionPreview } from '../lib/potionPreview';
+import { getRegularPotionPrice } from '../lib/potionPricing';
+import { salePrice, saleFor, useEvents } from '../lib/events';
 
 function tierName(name: string) {
   return t(`dailyChest.tiers.${name}`, { defaultValue: name });
@@ -36,9 +38,11 @@ function quizCount(n: number) {
   return t('dailyChest.quizCount', { n, defaultValue: `${n} quizzes` });
 }
 
-export default function DailyRewardModal({ inventoryRequest = 0, openRequest = 0, onClaimed, onShopPotions }: { inventoryRequest?: number; openRequest?: number; onClaimed?: () => void; onShopPotions?: () => void }) {
+export default function DailyRewardModal({ inventoryRequest = 0, openRequest = 0, onClaimed }: { inventoryRequest?: number; openRequest?: number; onClaimed?: () => void }) {
   useLocale();
-  const { profile, claimDailyReward, unlockedItems } = useAuth();
+  const { profile, claimDailyReward, unlockedItems, refreshProfile } = useAuth();
+  const events = useEvents();
+  const [buyingPotion, setBuyingPotion] = useState(false);
   const [chest, setChest] = useState<ChestState | null>(null);
   const [visible, setVisible] = useState(false);
   const [inventoryVisible, setInventoryVisible] = useState(false);
@@ -162,6 +166,24 @@ export default function DailyRewardModal({ inventoryRequest = 0, openRequest = 0
       if (mounted.current) { setError(e instanceof Error ? e.message : 'Could not open chest. Try again.'); setPhase('ready'); }
     } finally { opening.current = false; wobble.setValue(0); }
   };
+  const buyPotion = async (kind: PotionKind) => {
+    if (!profile || buyingPotion) return;
+    const price = salePrice(getRegularPotionPrice(kind, profile.xp ?? 0), saleFor(events, 'potions'));
+    if ((profile.gold_balance ?? 0) < price) { setInventoryError(t('shop.notEnoughGold')); return; }
+    setBuyingPotion(true); setInventoryError('');
+    try {
+      if (DEV_MODE) await purchasePotionPreview(profile.id, kind);
+      else {
+        const { error } = await supabase.rpc('purchase_regular_potion', { p_kind: kind });
+        if (error) throw error;
+        await refreshProfile();
+      }
+      playPurchase();
+      await loadPotions();
+    } catch (e) { setInventoryError(e instanceof Error ? e.message : t('shop.purchaseFailed')); }
+    finally { setBuyingPotion(false); }
+  };
+
   const activate = async (potion: Potion) => {
     if (activationLock.current) return;
     activationLock.current = true; setActivating(true); setInventoryError('');
@@ -277,7 +299,14 @@ export default function DailyRewardModal({ inventoryRequest = 0, openRequest = 0
         </View>)}
         <Text style={styles.oddsTitle}>{t('dailyChest.storedPotions')}</Text>
         {potions.length === 0 && <View style={styles.empty}><Image source={REWARD_IMAGES.xp_potion} style={styles.rewardImage} resizeMode="contain" /><Text style={styles.subtitle}>{t('dailyChest.emptyPotions')}</Text></View>}
-        {onShopPotions && <TouchableOpacity accessibilityRole="button" style={[styles.activateButton, { marginTop: 12 }]} onPress={() => { setInventoryVisible(false); onShopPotions(); }}><Text style={styles.primaryText}>{t('dailyChest.buyRegularPotions')}</Text></TouchableOpacity>}
+        <Text style={styles.oddsTitle}>{t('dailyChest.buyRegularPotions')}</Text>
+        {(['gold_potion', 'xp_potion'] as const).map(k => {
+          const price = salePrice(getRegularPotionPrice(k, profile?.xp ?? 0), saleFor(events, 'potions'));
+          return <TouchableOpacity key={k} accessibilityRole="button" disabled={buyingPotion} onPress={() => void buyPotion(k)} style={[styles.activateButton, { marginTop: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }, buyingPotion && { opacity: 0.45 }]}>
+            <Image source={REWARD_IMAGES[k]} style={{ width: 22, height: 22 }} resizeMode="contain" />
+            <Text style={styles.primaryText}>{k === 'gold_potion' ? t('shop.goldPotion') : t('shop.xpPotion')} · {price.toLocaleString()}</Text>
+          </TouchableOpacity>;
+        })}
         {potions.map(p => { const boost = p.boost_percent ?? 50; return <View key={`${p.kind}:${p.duration}`} style={styles.inventoryRow}>
           <Image source={boost >= 200 ? MYTHIC_REWARD_IMAGES[p.kind] : REWARD_IMAGES[p.kind]} style={styles.inventoryIcon} resizeMode="contain" /><View style={{ flex: 1 }}><Text style={styles.hubTitle}>{potionName(p.kind, boost)} ×{p.quantity}</Text><Text style={styles.small}>+{boost}% · {quizCount(p.duration)}</Text></View>
           <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('dailyChest.accessibility.activatePotion', { name: potionName(p.kind, boost), n: p.duration })} disabled={activating} onPress={() => void activate(p)} style={[styles.activateButton, activating && { opacity: 0.45 }]}><Text style={styles.primaryText}>{t('dailyChest.use')}</Text></TouchableOpacity>

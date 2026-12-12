@@ -58,15 +58,16 @@ export default function DailyQuestsCard({ refreshKey = 0, onOpenChest, open = tr
   const [state, setState] = useState<DailyQuestsState | null>(null);
   const [chest, setChest] = useState<ChestState | null>(null);
   const [failed, setFailed] = useState(false);
+  const [errMsg, setErrMsg] = useState('');
   const busy = useRef(false);
 
   const load = useCallback(async () => {
     if (!profile?.id) return;
     try {
       const [q, c] = await Promise.all([fetchDailyQuests(), supabase.rpc('get_daily_chest')]);
-      setState(q); setFailed(false);
+      setState(q); setFailed(false); setErrMsg('');
       if (c.data) setChest(c.data as ChestState);
-    } catch { setFailed(true); }
+    } catch (e) { setFailed(true); setErrMsg(e instanceof Error ? e.message : String(e)); }
   }, [profile?.id]);
 
   useFocusEffect(useCallback(() => { void load(); }, [load, refreshKey]));
@@ -165,7 +166,7 @@ export default function DailyQuestsCard({ refreshKey = 0, onOpenChest, open = tr
         {onToggle && <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={22} color="#aaa" style={{ marginLeft: 8 }} />}
       </TouchableOpacity>
       {!open ? null : failed && !state ? (
-        <TouchableOpacity onPress={() => void load()}><Text style={styles.error}>{t('dailyQuests.loadError')} {t('dailyQuests.retry')}</Text></TouchableOpacity>
+        <TouchableOpacity onPress={() => void load()}><Text style={styles.error}>{t('dailyQuests.loadError')} {t('dailyQuests.retry')}{__DEV__ && errMsg ? `\n${errMsg}` : ''}</Text></TouchableOpacity>
       ) : !state ? null : visible.map((q, i) => {
         const pct = Math.min(1, q.progress / q.target);
         const color = q.slot === 4 ? CONQ_COLOR : TIER_COLOR[q.tier];

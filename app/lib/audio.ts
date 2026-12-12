@@ -50,7 +50,7 @@ async function playSfx(source: ReturnType<typeof require>): Promise<void> {
         }
       });
       sound.playAsync().catch(finish);
-      timeout = setTimeout(finish, 5000);
+      timeout = setTimeout(finish, 7000); // longest sfx (ritual_forge) is 5.5 s
     });
   } catch (error) {
     console.warn('[audio] SFX playback failed', error);
@@ -280,3 +280,6 @@ export function playGemBuy() {
 /** Gem Hunt end screens (1.5–2s): a sparkling major fanfare for a won hunt, a falling minor sigh for a lost one. */
 export function playHuntWin() { return playSfx(require('../assets/sfx/hunt_win.wav')); }
 export function playHuntLose() { return playSfx(require('../assets/sfx/hunt_lose.wav')); }
+/** Dark Scroll assembly ritual: rising tritone drone + heartbeat, then the epic forging of the scroll */
+export function playRitualRise() { return playSfx(require('../assets/sfx/ritual_rise.wav')); }
+export function playRitualForge() { return playSfx(require('../assets/sfx/ritual_forge.wav')); }

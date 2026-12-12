@@ -11,8 +11,8 @@ const CFG = {
 
 /** Real-money upsell row placed inside existing popups. Opens the Store at the matching section; the popup closes first. */
 export default function StoreUpsellCard({ kind, onBeforeOpen }: { kind: 'maps' | 'tickets'; onBeforeOpen?: () => void }) {
-  const { profile, unlockedItems } = useAuth();
-  if (kind === 'maps' && (profile?.is_conquerer || unlockedItems.has('upgrade_infinite_maps'))) return null;
+  const { profile } = useAuth();
+  if (kind === 'maps' && profile?.is_conquerer) return null;
   const c = CFG[kind];
   return (
     <TouchableOpacity

@@ -5,12 +5,12 @@ import { translations } from './strings';
 
 const S: Record<string, Record<string, any>> = {
   en: {
-    title: 'Daily Quests', resetsIn: 'Resets in %{time}', easy: 'Easy', medium: 'Medium', hard: 'Hard',
-    claim: 'Claim', claimed: 'Claimed', openChest: 'Open chest', swap: 'Swap', swapTitle: 'Swap this quest?',
-    swapBody: 'You get one free swap a day. The new quest replaces this one.', cancel: 'Cancel',
-    loadError: 'Could not load your quests.', retry: 'Retry', conqueror: 'Conqueror: rewards doubled',
-    chestLocked: "Finish today's Hard quest to open your Daily Chest.", dailyChest: 'Daily Chest',
-    rewardToast: 'Quest reward', gold: '%{n} gold', xp: '%{n} XP',
+    title: 'Daily Missions', resetsIn: 'Resets in %{time}', easy: 'Easy', medium: 'Medium', hard: 'Hard',
+    claim: 'Claim', claimed: 'Claimed', openChest: 'Open chest', swap: 'Swap', swapTitle: 'Swap this mission?',
+    swapBody: 'You get one free swap a day. The new mission replaces this one.', cancel: 'Cancel',
+    loadError: 'Could not load your missions.', retry: 'Retry', conqueror: 'Conqueror: rewards doubled',
+    chestLocked: "Finish today's Hard mission to open your Daily Chest.", dailyChest: 'Daily Chest',
+    rewardToast: 'Mission reward', gold: '%{n} gold', xp: '%{n} XP',
     metric: {
       quizzes: { one: 'Complete %{n} quiz', other: 'Complete %{n} quizzes' },
       correct: { one: 'Answer %{n} question correctly', other: 'Answer %{n} questions correctly' },
@@ -43,12 +43,12 @@ const S: Record<string, Record<string, any>> = {
     },
   },
   fr: {
-    title: 'Quêtes quotidiennes', resetsIn: 'Réinitialisation dans %{time}', easy: 'Facile', medium: 'Moyenne', hard: 'Difficile',
-    claim: 'Récupérer', claimed: 'Récupérée', openChest: 'Ouvrir le coffre', swap: 'Changer', swapTitle: 'Changer cette quête ?',
-    swapBody: 'Vous avez un changement gratuit par jour. La nouvelle quête remplace celle-ci.', cancel: 'Annuler',
-    loadError: 'Impossible de charger vos quêtes.', retry: 'Réessayer', conqueror: 'Conquérant : récompenses doublées',
-    chestLocked: "Terminez la quête Difficile du jour pour ouvrir votre Coffre quotidien.", dailyChest: 'Coffre quotidien',
-    rewardToast: 'Récompense de quête', gold: '%{n} or', xp: '%{n} XP',
+    title: 'Missions quotidiennes', resetsIn: 'Réinitialisation dans %{time}', easy: 'Facile', medium: 'Moyenne', hard: 'Difficile',
+    claim: 'Récupérer', claimed: 'Récupérée', openChest: 'Ouvrir le coffre', swap: 'Changer', swapTitle: 'Changer cette mission ?',
+    swapBody: 'Vous avez un changement gratuit par jour. La nouvelle mission remplace celle-ci.', cancel: 'Annuler',
+    loadError: 'Impossible de charger vos missions.', retry: 'Réessayer', conqueror: 'Conquérant : récompenses doublées',
+    chestLocked: "Terminez la mission Difficile du jour pour ouvrir votre Coffre quotidien.", dailyChest: 'Coffre quotidien',
+    rewardToast: 'Récompense de mission', gold: '%{n} or', xp: '%{n} XP',
     metric: {
       quizzes: { one: 'Terminez %{n} quiz', other: 'Terminez %{n} quiz' },
       correct: { one: 'Répondez correctement à %{n} question', other: 'Répondez correctement à %{n} questions' },
@@ -62,12 +62,12 @@ const S: Record<string, Record<string, any>> = {
     },
   },
   hi: {
-    title: 'दैनिक क्वेस्ट', resetsIn: '%{time} में रीसेट', easy: 'आसान', medium: 'मध्यम', hard: 'कठिन',
-    claim: 'पाएँ', claimed: 'प्राप्त', openChest: 'चेस्ट खोलें', swap: 'बदलें', swapTitle: 'यह क्वेस्ट बदलें?',
-    swapBody: 'रोज़ एक बार मुफ़्त बदलाव मिलता है। नई क्वेस्ट इसकी जगह लेगी।', cancel: 'रद्द करें',
-    loadError: 'आपकी क्वेस्ट लोड नहीं हो सकीं।', retry: 'फिर कोशिश करें', conqueror: 'कॉन्कर्र: इनाम दोगुने',
-    chestLocked: 'दैनिक चेस्ट खोलने के लिए आज की कठिन क्वेस्ट पूरी करें।', dailyChest: 'दैनिक चेस्ट',
-    rewardToast: 'क्वेस्ट इनाम', gold: '%{n} सोना', xp: '%{n} XP',
+    title: 'दैनिक मिशन', resetsIn: '%{time} में रीसेट', easy: 'आसान', medium: 'मध्यम', hard: 'कठिन',
+    claim: 'पाएँ', claimed: 'प्राप्त', openChest: 'चेस्ट खोलें', swap: 'बदलें', swapTitle: 'यह मिशन बदलें?',
+    swapBody: 'रोज़ एक बार मुफ़्त बदलाव मिलता है। नया मिशन इसकी जगह लेगी।', cancel: 'रद्द करें',
+    loadError: 'आपके मिशन लोड नहीं हो सके।', retry: 'फिर कोशिश करें', conqueror: 'कॉन्कर्र: इनाम दोगुने',
+    chestLocked: 'दैनिक चेस्ट खोलने के लिए आज की कठिन मिशन पूरी करें।', dailyChest: 'दैनिक चेस्ट',
+    rewardToast: 'मिशन इनाम', gold: '%{n} सोना', xp: '%{n} XP',
     metric: {
       quizzes: { one: '%{n} क्विज़ पूरा करें', other: '%{n} क्विज़ पूरे करें' },
       correct: { one: '%{n} प्रश्न सही हल करें', other: '%{n} प्रश्न सही हल करें' },
@@ -140,9 +140,9 @@ const S: Record<string, Record<string, any>> = {
 };
 
 const H: Record<string, Record<string, string>> = {
-  en: { questComplete: 'Quest complete!', questCompleteBody: 'Claim your reward in the Quizzes tab.', chestBonus: '+%{pct}% level bonus' },
+  en: { questComplete: 'Mission complete!', questCompleteBody: 'Claim your reward in the Quizzes tab.', chestBonus: '+%{pct}% level bonus' },
   es: { questComplete: '¡Misión completada!', questCompleteBody: 'Reclama tu recompensa en la pestaña Quizzes.', chestBonus: '+%{pct}% por nivel' },
-  fr: { questComplete: 'Quête terminée !', questCompleteBody: 'Récupérez votre récompense dans l’onglet Quiz.', chestBonus: '+%{pct} % bonus de niveau' },
+  fr: { questComplete: 'Mission terminée !', questCompleteBody: 'Récupérez votre récompense dans l’onglet Quiz.', chestBonus: '+%{pct} % bonus de niveau' },
   hi: { questComplete: 'मिशन पूरा!', questCompleteBody: 'क्विज़ टैब में अपना इनाम लें।', chestBonus: '+%{pct}% लेवल बोनस' },
   'zh-Hans': { questComplete: '任务完成！', questCompleteBody: '请在“测验”标签页领取奖励。', chestBonus: '+%{pct}% 等级加成' },
   he: { questComplete: 'המשימה הושלמה!', questCompleteBody: 'אספו את הפרס בלשונית החידונים.', chestBonus: '+%{pct}% בונוס רמה' },
@@ -456,7 +456,7 @@ for (const l of Object.keys(SHORT)) {
   Object.assign(S[l].metric, metrics);
 }
 
-const QC: Record<string, string> = { en: 'Daily Quests complete!', es: '¡Misiones diarias completadas!', fr: 'Quêtes quotidiennes terminées !', hi: 'दैनिक क्वेस्ट पूरे!', 'zh-Hans': '每日任务完成！', he: 'המשימות היומיות הושלמו!', ar: 'اكتملت المهام اليومية!' };
+const QC: Record<string, string> = { en: 'Daily Missions complete!', es: '¡Misiones diarias completadas!', fr: 'Missions quotidiennes terminées !', hi: 'दैनिक मिशन पूरे!', 'zh-Hans': '每日任务完成！', he: 'המשימות היומיות הושלמו!', ar: 'اكتملت المهام اليومية!' };
 for (const l of Object.keys(QC)) S[l].questsComplete = QC[l];
 for (const locale of Object.keys(S)) (translations[locale] as any).dailyQuests = S[locale];
 {

@@ -11,6 +11,8 @@ import GoldShopScreen from './GoldShopScreen';
 import { useAuth } from '../context/AuthContext';
 import { useGame } from '../context/GameContext';
 import { useAlert, storeButtons } from '../context/AlertContext';
+import { supabase } from '../lib/supabase';
+import FragmentFoundModal, { Frag } from '../components/FragmentFoundModal';
 import StoreUpsellCard from '../components/StoreUpsellCard';
 import { useToast } from '../context/ToastContext';
 import { playPurchasedItem } from '../lib/audio';
@@ -125,14 +127,36 @@ export default function QuizMenuScreen({ navigation }: Props) {
   const { ticketAdsRemaining, ticketAdReward } = useAuth();
   useGameConfig();
   const events = useEvents();
-  const { disabledUpgrades, unlockedItems, profile, purchaseTicket, purchaseTickets, maps, mapsNextRefillAt, mapsAdsUsedToday, deductMap, grantAdMap, syncMaps, devConquerorEnabled, setDevConquerorEnabled, devInfiniteMapsEnabled, setDevInfiniteMapsEnabled, devOwnAllItems, setDevOwnAllItems } = useAuth();
+  const { disabledUpgrades, unlockedItems, profile, purchaseTicket, purchaseTickets, maps, mapsNextRefillAt, mapsAdsUsedToday, deductMap, grantAdMap, syncMaps, devConquerorEnabled, setDevConquerorEnabled, devOwnAllItems, setDevOwnAllItems } = useAuth();
   const { showAlert } = useAlert();
   const { showToast } = useToast();
   const { questHighlightId } = useGame();
   const [showGoldShop, setShowGoldShop] = useState(false);
   const [showTicketModal, setShowTicketModal] = useState(false);
-  const [nightmareCompleted, setNightmareCompleted] = useState(false);
   const [showMapsModal, setShowMapsModal] = useState(false);
+  const [foundFrag, setFoundFrag] = useState<{ frag: Frag; count?: number; already?: boolean } | null>(null);
+  const buzzTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const buzzLoop = useRef<ReturnType<typeof setInterval> | null>(null);
+  // Hold the nameless card: after 1s the phone starts to buzz, harder the longer you hold; at 2.5s the hidden Dark Scroll fragment answers
+  const stopBuzz = () => { if (buzzTimer.current) clearTimeout(buzzTimer.current); if (buzzLoop.current) clearInterval(buzzLoop.current); buzzTimer.current = buzzLoop.current = null; };
+  const startBuzz = () => {
+    stopBuzz();
+    buzzTimer.current = setTimeout(() => {
+      let k = 0;
+      buzzLoop.current = setInterval(() => { Haptics.impactAsync(++k > 8 ? Haptics.ImpactFeedbackStyle.Heavy : Haptics.ImpactFeedbackStyle.Medium); }, 110);
+    }, 1000);
+  };
+  useEffect(() => stopBuzz, []);
+  const findHiddenFragment = async () => {
+    stopBuzz();
+    // DEV: show the whole sequence every time without touching the database, so it can be tested again and again
+    if (DEV_MODE) { setFoundFrag({ frag: 'hidden', count: 1 }); return; }
+    const before = await supabase.rpc('get_scroll_state');
+    const had = ((before.data as any)?.frags ?? []).includes('hidden');
+    if (!had) { const { error } = await supabase.rpc('claim_scroll_fragment', { p_frag: 'hidden' }); if (error) return; }
+    const after = await supabase.rpc('get_scroll_state');
+    setFoundFrag({ frag: 'hidden', count: ((after.data as any)?.frags ?? []).length, already: had });
+  };
   const [mapsRemainingSeconds, setMapsRemainingSeconds] = useState(0);
   const [actionLoading, setActionLoading] = useState(false);
   const [previewQuizLocks, setPreviewQuizLocks] = useState(false);
@@ -165,13 +189,7 @@ export default function QuizMenuScreen({ navigation }: Props) {
   const gold = profile?.gold_balance ?? 0;
   const playerLevel = getLevelInfo(profile?.xp ?? 0).level;
   const isConqueror = profile?.is_conquerer ?? false;
-  const skipMapCheck = isConqueror || devInfiniteMapsEnabled || (!DEV_MODE && unlockedItems.has('upgrade_infinite_maps'));
-  const rewardParts = (suffix: string) => {
-    if (suffix === 'maxPrize') return { xpAmount: '1,000', suffix: t('quizMenu.maxPrize') };
-    if (suffix === 'drawAccuracy') return { xpAmount: '0-50', suffix: t('quizMenu.byAccuracy') };
-    if (suffix === 'perCorrectOnly') return {};
-    return { xpAmount: suffix };
-  };
+  const skipMapCheck = isConqueror;
 
   const TICKET_COST = 2000;
   const PACK_COST = 8500;
@@ -289,10 +307,6 @@ export default function QuizMenuScreen({ navigation }: Props) {
     useCallback(() => {
       navigatingRef.current = false;
       syncMaps();
-      const key = profile?.id
-        ? `@achievements/${profile.id}/nightmare_completed`
-        : '@achievements/nightmare_completed';
-      AsyncStorage.getItem(key).then(val => setNightmareCompleted(val === 'true'));
     }, [profile?.id])
   );
 
@@ -418,16 +432,8 @@ export default function QuizMenuScreen({ navigation }: Props) {
         >
           <Text style={{ color: '#f6d365', textAlign: 'center', fontWeight: '700' }}>DEV · {devOwnAllItems ? 'Own ALL avatars — tap for defaults only' : 'Defaults only — tap to own ALL avatars'}</Text>
         </TouchableOpacity>}
-        {DEV_MODE && <TouchableOpacity
-          accessibilityRole="switch"
-          accessibilityState={{ checked: devInfiniteMapsEnabled }}
-          accessibilityLabel="Toggle infinite maps"
-          onPress={() => void setDevInfiniteMapsEnabled(!devInfiniteMapsEnabled)}
-          style={{ padding: 12, marginBottom: 8, borderRadius: 12, borderWidth: 1, borderColor: '#60a5fa', backgroundColor: '#08182e' }}
-        >
-          <Text style={{ color: '#93c5fd', textAlign: 'center', fontWeight: '700' }}>DEV · Infinite maps {devInfiniteMapsEnabled ? 'enabled' : 'disabled'} — tap to toggle</Text>
-        </TouchableOpacity>}
-        <DailyRewardModal inventoryRequest={inventoryRequest} openRequest={chestRequest} onClaimed={() => setQuestsRefresh(n => n + 1)} onShopPotions={() => navigation.getParent()?.navigate('Shop', { initialTab: 'upgrades' })} />
+        <FragmentFoundModal frag={foundFrag?.frag ?? null} count={foundFrag?.count} already={foundFrag?.already} onClose={() => setFoundFrag(null)} />
+        <DailyRewardModal inventoryRequest={inventoryRequest} openRequest={chestRequest} onClaimed={() => setQuestsRefresh(n => n + 1)} />
         <DailyQuestsCard refreshKey={questsRefresh} onOpenChest={() => setChestRequest(n => n + 1)} open={questsOpen} onToggle={() => setQuestsOpen(o => !o)} onUpgrade={() => navigation.getParent()?.navigate('Premium')} />
         {(() => {
         const renderQuiz = (quiz: (typeof QUIZZES)[number], index: number) => {
@@ -512,7 +518,7 @@ export default function QuizMenuScreen({ navigation }: Props) {
               title={t('quiz.gauntlet')}
               iconNode={<Image source={require('../../assets/avatars/galaxy.png')} style={{ width: 42, height: 42 }} resizeMode="contain" />}
               costBadgeStyle={lockBadgeStyle('Gauntlet')}
-              costBadge={lockBadge('Gauntlet') ?? <Text style={{ color: '#ff6b35', fontSize: 11, fontWeight: '800', letterSpacing: 1 }}>{t('quizMenu.endgame')}</Text>}
+              costBadge={lockBadge('Gauntlet')}
               style={{ borderColor: '#ff6b35', borderWidth: 1.5 }}
               onPress={async () => {
                 if (gauntletLocked) { if (navigatingRef.current) return; navigatingRef.current = true; navigation.navigate('Gauntlet' as any); return; }
@@ -567,7 +573,7 @@ export default function QuizMenuScreen({ navigation }: Props) {
           return (
             <QuizCard
               title={isUnlocked ? t('quiz.nightmare') : "???"}
-              iconNode={<Image source={require('../../assets/avatars/beast_mark.png')} style={{ width: 42, height: 42 }} resizeMode="contain" />}
+              iconNode={<Image source={isUnlocked ? require('../../assets/avatars/beast_mark.png') : require('../../assets/avatars/dark_scroll.png')} style={{ width: 42, height: 42 }} resizeMode="contain" />}
               onPress={async () => {
                 if (isUnlocked) {
                   if (!skipMapCheck && maps <= 0) {
@@ -581,8 +587,13 @@ export default function QuizMenuScreen({ navigation }: Props) {
                     if (!ok) { navigatingRef.current = false; setShowMapsModal(true); return; }
                   }
                   navigation.navigate('NightmareQuiz' as any);
+                } else {
+                  navigation.navigate('DarkScroll' as any);
                 }
               }}
+              onPressIn={isUnlocked ? undefined : startBuzz}
+              onPressOut={isUnlocked ? undefined : stopBuzz}
+              onLongPress={isUnlocked ? undefined : findHiddenFragment}
               style={{
                 borderColor: '#b30000',
                 borderWidth: 2,

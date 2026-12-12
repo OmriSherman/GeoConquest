@@ -367,7 +367,7 @@ export default function GoldShopScreen({ onClose, focus }: { onClose?: () => voi
           <View key={sec.kind} style={{ gap: 12 }} onLayout={(e) => { if (focus === sec.kind) scrollRef.current?.scrollTo({ y: Math.max(0, e.nativeEvent.layout.y - 8), animated: false }); }}>
             <Text style={styles.sectionHeader}>{t(sec.titleKey)}</Text>
             {GOLD_PACKAGES.filter(p => p.kind === sec.kind && (!iapReady || storeProducts.length === 0 || p.kind === 'gold' || getStorePrice(p.productId) !== null)).map((pkg) => {
-              const owned = pkg.kind === 'maps' && (!!profile?.is_conquerer || unlockedItems.has('upgrade_infinite_maps'));
+              const owned = pkg.kind === 'maps' && !!profile?.is_conquerer;
             const storePrice = getStorePrice(pkg.productId);
             const displayPrice = storePrice || pkg.price;
 

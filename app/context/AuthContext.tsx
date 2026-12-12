@@ -21,7 +21,6 @@ const MUTATIONS_KEY = (uid: string) => `@geoquest/pending_mutations_${uid}`;
 const NEXT_QUIZ_BOOST_KEY = (uid: string) => `@geoquest/next_quiz_boost_${uid}`;
 const DEV_CONQUEROR_KEY = '@geoquest/dev_conqueror_enabled';
 const DEV_OWN_ALL_KEY = '@geoquest/dev_own_all_items';
-const DEV_INFINITE_MAPS_KEY = '@geoquest/dev_infinite_maps_enabled';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 type PendingMutation =
@@ -217,8 +216,6 @@ interface AuthContextValue {
   purchaseConqueror: (plan: 'unlimited' | 'monthly' | 'yearly') => Promise<void>;
   devConquerorEnabled: boolean;
   setDevConquerorEnabled: (enabled: boolean) => Promise<void>;
-  devInfiniteMapsEnabled: boolean;
-  setDevInfiniteMapsEnabled: (enabled: boolean) => Promise<void>;
   devOwnAllItems: boolean;
   setDevOwnAllItems: (enabled: boolean) => Promise<void>;
   nextQuizBoostActive: boolean;
@@ -254,14 +251,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const ticketAdsRemaining = ticketAdState.date === new Date().toISOString().slice(0, 10) ? ticketAdState.remaining : 3;
   const [mapsNextRefillAt, setMapsNextRefillAt] = useState<Date | null>(null);
   const [devConquerorEnabled, setDevConquerorEnabledState] = useState(true);
-  const [devInfiniteMapsEnabled, setDevInfiniteMapsEnabledState] = useState(false);
   const [devOwnAllItems, setDevOwnAllItemsState] = useState(true);
   // DEV: 'own all' unlocks every item; otherwise only real items + upgrades (so every mode stays playable).
   const unlockedItems = React.useMemo(() => {
     if (!DEV_MODE) return unlockedItemsRaw;
-    const ids = [...DEV_UNLOCKED_ITEM_IDS].filter(id => id !== 'upgrade_infinite_maps' && (devOwnAllItems || id.startsWith('upgrade_')));  // infinite maps only via the DEV toggle / a real purchase, so the Store can show it as buyable
+    const ids = [...DEV_UNLOCKED_ITEM_IDS].filter(id => (devOwnAllItems || id.startsWith('upgrade_')));
     return new Set([...unlockedItemsRaw, ...ids]);
-  }, [unlockedItemsRaw, devOwnAllItems]);  // ponytail: infinite maps in DEV = devInfiniteMapsEnabled toggle (see skipMapCheck)
+  }, [unlockedItemsRaw, devOwnAllItems]);
 
   // ── Bootstrap ──────────────────────────────────────────────────────────────
   //
@@ -279,9 +275,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       });
       AsyncStorage.getItem(DEV_OWN_ALL_KEY).then(value => {
         if (value !== null) setDevOwnAllItemsState(value === '1');
-      });
-      AsyncStorage.getItem(DEV_INFINITE_MAPS_KEY).then(value => {
-        if (value !== null) setDevInfiniteMapsEnabledState(value === '1');
       });
     }
     AsyncStorage.getItem('@disabled_upgrades').then(val => {
@@ -1273,7 +1266,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   async function deductMap(): Promise<boolean> {
     if (!profile) return false;
-    if (profile.is_conquerer || devInfiniteMapsEnabled) return true;
+    if (profile.is_conquerer) return true;
     if (DEV_MODE) {
       const count = Math.max(0, maps - 1);
       setMaps(count);
@@ -1291,7 +1284,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   async function refundMap(): Promise<boolean> {
-    if (!profile || devInfiniteMapsEnabled || profile.is_conquerer) return false;
+    if (!profile || profile.is_conquerer) return false;
     if (DEV_MODE) {
       const count = Math.min(5, maps + 1);
       setMaps(count);
@@ -1364,12 +1357,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await AsyncStorage.setItem(DEV_OWN_ALL_KEY, enabled ? '1' : '0');
   }
 
-  async function setDevInfiniteMapsEnabled(enabled: boolean) {
-    if (!DEV_MODE) return;
-    setDevInfiniteMapsEnabledState(enabled);
-    await AsyncStorage.setItem(DEV_INFINITE_MAPS_KEY, enabled ? '1' : '0');
-  }
-
   // Define effectiveMaxTurns
   const effectiveMaxTurns = React.useMemo(() => {
     let t = 10;
@@ -1423,8 +1410,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         purchaseConqueror,
         devConquerorEnabled,
         setDevConquerorEnabled,
-        devInfiniteMapsEnabled,
-        setDevInfiniteMapsEnabled,
         devOwnAllItems,
         setDevOwnAllItems,
         nextQuizBoostActive,

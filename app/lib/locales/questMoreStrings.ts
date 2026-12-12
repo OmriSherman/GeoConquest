@@ -5,7 +5,7 @@ import { translations } from './strings';
 
 const M: Record<string, { metric: Record<string, any>; bonus: string }> = {
   en: {
-    bonus: 'Quest bonus',
+    bonus: 'Mission bonus',
     metric: {
       stamp_found: 'Collect a Passport stamp',
       stamp_hunt: 'Answer %{n} countries right that you have no stamp for',
@@ -31,7 +31,7 @@ const M: Record<string, { metric: Record<string, any>; bonus: string }> = {
     },
   },
   fr: {
-    bonus: 'Bonus de quête',
+    bonus: 'Bonus de mission',
     metric: {
       stamp_found: 'Obtenez un tampon du Passeport',
       stamp_hunt: 'Répondez juste pour %{n} pays dont vous n’avez pas encore le tampon',
@@ -44,7 +44,7 @@ const M: Record<string, { metric: Record<string, any>; bonus: string }> = {
     },
   },
   hi: {
-    bonus: 'क्वेस्ट बोनस',
+    bonus: 'मिशन बोनस',
     metric: {
       stamp_found: 'पासपोर्ट का एक स्टैम्प पाएँ',
       stamp_hunt: '%{n} ऐसे देशों के सही उत्तर दें जिनका स्टैम्प आपके पास नहीं है',

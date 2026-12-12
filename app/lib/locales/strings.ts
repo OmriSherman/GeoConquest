@@ -528,8 +528,6 @@ export const translations: Record<string, Catalog> = {
       millionaireSwapDesc: 'Swap one question in the Millionaire Quiz',
       darkScroll: 'Dark Scroll',
       darkScrollDesc: 'Unlocks the Nightmare Quiz',
-      infiniteMaps: 'Infinite Maps',
-      infiniteMapsDesc: 'Never wait for maps again',
       speedDetectiveQuest: 'Turn in Speed Detective quest',
       groundInvasionQuest: 'Turn in Ground Invasion quest',
       acquireTickets: 'acquire millionaire tickets',
@@ -1599,19 +1597,19 @@ Object.assign((translations['hi'] as any).quizCommon, { sixOptions: '6 विक
 Object.assign((translations['zh-Hans'] as any).quizCommon, { sixOptions: '6个选项' });
 Object.assign((translations['he'] as any).quizCommon, { sixOptions: '6 אפשרויות' });
 Object.assign((translations['ar'] as any).quizCommon, { sixOptions: '6 خيارات' });
-Object.assign((translations['en'] as any).flagQuiz, { whichFlagOfShort: 'Which flag belongs to…' });
-Object.assign((translations['en'] as any).shapeQuiz, { whichShapeOfShort: 'Which shape belongs to…' });
-Object.assign((translations['es'] as any).flagQuiz, { whichFlagOfShort: '¿Qué bandera pertenece a…?' });
-Object.assign((translations['es'] as any).shapeQuiz, { whichShapeOfShort: '¿Qué forma pertenece a…?' });
-Object.assign((translations['fr'] as any).flagQuiz, { whichFlagOfShort: 'Quel drapeau appartient à…' });
-Object.assign((translations['fr'] as any).shapeQuiz, { whichShapeOfShort: 'Quelle forme appartient à…' });
-Object.assign((translations['hi'] as any).flagQuiz, { whichFlagOfShort: 'कौन सा झंडा इस देश का है…' });
-Object.assign((translations['hi'] as any).shapeQuiz, { whichShapeOfShort: 'कौन सी आकृति इस देश की है…' });
-Object.assign((translations['zh-Hans'] as any).flagQuiz, { whichFlagOfShort: '哪面国旗属于…' });
-Object.assign((translations['zh-Hans'] as any).shapeQuiz, { whichShapeOfShort: '哪个轮廓属于…' });
-Object.assign((translations['he'] as any).flagQuiz, { whichFlagOfShort: 'איזה דגל שייך ל…' });
-Object.assign((translations['he'] as any).shapeQuiz, { whichShapeOfShort: 'איזו צורה שייכת ל…' });
-Object.assign((translations['ar'] as any).flagQuiz, { whichFlagOfShort: 'أي علم يخص…' });
+Object.assign((translations['en'] as any).flagQuiz, { whichFlagOfShort: 'Which flag belongs to…' });
+Object.assign((translations['en'] as any).shapeQuiz, { whichShapeOfShort: 'Which shape belongs to…' });
+Object.assign((translations['es'] as any).flagQuiz, { whichFlagOfShort: '¿Qué bandera pertenece a…?' });
+Object.assign((translations['es'] as any).shapeQuiz, { whichShapeOfShort: '¿Qué forma pertenece a…?' });
+Object.assign((translations['fr'] as any).flagQuiz, { whichFlagOfShort: 'Quel drapeau appartient à…' });
+Object.assign((translations['fr'] as any).shapeQuiz, { whichShapeOfShort: 'Quelle forme appartient à…' });
+Object.assign((translations['hi'] as any).flagQuiz, { whichFlagOfShort: 'कौन सा झंडा इस देश का है…' });
+Object.assign((translations['hi'] as any).shapeQuiz, { whichShapeOfShort: 'कौन सी आकृति इस देश की है…' });
+Object.assign((translations['zh-Hans'] as any).flagQuiz, { whichFlagOfShort: '哪面国旗属于…' });
+Object.assign((translations['zh-Hans'] as any).shapeQuiz, { whichShapeOfShort: '哪个轮廓属于…' });
+Object.assign((translations['he'] as any).flagQuiz, { whichFlagOfShort: 'איזה דגל שייך ל…' });
+Object.assign((translations['he'] as any).shapeQuiz, { whichShapeOfShort: 'איזו צורה שייכת ל…' });
+Object.assign((translations['ar'] as any).flagQuiz, { whichFlagOfShort: 'أي علم يخص…' });
 Object.assign((translations['ar'] as any).shapeQuiz, { whichShapeOfShort: 'أي شكل يخص…' });
 // Compass Quiz
 _ensureSection('en', 'compass', {"tile":"Compass","title":"Compass Quiz","subtitle":"Point the arrow toward the target country. The closer you aim, the bigger the reward (per round).","loading":"Preparing the map…","prompt":"Which way is %{target}?","fromLine":"Starting from %{from}","confirm":"Confirm","hint":"Drag on the dial to aim","offBy":"You were off by %{deg}°","bullseye":"Bullseye!","perfect":"Great shot!","close":"Close!","miss":"Too far off","noAnswer":"Time is up","next":"Next","finish":"Finish","lockedTitle":"Compass Quiz Locked","dirs":"N,E,S,W","tierBullseye":"Bullseye","tierGood":"Good","tierClose":"Close","tierMiss":"Off target"});
@@ -1737,7 +1735,7 @@ _ensureSection('ar', 'compass', {"tile":"البوصلة","title":"اختبار �
   for (const [loc, c] of Object.entries(C)) Object.assign((translations[loc] as any).collection, c);
 }
 {
-  const C: Record<string, any> = {"en":{"home":{"accomplishments":"Accomplishments"},"quizMenu":{"dailyQuests":"Daily Quests"}},"es":{"home":{"accomplishments":"Logros"},"quizMenu":{"dailyQuests":"Misiones diarias"}},"fr":{"home":{"accomplishments":"Accomplissements"},"quizMenu":{"dailyQuests":"Quêtes quotidiennes"}},"hi":{"home":{"accomplishments":"उपलब्धियाँ"},"quizMenu":{"dailyQuests":"दैनिक क्वेस्ट"}},"zh-Hans":{"home":{"accomplishments":"成就"},"quizMenu":{"dailyQuests":"每日任务"}},"he":{"home":{"accomplishments":"הישגים"},"quizMenu":{"dailyQuests":"משימות יומיות"}},"ar":{"home":{"accomplishments":"الإنجازات"},"quizMenu":{"dailyQuests":"المهام اليومية"}}};
+  const C: Record<string, any> = {"en":{"home":{"accomplishments":"Accomplishments"},"quizMenu":{"dailyQuests":"Daily Missions"}},"es":{"home":{"accomplishments":"Logros"},"quizMenu":{"dailyQuests":"Misiones diarias"}},"fr":{"home":{"accomplishments":"Accomplissements"},"quizMenu":{"dailyQuests":"Missions quotidiennes"}},"hi":{"home":{"accomplishments":"उपलब्धियाँ"},"quizMenu":{"dailyQuests":"दैनिक मिशन"}},"zh-Hans":{"home":{"accomplishments":"成就"},"quizMenu":{"dailyQuests":"每日任务"}},"he":{"home":{"accomplishments":"הישגים"},"quizMenu":{"dailyQuests":"משימות יומיות"}},"ar":{"home":{"accomplishments":"الإنجازات"},"quizMenu":{"dailyQuests":"المهام اليومية"}}};
   for (const [loc, c] of Object.entries(C)) { Object.assign((translations[loc] as any).home, c.home); Object.assign((translations[loc] as any).quizMenu, c.quizMenu); }
 }
 {
@@ -1890,6 +1888,60 @@ _ensureSection('ar', 'compass', {"tile":"البوصلة","title":"اختبار �
 }
 {
   const K: Record<string, Record<string, string>> = {"millionaireQuiz.bringSwap":{"en":"Bring a Swap","es":"Llevar un Cambio","fr":"Prendre un Échange","hi":"स्वैप साथ लें","zh-Hans":"携带换题","he":"קחו החלפה","ar":"خذ تبديلًا"},"millionaireQuiz.swapFailed":{"en":"Couldn't buy the Swap","es":"No se pudo comprar el Cambio","fr":"Impossible d'acheter l'Échange","hi":"स्वैप नहीं खरीदा जा सका","zh-Hans":"无法购买换题","he":"לא ניתן לקנות החלפה","ar":"تعذّر شراء التبديل"}};
+  for (const [path, byLoc] of Object.entries(K)) for (const [loc, v] of Object.entries(byLoc)) {
+    const parts = path.split(".");
+    let o: any = translations[loc];
+    for (const p of parts.slice(0, -1)) o = (o[p] ??= {});
+    o[parts[parts.length - 1]] = v;
+  }
+}
+{
+  const K: Record<string, Record<string, string>> = {"nav.darkScroll":{"en":"The Dark Scroll","es":"El Pergamino Oscuro","fr":"Le Parchemin Sombre","hi":"अंधेरा स्क्रॉल","zh-Hans":"暗卷轴","he":"המגילה החשוכה","ar":"طومار الظلام"},"scroll.subtitle":{"en":"Six torn fragments lie scattered across the realm. Gather them all.","es":"Seis fragmentos rotos yacen dispersos por el reino. Reúnelos todos.","fr":"Six fragments déchirés sont éparpillés à travers le royaume. Rassemblez-les.","hi":"छह फटे टुकड़े पूरे राज्य में बिखरे हैं। सबको जमा करो।","zh-Hans":"六块残片散落在王国各处。集齐它们。","he":"שישה שברים קרועים פזורים ברחבי הממלכה. אסוף את כולם.","ar":"ست قطع ممزقة متناثرة في أرجاء المملكة. اجمعها كلها."},"scroll.progress":{"en":"%{n}/6 fragments","es":"%{n}/6 fragmentos","fr":"%{n}/6 fragments","hi":"%{n}/6 टुकड़े","zh-Hans":"%{n}/6 残片","he":"%{n}/6 שברים","ar":"%{n}/6 قطع"},"scroll.level.title":{"en":"Fragment of Might","es":"Fragmento del Poder","fr":"Fragment de Puissance","hi":"शक्ति का टुकड़ा","zh-Hans":"力量残片","he":"שבר העוצמה","ar":"قطعة القوة"},"scroll.level.hint":{"en":"Granted to those who reach level %{n}.","es":"Se concede a quien alcance el nivel %{n}.","fr":"Accordé à ceux qui atteignent le niveau %{n}.","hi":"स्तर %{n} तक पहुँचने वालों को मिलता है।","zh-Hans":"达到 %{n} 级的人可获得。","he":"ניתן למי שמגיע לרמה %{n}.","ar":"يُمنح لمن يبلغ المستوى %{n}."},"scroll.gold.title":{"en":"Fragment of Greed","es":"Fragmento de la Codicia","fr":"Fragment de Cupidité","hi":"लालच का टुकड़ा","zh-Hans":"贪婪残片","he":"שבר החמדנות","ar":"قطعة الجشع"},"scroll.gold.hint":{"en":"A shadow broker wants %{n} gold for it.","es":"Un corredor de las sombras pide %{n} de oro.","fr":"Un courtier de l'ombre en veut %{n} d'or.","hi":"एक छाया-दलाल इसके लिए %{n} सोना माँगता है।","zh-Hans":"暗影商人索要 %{n} 金币。","he":"סוחר צללים דורש עבורו %{n} זהב.","ar":"سمسار الظلال يطلب %{n} ذهب مقابلها."},"scroll.tickets.title":{"en":"Fragment of Fortune","es":"Fragmento de la Fortuna","fr":"Fragment de Fortune","hi":"भाग्य का टुकड़ा","zh-Hans":"命运残片","he":"שבר המזל","ar":"قطعة الحظ"},"scroll.tickets.hint":{"en":"Trade %{n} tickets for it.","es":"Cámbialo por %{n} tickets.","fr":"Échangez-le contre %{n} tickets.","hi":"इसके बदले %{n} टिकट दें।","zh-Hans":"用 %{n} 张票交换。","he":"החלף עבורו %{n} כרטיסים.","ar":"استبدلها بـ %{n} تذكرة."},"scroll.drop.title":{"en":"Fragment of Chance","es":"Fragmento del Azar","fr":"Fragment du Hasard","hi":"संयोग का टुकड़ा","zh-Hans":"机缘残片","he":"שבר המקרה","ar":"قطعة الصدفة"},"scroll.drop.hint":{"en":"A Hard Shapes quiz may shake it loose. Rarely.","es":"Un cuestionario de Formas difícil puede soltarlo. Muy rara vez.","fr":"Un quiz Formes difficile peut le faire tomber. Très rarement.","hi":"कठिन आकार क्विज़ इसे गिरा सकता है। बहुत कम।","zh-Hans":"困难难度的形状测验可能掉落。极为罕见。","he":"חידון צורות קשה עשוי לשחרר אותו. לעיתים רחוקות.","ar":"قد يسقطها اختبار الأشكال الصعب. نادراً جداً."},"scroll.hidden.title":{"en":"Fragment of Secrets","es":"Fragmento de los Secretos","fr":"Fragment des Secrets","hi":"रहस्यों का टुकड़ा","zh-Hans":"秘密残片","he":"שבר הסודות","ar":"قطعة الأسرار"},"scroll.hidden.hint":{"en":"It hides behind the card with no name. Hold it.","es":"Se esconde tras la carta sin nombre. Mantenla pulsada.","fr":"Il se cache derrière la carte sans nom. Maintenez-la.","hi":"यह बिना नाम वाले कार्ड के पीछे छिपा है। उसे दबाए रखो।","zh-Hans":"它藏在无名的卡片后面。长按它。","he":"הוא מסתתר מאחורי הכרטיס חסר השם. לחץ והחזק.","ar":"إنها مخبأة خلف البطاقة بلا اسم. اضغط عليها مطولاً."},"scroll.quest.title":{"en":"Fragment of Precision","es":"Fragmento de la Precisión","fr":"Fragment de Précision","hi":"सटीकता का टुकड़ा","zh-Hans":"精准残片","he":"שבר הדיוק","ar":"قطعة الدقة"},"scroll.quest.hint":{"en":"Earned by the Sharpshooter quest.","es":"Se obtiene con la misión Francotirador.","fr":"Obtenu avec la quête Tireur d'élite.","hi":"शार्पशूटर क्वेस्ट से मिलता है।","zh-Hans":"通过“神射手”任务获得。","he":"מתקבל ממשימת הצלף.","ar":"يُكتسب من مهمة القناص."},"scroll.claim":{"en":"Claim","es":"Reclamar","fr":"Réclamer","hi":"प्राप्त करें","zh-Hans":"领取","he":"קבל","ar":"احصل"},"scroll.found":{"en":"Found","es":"Encontrado","fr":"Trouvé","hi":"मिला","zh-Hans":"已获得","he":"נמצא","ar":"تم"},"scroll.goQuest":{"en":"View quest","es":"Ver misión","fr":"Voir la quête","hi":"क्वेस्ट देखें","zh-Hans":"查看任务","he":"הצג משימה","ar":"عرض المهمة"},"scroll.assemble":{"en":"Assemble the Scroll","es":"Ensamblar el Pergamino","fr":"Assembler le Parchemin","hi":"स्क्रॉल जोड़ें","zh-Hans":"拼合卷轴","he":"הרכב את המגילה","ar":"اجمع الطومار"},"scroll.ritual":{"en":"The fragments burn together…","es":"Los fragmentos arden juntos…","fr":"Les fragments brûlent ensemble…","hi":"टुकड़े साथ जल रहे हैं…","zh-Hans":"残片熔合在一起……","he":"השברים בוערים יחד…","ar":"القطع تحترق معاً…"},"scroll.doneTitle":{"en":"The Scroll is whole","es":"El Pergamino está completo","fr":"Le Parchemin est complet","hi":"स्क्रॉल पूरा हुआ","zh-Hans":"卷轴已完整","he":"המגילה שלמה","ar":"اكتمل الطومار"},"scroll.doneBody":{"en":"The Nightmare Quiz is open to you.","es":"El Cuestionario Pesadilla está abierto para ti.","fr":"Le Quiz Cauchemar vous est ouvert.","hi":"नाइटमेयर क्विज़ आपके लिए खुल गया।","zh-Hans":"噩梦测验已向你开启。","he":"חידון הסיוט נפתח בפניך.","ar":"اختبار الكابوس مفتوح أمامك."},"scroll.hiddenFound":{"en":"A fragment was hiding here!","es":"¡Había un fragmento escondido aquí!","fr":"Un fragment se cachait ici !","hi":"यहाँ एक टुकड़ा छिपा था!","zh-Hans":"这里藏着一块残片！","he":"שבר הסתתר כאן!","ar":"كانت هناك قطعة مخبأة هنا!"},"scroll.dropFound":{"en":"A Dark Scroll fragment dropped!","es":"¡Cayó un fragmento del Pergamino Oscuro!","fr":"Un fragment du Parchemin Sombre est tombé !","hi":"अंधेरे स्क्रॉल का एक टुकड़ा गिरा!","zh-Hans":"掉落了一块暗卷轴残片！","he":"שבר מהמגילה החשוכה נפל!","ar":"سقطت قطعة من طومار الظلام!"},"scroll.levelLow":{"en":"Reach level %{n} first.","es":"Alcanza primero el nivel %{n}.","fr":"Atteignez d'abord le niveau %{n}.","hi":"पहले स्तर %{n} तक पहुँचें।","zh-Hans":"请先达到 %{n} 级。","he":"הגע קודם לרמה %{n}.","ar":"بلّغ المستوى %{n} أولاً."},"scroll.unavailable":{"en":"Not available yet. Try again later.","es":"Aún no disponible. Inténtalo más tarde.","fr":"Pas encore disponible. Réessayez plus tard.","hi":"अभी उपलब्ध नहीं। बाद में कोशिश करें।","zh-Hans":"暂不可用，请稍后再试。","he":"עדיין לא זמין. נסה שוב מאוחר יותר.","ar":"غير متاح بعد. حاول لاحقاً."}};
+  for (const [path, byLoc] of Object.entries(K)) for (const [loc, v] of Object.entries(byLoc)) {
+    const parts = path.split(".");
+    let o: any = translations[loc];
+    for (const p of parts.slice(0, -1)) o = (o[p] ??= {});
+    o[parts[parts.length - 1]] = v;
+  }
+}
+{
+  const K: Record<string, Record<string, string>> = {"scroll.subtitle":{"en":"Six torn fragments lie scattered across the realm. Gather them all to unlock the underworld.","es":"Seis fragmentos rotos yacen dispersos por el reino. Reúnelos todos para abrir el inframundo.","fr":"Six fragments déchirés sont éparpillés à travers le royaume. Rassemblez-les pour accéder aux enfers.","hi":"छह फटे टुकड़े पूरे राज्य में बिखरे हैं। पाताल लोक खोलने के लिए सबको जमा करो।","zh-Hans":"六块残片散落在王国各处。集齐它们，开启冥界之门。","he":"שישה שברים קרועים פזורים ברחבי הממלכה. אסוף את כולם כדי לפתוח את השאול.","ar":"ست قطع ممزقة متناثرة في أرجاء المملكة. اجمعها كلها لتفتح العالم السفلي."}};
+  for (const [path, byLoc] of Object.entries(K)) for (const [loc, v] of Object.entries(byLoc)) {
+    const parts = path.split(".");
+    let o: any = translations[loc];
+    for (const p of parts.slice(0, -1)) o = (o[p] ??= {});
+    o[parts[parts.length - 1]] = v;
+  }
+}
+{
+  const K: Record<string, Record<string, string>> = {"scroll.foundOmen":{"en":"Something stirs beneath the mark… A torn piece of the Scroll crawls into your palm. It is warm. It remembers you.","es":"Algo se agita bajo la marca… Un trozo rasgado del Pergamino se arrastra hasta tu palma. Está tibio. Te recuerda.","fr":"Quelque chose s'agite sous la marque… Un morceau déchiré du Parchemin rampe dans votre paume. Il est tiède. Il se souvient de vous.","hi":"निशान के नीचे कुछ हलचल हुई… स्क्रॉल का एक फटा टुकड़ा आपकी हथेली पर रेंग आया। वह गर्म है। उसे आप याद हैं।","zh-Hans":"印记之下有东西在蠕动……一片撕裂的卷轴爬进了你的掌心。它是温热的。它记得你。","he":"משהו מתעורר מתחת לסימן… פיסה קרועה מהמגילה זוחלת אל כף ידך. היא חמה. היא זוכרת אותך.","ar":"شيء ما يتحرك تحت العلامة… قطعة ممزقة من الطومار تزحف إلى كفك. إنها دافئة. إنها تتذكرك."},"scroll.foundTake":{"en":"Take it","es":"Tómalo","fr":"Prenez-le","hi":"ले लो","zh-Hans":"收下","he":"קח","ar":"خذها"},"scroll.foundLeave":{"en":"Leave","es":"Irse","fr":"Partir","hi":"जाओ","zh-Hans":"离开","he":"עזוב","ar":"ارحل"},"scroll.foundAlreadyTitle":{"en":"Nothing Left","es":"Nada Queda","fr":"Plus Rien","hi":"कुछ नहीं बचा","zh-Hans":"一无所有","he":"לא נותר דבר","ar":"لم يتبقَّ شيء"},"scroll.foundAlready":{"en":"You already took what hid here. The dark has nothing more to give… for now.","es":"Ya tomaste lo que se escondía aquí. La oscuridad no tiene más que dar… por ahora.","fr":"Vous avez déjà pris ce qui se cachait ici. Les ténèbres n'ont plus rien à offrir… pour l'instant.","hi":"जो यहाँ छिपा था, आप पहले ही ले चुके हैं। अंधेरे के पास देने को और कुछ नहीं… अभी के लिए।","zh-Hans":"这里藏着的东西你已经取走了。黑暗已无可再给……暂时如此。","he":"כבר לקחת את מה שהסתתר כאן. לחושך אין עוד מה לתת… בינתיים.","ar":"لقد أخذت ما كان مخبأً هنا. الظلام لا يملك المزيد ليمنحه… الآن."}};
+  for (const [path, byLoc] of Object.entries(K)) for (const [loc, v] of Object.entries(byLoc)) {
+    const parts = path.split(".");
+    let o: any = translations[loc];
+    for (const p of parts.slice(0, -1)) o = (o[p] ??= {});
+    o[parts[parts.length - 1]] = v;
+  }
+}
+{
+  const K: Record<string, Record<string, string>> = {"scroll.ritual1":{"en":"The fragments hunger for one another…","es":"Los fragmentos anhelan unirse…","fr":"Les fragments ont faim les uns des autres…","hi":"टुकड़े एक-दूसरे के लिए तरस रहे हैं…","zh-Hans":"残片渴望彼此……","he":"השברים משתוקקים זה לזה…","ar":"القطع تتوق إلى بعضها…"},"scroll.ritual":{"en":"They burn together…","es":"Arden juntos…","fr":"Ils brûlent ensemble…","hi":"वे साथ जल रहे हैं…","zh-Hans":"它们一同燃烧……","he":"הם בוערים יחד…","ar":"إنها تحترق معاً…"},"scroll.ritual3":{"en":"Something below begins to wake.","es":"Algo allá abajo empieza a despertar.","fr":"Quelque chose, en bas, commence à s'éveiller.","hi":"नीचे कुछ जागने लगा है।","zh-Hans":"下方有什么东西开始苏醒。","he":"משהו למטה מתחיל להתעורר.","ar":"شيء في الأسفل بدأ يستيقظ."},"scroll.doneBody":{"en":"Below, something has opened its eyes. The Nightmare Quiz is yours.","es":"Abajo, algo ha abierto los ojos. El Cuestionario Pesadilla es tuyo.","fr":"En bas, quelque chose a ouvert les yeux. Le Quiz Cauchemar est à vous.","hi":"नीचे, किसी ने अपनी आँखें खोल दी हैं। नाइटमेयर क्विज़ अब आपका है।","zh-Hans":"下方，有什么睁开了眼睛。噩梦测验归你了。","he":"למטה, משהו פקח את עיניו. חידון הסיוט שלך.","ar":"في الأسفل، فتح شيء ما عينيه. اختبار الكابوس لك."},"scroll.descend":{"en":"Descend","es":"Descender","fr":"Descendre","hi":"नीचे उतरें","zh-Hans":"下去","he":"רד","ar":"انزل"},"scroll.replay":{"en":"Replay ritual (dev)","es":"Repetir ritual (dev)","fr":"Rejouer le rituel (dev)","hi":"अनुष्ठान दोहराएँ (dev)","zh-Hans":"重播仪式（开发）","he":"נגן טקס שוב (dev)","ar":"أعد الطقس (dev)"}};
+  for (const [path, byLoc] of Object.entries(K)) for (const [loc, v] of Object.entries(byLoc)) {
+    const parts = path.split(".");
+    let o: any = translations[loc];
+    for (const p of parts.slice(0, -1)) o = (o[p] ??= {});
+    o[parts[parts.length - 1]] = v;
+  }
+}
+{
+  const K: Record<string, Record<string, string>> = {"scroll.ritual2":{"en":"Bound in blood. Bound in name.","es":"Atados con sangre. Atados con nombre.","fr":"Liés par le sang. Liés par le nom.","hi":"रक्त से बँधे। नाम से बँधे।","zh-Hans":"以血为缚。以名为缚。","he":"קשורים בדם. קשורים בשם.","ar":"مقيدة بالدم. مقيدة بالاسم."},"scroll.ritual3":{"en":"What was sealed must never be opened…","es":"Lo que fue sellado jamás debe abrirse…","fr":"Ce qui fut scellé ne doit jamais être ouvert…","hi":"जो मुहरबंद था, उसे कभी खोला नहीं जाना चाहिए…","zh-Hans":"被封印之物，永不可开启……","he":"מה שנחתם לעולם אסור שייפתח…","ar":"ما خُتم لا يجب أن يُفتح أبداً…"},"scroll.doneTitle":{"en":"The Seal Is Broken","es":"El Sello Se Ha Roto","fr":"Le Sceau Est Brisé","hi":"मुहर टूट गई","zh-Hans":"封印已破","he":"החותם נשבר","ar":"انكسر الختم"},"scroll.doneBody":{"en":"You have opened what was meant to stay closed. Something below has opened its eyes. The Nightmare Quiz is yours.","es":"Has abierto lo que debía permanecer cerrado. Algo allá abajo ha abierto los ojos. El Cuestionario Pesadilla es tuyo.","fr":"Vous avez ouvert ce qui devait rester fermé. Quelque chose, en bas, a ouvert les yeux. Le Quiz Cauchemar est à vous.","hi":"आपने वह खोल दिया जो बंद रहना था। नीचे किसी ने अपनी आँखें खोल दी हैं। नाइटमेयर क्विज़ अब आपका है।","zh-Hans":"你打开了本应永闭之物。下方，有什么睁开了眼睛。噩梦测验归你了。","he":"פתחת את מה שנועד להישאר סגור. משהו למטה פקח את עיניו. חידון הסיוט שלך.","ar":"لقد فتحت ما كان يجب أن يبقى مغلقاً. شيء في الأسفل فتح عينيه. اختبار الكابوس لك."}};
+  for (const [path, byLoc] of Object.entries(K)) for (const [loc, v] of Object.entries(byLoc)) {
+    const parts = path.split(".");
+    let o: any = translations[loc];
+    for (const p of parts.slice(0, -1)) o = (o[p] ??= {});
+    o[parts[parts.length - 1]] = v;
+  }
+}
+{
+  const K: Record<string, Record<string, string>> = {"scroll.subtitle":{"en":"Five torn fragments lie scattered across the realm. Gather them all to unlock the underworld.","es":"Cinco fragmentos rotos yacen dispersos por el reino. Reúnelos todos para abrir el inframundo.","fr":"Cinq fragments déchirés sont éparpillés à travers le royaume. Rassemblez-les pour accéder aux enfers.","hi":"पाँच फटे टुकड़े पूरे राज्य में बिखरे हैं। पाताल लोक खोलने के लिए सबको जमा करो।","zh-Hans":"五块残片散落在王国各处。集齐它们，开启冥界之门。","he":"חמישה שברים קרועים פזורים ברחבי הממלכה. אסוף את כולם כדי לפתוח את השאול.","ar":"خمس قطع ممزقة متناثرة في أرجاء المملكة. اجمعها كلها لتفتح العالم السفلي."},"scroll.progress":{"en":"%{n}/5 fragments","es":"%{n}/5 fragmentos","fr":"%{n}/5 fragments","hi":"%{n}/5 टुकड़े","zh-Hans":"%{n}/5 残片","he":"%{n}/5 שברים","ar":"%{n}/5 قطع"}};
   for (const [path, byLoc] of Object.entries(K)) for (const [loc, v] of Object.entries(byLoc)) {
     const parts = path.split(".");
     let o: any = translations[loc];

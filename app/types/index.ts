@@ -151,6 +151,7 @@ export type QuizStackParamList = {
   TrailQuiz: undefined;
   MillionaireQuiz: undefined;
   NightmareQuiz: undefined;
+  DarkScroll: undefined;
   Gauntlet: undefined;
   BorderDrawQuiz: undefined;
   CompassQuiz: undefined;

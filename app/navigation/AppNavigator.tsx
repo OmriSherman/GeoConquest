@@ -43,6 +43,7 @@ import CapitalsQuizScreen from '../screens/CapitalsQuizScreen';
 import TrailQuizScreen from '../screens/TrailQuizScreen';
 import MillionaireQuizScreen from '../screens/MillionaireQuizScreen';
 import NightmareQuizScreen from '../screens/NightmareQuizScreen';
+import DarkScrollScreen from '../screens/DarkScrollScreen';
 import GauntletScreen from '../screens/GauntletScreen';
 import BorderDrawQuizScreen from '../screens/BorderDrawQuizScreen';
 import CompassQuizScreen from '../screens/CompassQuizScreen';
@@ -139,6 +140,11 @@ function QuizNavigator() {
         name="NightmareQuiz"
         component={NightmareQuizScreen}
         options={{ title: t('nav.nightmareMode') }}
+      />
+      <QuizStack.Screen
+        name="DarkScroll"
+        component={DarkScrollScreen}
+        options={{ title: t('nav.darkScroll') }}
       />
       <QuizStack.Screen
         name="Gauntlet"
