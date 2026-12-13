@@ -70,10 +70,13 @@ export async function newlyCompletedQuests(isConqueror = false): Promise<DailyQu
 /** Quest title from the template's metric, so new templates reuse existing text. */
 export function questTitle(q: DailyQuest): string {
   const mode = q.mode ? (q.mode === 'compass' ? t('compass.title') : t(`quiz.${q.mode}`)) : '';
-  const n = q.metric === 'fast_quiz' ? 1 : q.target;
+  // Gauntlet missions store correct answers; a new stage starts every 10
+  const n = q.metric === 'fast_quiz' ? 1 : q.metric === 'mode_best' && q.mode === 'gauntlet' ? Math.floor(q.target / 10) + 1 : q.target;
   const isDiff = q.metric === 'diff_score' || q.metric === 'mode_pct' || q.metric === 'perfect_mode';
   const arg = !q.arg ? '' : q.metric === 'long_pct' ? q.arg : t(isDiff ? `dailyQuests.diff.${q.arg}` : `dailyQuests.region.${q.arg}`);
-  const key = (q.metric === 'mode_pct' || q.metric === 'perfect_mode') && q.arg ? `${q.metric}_diff` : q.metric;
+  const key = (q.metric === 'mode_pct' || q.metric === 'perfect_mode') && q.arg ? `${q.metric}_diff`
+    : q.metric === 'perfect_mode' && (q.mode === 'millionaire' || q.mode === 'nightmare') ? `perfect_mode_${q.mode}`
+    : q.metric === 'mode_best' && (q.mode === 'millionaire' || q.mode === 'gauntlet') ? `mode_best_${q.mode}` : q.metric;
   return t(`dailyQuests.metric.${key}`, { count: n, n, pct: q.pct ?? 0, mode, arg, acc: q.min_pct ?? 0, q: q.min_q ?? 0 });
 }
 

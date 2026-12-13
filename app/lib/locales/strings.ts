@@ -1949,3 +1949,12 @@ _ensureSection('ar', 'compass', {"tile":"البوصلة","title":"اختبار �
     o[parts[parts.length - 1]] = v;
   }
 }
+{
+  const K: Record<string, Record<string, string>> = {"premium.dailyChestsPerDay":{"en":"Daily chests per day","es":"Cofres diarios por día","fr":"Coffres quotidiens par jour","hi":"प्रति दिन दैनिक संदूक","zh-Hans":"每天的每日宝箱","he":"תיבות יומיות ביום","ar":"الصناديق اليومية في اليوم"}};
+  for (const [path, byLoc] of Object.entries(K)) for (const [loc, v] of Object.entries(byLoc)) {
+    const parts = path.split(".");
+    let o: any = translations[loc];
+    for (const p of parts.slice(0, -1)) o = (o[p] ??= {});
+    o[parts[parts.length - 1]] = v;
+  }
+}

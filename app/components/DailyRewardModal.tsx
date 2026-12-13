@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, ActivityIndicator, Animated, AppState, Image, Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Animated, AppState, Easing, Image, Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import * as Haptics from 'expo-haptics';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 import { CHEST_AVATARS, CHEST_TIERS, ChestReward, ChestRewardKind, ChestState, Potion, PotionKind, REWARD_IMAGES, REWARD_KINDS, REWARD_NAMES, rewardImage, rewardName } from '../lib/dailyChest';
-import { playPurchase, playTick, playVictory } from '../lib/audio';
+import { playChestBurst, playChestRumble, playPurchase, playReject } from '../lib/audio';
+import { claimConquerorChest } from '../lib/dailyQuests';
 import TopFallConfetti from './TopFallConfetti';
 import { DEV_MODE } from '../lib/devMode';
 import { t, useLocale } from '../lib/i18n';
@@ -34,11 +35,14 @@ function rewardDisplayName(kind: ChestRewardKind) {
   return t(`dailyChest.rewardNames.${kind}`, { defaultValue: REWARD_NAMES[kind] });
 }
 
+const RAY_ANGLES = [0, 15, 30, 45, 60, 75, 90, 105, 120, 135, 150, 165];
+
 function quizCount(n: number) {
   return t('dailyChest.quizCount', { n, defaultValue: `${n} quizzes` });
 }
 
-export default function DailyRewardModal({ inventoryRequest = 0, openRequest = 0, onClaimed }: { inventoryRequest?: number; openRequest?: number; onClaimed?: () => void }) {
+// conquerorRequest opens this same modal for the Conqueror mission's chest (looks identical; claims the Conqueror chest instead); conquerorReady = the mission is done
+export default function DailyRewardModal({ inventoryRequest = 0, openRequest = 0, conquerorRequest = 0, conquerorReady = false, onClaimed }: { inventoryRequest?: number; openRequest?: number; conquerorRequest?: number; conquerorReady?: boolean; onClaimed?: () => void }) {
   useLocale();
   const { profile, claimDailyReward, unlockedItems, refreshProfile } = useAuth();
   const events = useEvents();
@@ -59,12 +63,18 @@ export default function DailyRewardModal({ inventoryRequest = 0, openRequest = 0
   const [previewProgress, setPreviewProgress] = useState(0);
   const [previewKind, setPreviewKind] = useState<ChestRewardKind>('gold');
   const [previewAvailable, setPreviewAvailable] = useState(true);
+  const [conq, setConq] = useState(false);
+  const [countUp, setCountUp] = useState<number | null>(null);
   const opening = useRef(false);
   const activationLock = useRef(false);
   const mounted = useRef(true);
   const wobble = useRef(new Animated.Value(0)).current;
   const reveal = useRef(new Animated.Value(0)).current;
   const idle = useRef(new Animated.Value(0)).current;
+  const charge = useRef(new Animated.Value(0)).current; // build-up while opening: chest grows, halo swells
+  const flash = useRef(new Animated.Value(0)).current;  // white flash at the moment the lid bursts
+  const rays = useRef(new Animated.Value(0)).current;   // light rays spinning behind the reward
+  const count = useRef(new Animated.Value(0)).current;  // gold / ticket amount counting up
   const isHighTier = (previewTier ?? reward?.tier ?? chest?.tier ?? 1) >= 4;
   useEffect(() => {
     mounted.current = true;
@@ -109,8 +119,11 @@ export default function DailyRewardModal({ inventoryRequest = 0, openRequest = 0
     // Daily Quests: the chest no longer pops up on its own; it opens from the Hard quest row.
   }, [profile?.id]);
   useEffect(() => {
-    if (openRequest > 0) { setReward(null); setPhase('ready'); setVisible(true); void load(); }
+    if (openRequest > 0) { setConq(false); setReward(null); setPhase('ready'); setVisible(true); void load(); }
   }, [openRequest, load]);
+  useEffect(() => {
+    if (conquerorRequest > 0) { setConq(true); setReward(null); setPhase('ready'); setError(''); setVisible(true); void load(); }
+  }, [conquerorRequest, load]);
   useFocusEffect(useCallback(() => {
     void load(); void loadPotions();
     const sub = AppState.addEventListener('change', state => { if (state === 'active') { void load(); void loadPotions(); } });
@@ -118,53 +131,94 @@ export default function DailyRewardModal({ inventoryRequest = 0, openRequest = 0
     return () => { sub.remove(); clearInterval(timer); };
   }, [load, loadPotions]));
   useEffect(() => {
-    if (!visible || (phase !== 'ready' && !(phase === 'revealed' && isHighTier)) || reducedMotion) { idle.setValue(0); return; }
+    if (!visible || phase === 'opening' || reducedMotion) { idle.setValue(0); return; }
     const loop = Animated.loop(Animated.sequence([
       Animated.timing(idle, { toValue: 1, duration: 1300, useNativeDriver: true }),
       Animated.timing(idle, { toValue: 0, duration: 1300, useNativeDriver: true }),
     ]));
     loop.start(); return () => loop.stop();
-  }, [visible, phase, reducedMotion, idle, isHighTier]);
+  }, [visible, phase, reducedMotion, idle]);
+  useEffect(() => {
+    if (phase !== 'revealed' || reducedMotion) { rays.setValue(0); return; }
+    const loop = Animated.loop(Animated.timing(rays, { toValue: 1, duration: 9000, easing: Easing.linear, useNativeDriver: true }));
+    loop.start(); return () => loop.stop();
+  }, [phase, reducedMotion, rays]);
+  useEffect(() => {
+    if (phase !== 'revealed' || !reward || (reward.kind !== 'gold' && reward.kind !== 'tickets')) { setCountUp(null); return; }
+    if (reducedMotion) { setCountUp(reward.quantity); return; }
+    count.setValue(0); setCountUp(0);
+    const id = count.addListener(({ value }) => setCountUp(Math.round(value)));
+    Animated.timing(count, { toValue: reward.quantity, duration: 900, delay: 250, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
+    return () => count.removeListener(id);
+  }, [phase, reward, reducedMotion, count]);
   const openChest = async () => {
     const isPreview = __DEV__ && previewTier !== null;
-    if (opening.current || (!isPreview && !chest?.available) || (isPreview && !previewAvailable)) return;
-    opening.current = true; setPhase('opening'); setError(''); reveal.setValue(0);
-    if (!reducedMotion) { playTick(); void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); }
+    if (opening.current || (conq && !conquerorReady) || (!conq && !isPreview && !chest?.available) || (isPreview && !previewAvailable)) return;
+    opening.current = true; setPhase('opening'); setError(''); reveal.setValue(0); charge.setValue(0);
+    // Build-up: the chest rattles harder and faster, grows and glows; Gold tier and up take longer and end bigger
+    const epic = ((isPreview ? previewTier : chest?.tier) ?? 1) >= 4;
+    const buildMs = epic ? 1900 : 1500;
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    if (!reducedMotion) {
+      playChestRumble();
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+      timers.push(setTimeout(() => void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}), buildMs * 0.45));
+      timers.push(setTimeout(() => void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(() => {}), buildMs * 0.8));
+    }
+    const amps = [0.25, -0.25, 0.4, -0.4, 0.55, -0.55, 0.7, -0.7, 0.85, -0.85, 1, -1, 1, -1, 0];
     const animation = reducedMotion ? Promise.resolve() : new Promise<void>(resolve => {
-      Animated.sequence([1, -1, 1, -1, 1, -1, 0].map(toValue =>
-        Animated.timing(wobble, { toValue, duration: 120, useNativeDriver: true })
-      )).start(() => resolve());
+      Animated.parallel([
+        Animated.sequence(amps.map((toValue, i) => Animated.timing(wobble, { toValue, duration: Math.max(45, (buildMs / amps.length) * (1.5 - i / amps.length)), useNativeDriver: true }))),
+        Animated.timing(charge, { toValue: 1, duration: buildMs, easing: Easing.in(Easing.quad), useNativeDriver: true }),
+      ]).start(() => resolve());
     });
     try {
-      let state: ChestState;
+      let state: ChestState | null = null;
+      let got: ChestReward | null;
       if (isPreview) {
         await animation;
         const selectedTier = CHEST_TIERS[previewTier - 1];
         const avatar = CHEST_AVATARS.find(a => a.tier <= previewTier) ?? CHEST_AVATARS[0];
-        const previewReward: ChestReward = {
+        got = {
           kind: previewKind,
           quantity: previewKind === 'gold' ? selectedTier.gold * multiplier : previewKind === 'tickets' ? selectedTier.tickets * multiplier : 1,
           tier: previewTier,
           ...(previewKind === 'avatar' ? { avatar_id: avatar.id } : {}),
           ...(previewKind.includes('potion') ? { duration: selectedTier.duration, boost_percent: 50 } : {}),
         };
-        state = { tier: previewTier, progress: previewProgress, last_claim_date: null, available: false, reward: previewReward, server_date: new Date().toISOString().slice(0, 10) };
+        state = { tier: previewTier, progress: previewProgress, last_claim_date: null, available: false, reward: got, server_date: new Date().toISOString().slice(0, 10) };
+      } else if (conq) {
+        const [r] = await Promise.all([claimConquerorChest(), animation]);
+        got = r;
+        void refreshProfile().catch(() => {});
       } else {
         const [claimedState] = await Promise.all([claimDailyReward(), animation]);
-        state = claimedState;
+        state = claimedState; got = claimedState.reward;
       }
       if (!mounted.current) return;
-      setChest(state); onClaimed?.();
-      if (!state.reward) { setPhase('ready'); setError("Today's reward was already claimed. Your next chest opens tomorrow."); return; }
-      setReward(state.reward); setPhase('revealed');
-      playVictory(); void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-      AccessibilityInfo.announceForAccessibility(`${rewardName(state.reward)} received. Quantity ${state.reward.quantity}.`);
-      Animated.spring(reveal, { toValue: 1, speed: reducedMotion ? 100 : 13, bounciness: reducedMotion ? 0 : 9, useNativeDriver: true }).start();
+      if (state) setChest(state);
+      onClaimed?.();
+      if (!got) { setPhase('ready'); setError("Today's reward was already claimed. Your next chest opens tomorrow."); return; }
+      setReward(got); setPhase('revealed'); charge.setValue(0);
+      playChestBurst(epic);
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(() => {});
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      AccessibilityInfo.announceForAccessibility(`${rewardName(got)} received. Quantity ${got.quantity}.`);
+      if (!reducedMotion) { flash.setValue(1); Animated.timing(flash, { toValue: 0, duration: 650, easing: Easing.out(Easing.quad), useNativeDriver: true }).start(); }
+      Animated.spring(reveal, { toValue: 1, speed: reducedMotion ? 100 : 10, bounciness: reducedMotion ? 0 : 14, useNativeDriver: true }).start();
       if (!isPreview) void loadPotions();
     } catch (e) {
       await animation;
       if (mounted.current) { setError(e instanceof Error ? e.message : 'Could not open chest. Try again.'); setPhase('ready'); }
-    } finally { opening.current = false; wobble.setValue(0); }
+    } finally { opening.current = false; wobble.setValue(0); charge.setValue(0); timers.forEach(clearTimeout); }
+  };
+  // Trying to open a locked chest: it shakes its head (fast side-to-side wiggle) with a reject sound
+  const shakeLocked = () => {
+    if (opening.current) return;
+    playReject(); void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
+    if (reducedMotion) return;
+    wobble.setValue(0);
+    Animated.sequence([0.9, -0.9, 0.7, -0.7, 0.4, -0.4, 0].map(toValue => Animated.timing(wobble, { toValue, duration: 55, useNativeDriver: true }))).start();
   };
   const buyPotion = async (kind: PotionKind) => {
     if (!profile || buyingPotion) return;
@@ -211,11 +265,12 @@ export default function DailyRewardModal({ inventoryRequest = 0, openRequest = 0
   const remainingAvatars = eligibleAvatars.filter(a => !unlockedItems.has(a.id));
   const close = () => { if (!opening.current) { setVisible(false); setOddsVisible(false); setPreviewTier(null); } };
   const progress = isPreview ? previewProgress : chest?.progress ?? 0;
-  const daysPerUpgrade = profile.is_conquerer ? 2 : 4;
+  const daysPerUpgrade = 4; // same pace for everyone: Conquerors already get a second chest a day from their mission
   const remainingDays = Math.max(0, daysPerUpgrade - progress);
   const nextChestText = t('dailyChest.nextChestTomorrow', { tier: tierName(tier.name) });
-  const locked = !isPreview && !!chest && !chest.available && chest.last_claim_date !== chest.server_date; // today's Hard quest not done yet
-  const canOpen = isPreview ? previewAvailable : !!chest?.available;
+  const locked = !conq && !isPreview && !!chest && !chest.available && chest.last_claim_date !== chest.server_date; // today's Hard quest not done yet
+  const conqLocked = conq && !conquerorReady && phase !== 'revealed';
+  const canOpen = isPreview ? previewAvailable : conq ? conquerorReady && phase !== 'revealed' : !!chest?.available;
   const selectPreview = (update: () => void) => { update(); setReward(null); setPhase('ready'); setError(''); };
   return <>
     {active.length > 0 && (
@@ -238,8 +293,8 @@ export default function DailyRewardModal({ inventoryRequest = 0, openRequest = 0
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
           <View style={styles.header}><Text style={[styles.eyebrow, { color: tier.color }]}>{t('dailyChest.eyebrow')}</Text><TouchableOpacity accessibilityRole="button" accessibilityLabel={t('dailyChest.accessibility.closeDailyChest')} disabled={phase === 'opening'} onPress={close} style={styles.close}><Text style={styles.closeText}>×</Text></TouchableOpacity></View>
           <Text style={styles.title}>{phase === 'revealed' ? t('dailyChest.yoursToKeep') : chestLabel(tier.name)}</Text>
-          <Text style={styles.subtitle}>{phase === 'revealed' ? t('dailyChest.revealedSubtitle') : isPreview ? t('dailyChest.previewSubtitle') : chest?.available ? t('dailyChest.availableSubtitle') : chest && chest.last_claim_date !== chest.server_date ? t('dailyQuests.chestLocked') : t('dailyChest.nextSubtitle')}</Text>
-          {!isPreview && chest?.available && progress === 0 && tierIndex > 0 && <Text style={[styles.upgrade, { color: tier.color }]}>{t('dailyChest.chestUpgraded')}</Text>}
+          <Text style={styles.subtitle}>{phase === 'revealed' ? t('dailyChest.revealedSubtitle') : isPreview ? t('dailyChest.previewSubtitle') : conqLocked ? t('dailyQuests.conquerorLocked') : conq || chest?.available ? t('dailyChest.availableSubtitle') : chest && chest.last_claim_date !== chest.server_date ? t('dailyQuests.chestLocked') : t('dailyChest.claimedToday')}</Text>
+          {!conq && !isPreview && chest?.available && progress === 0 && tierIndex > 0 && <Text style={[styles.upgrade, { color: tier.color }]}>{t('dailyChest.chestUpgraded')}</Text>}
           {isPreview && <View style={styles.previewPanel}>
             <Text style={styles.previewTitle}>{t('dailyChest.devPreviewNoRewards')}</Text>
             <Text style={styles.previewLabel}>{t('dailyChest.previewTier')}</Text>
@@ -252,27 +307,30 @@ export default function DailyRewardModal({ inventoryRequest = 0, openRequest = 0
             <View style={styles.previewRow}>{[[true, t('dailyChest.readyToOpen')], [false, t('dailyChest.claimedToday')]].map(([value, label]) => <TouchableOpacity key={label as string} onPress={() => selectPreview(() => setPreviewAvailable(value as boolean))} style={[styles.previewChip, previewAvailable === value && { borderColor: tier.color, backgroundColor: '#292439' }]}><Text style={[styles.previewChipText, previewAvailable === value && { color: tier.color }]}>{label as string}</Text></TouchableOpacity>)}</View>
           </View>}
           <View style={styles.stage}>
-            <Animated.View style={[styles.halo, { backgroundColor: tier.color, opacity: idle.interpolate({ inputRange: [0, 1], outputRange: [isHighTier ? 0.14 : 0.09, isHighTier ? 0.3 : 0.2] }), transform: [{ scale: idle.interpolate({ inputRange: [0, 1], outputRange: [1, isHighTier ? 1.16 : 1.12] }) }] }]} />
-            {phase !== 'revealed' ? <Animated.Image source={tier.closed} resizeMode="contain" style={[styles.chestImage, locked && { opacity: 0.4 }, { transform: [{ translateY: idle.interpolate({ inputRange: [0, 1], outputRange: [0, -8] }) }, { rotate: wobble.interpolate({ inputRange: [-1, 1], outputRange: ['-7deg', '7deg'] }) }, { scale: phase === 'opening' ? 1.08 : 1 }] }]} /> : <>
-              <Image source={tier.open} resizeMode="contain" style={styles.openChest} />
-              {reward && <Animated.View style={[styles.rewardHero, { opacity: reveal, transform: [{ scale: reveal }, { translateY: reveal.interpolate({ inputRange: [0, 1], outputRange: [45, 0] }) }] }]}><Image source={rewardImage(reward)} style={styles.rewardRevealImage} resizeMode="contain" /></Animated.View>}
-              {phase === 'revealed' && !reducedMotion && <TopFallConfetti />}
+            {phase === 'revealed' && !reducedMotion && <Animated.View pointerEvents="none" style={[styles.rays, { opacity: reveal.interpolate({ inputRange: [0, 1], outputRange: [0, isHighTier ? 0.5 : 0.32], extrapolate: 'clamp' }), transform: [{ rotate: rays.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }]}>
+              {RAY_ANGLES.map(a => <View key={a} style={[styles.ray, { backgroundColor: tier.color, transform: [{ rotate: `${a}deg` }] }]} />)}
+            </Animated.View>}
+            <Animated.View style={[styles.halo, { backgroundColor: tier.color, opacity: Animated.add(idle.interpolate({ inputRange: [0, 1], outputRange: [isHighTier ? 0.14 : 0.09, isHighTier ? 0.3 : 0.2] }), charge.interpolate({ inputRange: [0, 1], outputRange: [0, 0.45] })), transform: [{ scale: Animated.add(idle.interpolate({ inputRange: [0, 1], outputRange: [1, isHighTier ? 1.16 : 1.12] }), charge.interpolate({ inputRange: [0, 1], outputRange: [0, 0.55] })) }] }]} />
+            {phase !== 'revealed' ? <TouchableOpacity activeOpacity={1} disabled={canOpen || phase === 'opening'} onPress={shakeLocked}><Animated.Image source={tier.closed} resizeMode="contain" style={[styles.chestImage, (locked || conqLocked) && { opacity: 0.4 }, { transform: [{ translateY: idle.interpolate({ inputRange: [0, 1], outputRange: [0, -8] }) }, { rotate: wobble.interpolate({ inputRange: [-1, 1], outputRange: ['-9deg', '9deg'] }) }, { scale: charge.interpolate({ inputRange: [0, 1], outputRange: [1, 1.18] }) }] }]} /></TouchableOpacity> : <>
+              <Animated.Image source={tier.open} resizeMode="contain" style={[styles.openChest, { transform: [{ scale: reveal.interpolate({ inputRange: [0, 1], outputRange: [0.85, 1] }) }] }]} />
+              {reward && <Animated.View style={[styles.rewardHero, { opacity: reveal.interpolate({ inputRange: [0, 1], outputRange: [0, 1], extrapolate: 'clamp' }), transform: [{ translateY: Animated.add(reveal.interpolate({ inputRange: [0, 1], outputRange: [70, 0] }), idle.interpolate({ inputRange: [0, 1], outputRange: [0, -6] })) }, { scale: reveal }] }]}><Image source={rewardImage(reward)} style={styles.rewardRevealImage} resizeMode="contain" /></Animated.View>}
+              {!reducedMotion && <TopFallConfetti />}
+              {!reducedMotion && isHighTier && <TopFallConfetti />}
             </>}
-            {locked && phase !== 'revealed' && <Text style={styles.lockBadge}>🔒</Text>}
           </View>
           {phase === 'revealed' && reward ? <View style={styles.rewardDetails}>
-            <Text style={[styles.rewardTitle, { color: tier.color }]}>{reward.kind === 'gold' || reward.kind === 'tickets' ? `+${reward.quantity.toLocaleString()} ${rewardDisplayName(reward.kind)}` : reward.avatar_id ? rewardName(reward) : rewardDisplayName(reward.kind)}</Text>
+            <Text style={[styles.rewardTitle, { color: tier.color }]}>{reward.kind === 'gold' || reward.kind === 'tickets' ? `+${(countUp ?? reward.quantity).toLocaleString()} ${rewardDisplayName(reward.kind)}` : reward.avatar_id ? rewardName(reward) : rewardDisplayName(reward.kind)}</Text>
             <Text style={styles.subtitle}>{reward.kind.includes('potion') ? t('dailyChest.rewardPotion', { boost: reward.boost_percent, n: reward.duration }) : reward.kind === 'avatar' ? t('dailyChest.rewardAvatar') : reward.duplicate_fallback ? t('dailyChest.rewardDuplicate') : t('dailyChest.rewardBalance')}</Text>
-            {!!chest?.quest_bonus && (chest.quest_bonus.gold > 0 || chest.quest_bonus.xp > 0 || chest.quest_bonus.tickets > 0) && <View style={{ alignItems: 'center', marginTop: 8, gap: 4 }}><Text style={styles.subtitle}>{t('dailyQuests.bonus')}</Text><QuestBonusRow gold={chest.quest_bonus.gold} xp={chest.quest_bonus.xp} tickets={chest.quest_bonus.tickets} size={14} /></View>}
+            {!conq && !!chest?.quest_bonus && (chest.quest_bonus.gold > 0 || chest.quest_bonus.xp > 0 || chest.quest_bonus.tickets > 0) && <View style={{ alignItems: 'center', marginTop: 8, gap: 4 }}><Text style={styles.subtitle}>{t('dailyQuests.bonus')}</Text><QuestBonusRow gold={chest.quest_bonus.gold} xp={chest.quest_bonus.xp} tickets={chest.quest_bonus.tickets} size={14} /></View>}
           </View> : <>
             <View style={styles.tierTrail}>{CHEST_TIERS.map((t, i) => <View key={t.name} style={[styles.tierStep, i === tierIndex && { backgroundColor: '#292439', borderColor: t.color }]}><Image source={t.closed} style={[styles.tierIcon, i > tierIndex && { opacity: 0.4 }]} resizeMode="contain" /><Text style={[styles.tierText, { color: i === tierIndex ? t.color : '#A7A4B9' }]}>{tierName(t.name)}</Text></View>)}</View>
             <Text style={styles.progressText}>{locked ? t('dailyQuests.chestLocked') : !chest?.available ? nextChestText : tierIndex === 5 ? t('dailyChest.maxTier') : t('dailyChest.daysToUpgrade', { n: remainingDays, day: remainingDays === 1 ? 'day' : 'days', tier: tierName(CHEST_TIERS[tierIndex + 1].name) })}</Text>
             {tierIndex < 5 && <View style={styles.progressTrack}>{Array.from({ length: daysPerUpgrade }, (_, i) => <View key={i} style={[styles.progressSegment, { backgroundColor: i < progress ? tier.color : '#302B42' }]} />)}</View>}
-            <Text style={styles.rules}>{t('dailyChest.rules')}</Text>
+            <Text style={styles.rules}>{t('dailyQuests.chestDropRule')}</Text>
           </>}
           {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
-          {phase === 'revealed' ? <TouchableOpacity accessibilityRole="button" style={[styles.primary, { backgroundColor: tier.color }]} onPress={close}><Text style={styles.primaryText}>{t('dailyChest.letsPlay')}</Text></TouchableOpacity> : <TouchableOpacity accessibilityRole="button" accessibilityState={{ disabled: phase === 'opening' || !canOpen, busy: phase === 'opening' }} disabled={phase === 'opening'} style={[styles.primary, { backgroundColor: tier.color, opacity: phase === 'opening' || !canOpen ? 0.7 : 1 }]} onPress={() => canOpen ? void openChest() : isPreview ? undefined : chest ? close() : void load()}>
-            {phase === 'opening' ? <View style={styles.row}><ActivityIndicator color="#20172B" /><Text style={styles.primaryText}>{t('dailyChest.opening')}</Text></View> : <Text style={styles.primaryText}>{!chest && !isPreview ? t('dailyChest.retry') : canOpen ? (isPreview ? t('dailyChest.previewChest') : t('dailyChest.openChest')) : locked ? t('dailyChest.lockedBtn') : t('dailyChest.comeBackTomorrow')}</Text>}
+          {phase === 'revealed' ? <TouchableOpacity accessibilityRole="button" style={[styles.primary, { backgroundColor: tier.color }]} onPress={close}><Text style={styles.primaryText}>{t('dailyChest.letsPlay')}</Text></TouchableOpacity> : <TouchableOpacity accessibilityRole="button" accessibilityState={{ disabled: phase === 'opening' || !canOpen, busy: phase === 'opening' }} disabled={phase === 'opening'} style={[styles.primary, { backgroundColor: tier.color, opacity: phase === 'opening' || !canOpen ? 0.7 : 1 }]} onPress={() => canOpen ? void openChest() : isPreview ? undefined : locked || conqLocked ? shakeLocked() : chest ? close() : void load()}>
+            {phase === 'opening' ? <View style={styles.row}><ActivityIndicator color="#20172B" /><Text style={styles.primaryText}>{t('dailyChest.opening')}</Text></View> : <Text style={styles.primaryText}>{!chest && !isPreview ? t('dailyChest.retry') : canOpen ? (isPreview ? t('dailyChest.previewChest') : t('dailyChest.openChest')) : locked || conqLocked ? t('dailyChest.lockedBtn') : t('dailyChest.comeBackTomorrow')}</Text>}
           </TouchableOpacity>}
           {phase !== 'opening' && <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded: oddsVisible }} style={styles.oddsButton} onPress={() => setOddsVisible(v => !v)}><Text style={styles.small}>{oddsVisible ? t('dailyChest.hideOdds') : t('dailyChest.viewOdds')}</Text></TouchableOpacity>}
           {oddsVisible && <View style={styles.odds}>
@@ -281,10 +339,10 @@ export default function DailyRewardModal({ inventoryRequest = 0, openRequest = 0
               {kind === 'avatar' ? <View style={styles.oddsQuestion}><Text style={styles.oddsQuestionText}>?</Text></View> : <Image source={REWARD_IMAGES[kind]} style={styles.oddsIcon} resizeMode="contain" />}<Text style={styles.oddsName}>{kind === 'gold' ? t('dailyChest.goldAmount', { n: tier.gold * multiplier }) : kind === 'tickets' ? t('dailyChest.ticketsAmount', { n: tier.tickets * multiplier }) : kind === 'avatar' ? t('dailyChest.randomAvatar') : t('dailyChest.potionWithDuration', { name: rewardDisplayName(kind), n: tier.duration })}</Text><Text style={[styles.oddsPercent, { color: tier.color }]}>{tier.odds[i]}%</Text>
             </View>)}
             {multiplier > 1 && <Text style={styles.rules}>{t('dailyChest.conquerorNote')}</Text>}
-            <Text style={styles.rules}>{t('dailyChest.potionNote')}</Text>
             {tier.odds[4] > 0 && <><Text style={styles.oddsTitle}>{t('dailyChest.avatarCollectionTitle', { n: remainingAvatars.length })}</Text><View style={styles.avatarGrid}>{eligibleAvatars.map(a => <View key={a.id} style={styles.avatarItem}><Image source={a.image} accessibilityLabel={t('dailyChest.accessibility.hiddenAvatar')} style={styles.avatarIcon} resizeMode="contain" /></View>)}</View><Text style={styles.rules}>{t('dailyChest.avatarUnlockNote', { n: tier.gold * multiplier })}</Text></>}
           </View>}
         </ScrollView>
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFillObject, { backgroundColor: '#FFF6DA', opacity: flash }]} />
       </View></View>
     </Modal>
     <Modal visible={inventoryVisible} transparent animationType="fade" onRequestClose={() => setInventoryVisible(false)}>
@@ -322,7 +380,6 @@ const styles = StyleSheet.create({
   hubChest: { flex: 1, flexDirection: 'row', alignItems: 'center', padding: 10, gap: 9 }, hubImage: { width: 60, height: 60 }, hubTitle: { color: '#F8F1E6', fontSize: 15, fontWeight: '800' },
   small: { color: '#C2BDD1', fontSize: 12, marginTop: 3 }, dot: { width: 8, height: 8, borderRadius: 4 },
   potionsButton: { minWidth: 78, padding: 10, alignItems: 'center', justifyContent: 'center', borderLeftWidth: 1, borderLeftColor: '#39324F' }, potionSmall: { width: 30, height: 30 }, activeLabel: { fontSize: 8, fontWeight: '800', color: '#B4EEBD' },
-  lockBadge: { position: 'absolute', fontSize: 56, alignSelf: 'center' },
   previewButton: { alignSelf: 'center', borderWidth: 1, borderColor: '#5D4F7D', borderRadius: 10, paddingHorizontal: 14, paddingVertical: 8, marginBottom: 12 }, previewButtonText: { color: '#CDBBFF', fontSize: 12, fontWeight: '800' },
   activeSummaryRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 12, marginTop: 4 },
   activeSummaryItem: { flexDirection: 'row', alignItems: 'center', gap: 4, direction: 'ltr' },
@@ -330,7 +387,8 @@ const styles = StyleSheet.create({
   overlay: { flex: 1, backgroundColor: 'rgba(5,4,14,0.9)', justifyContent: 'center', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 40 }, card: { width: '100%', maxWidth: 440, maxHeight: '100%', borderRadius: 28, backgroundColor: '#161325', borderWidth: 1, overflow: 'hidden' },
   content: { padding: 22 }, header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, eyebrow: { fontSize: 11, fontWeight: '800', letterSpacing: 2, color: '#C8B0FF' }, close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }, closeText: { fontSize: 28, color: '#C2BDD1' },
   title: { fontSize: 30, fontWeight: '900', color: '#FFF6E8', letterSpacing: -0.8 }, subtitle: { color: '#BCB6CC', fontSize: 13, lineHeight: 20, marginTop: 7 }, upgrade: { textAlign: 'center', fontSize: 11, letterSpacing: 2, fontWeight: '800', marginTop: 14 },
-  stage: { height: 216, position: 'relative', alignItems: 'center', justifyContent: 'center' }, halo: { position: 'absolute', width: 190, height: 170, borderRadius: 95 }, chestImage: { width: 210, height: 200 }, openChest: { position: 'absolute', bottom: 0, width: 210, height: 165, opacity: 0.75 }, rewardHero: { position: 'absolute', top: 5 }, rewardImage: { width: 126, height: 126 }, rewardRevealImage: { width: 92, height: 92 },
+  stage: { height: 216, position: 'relative', alignItems: 'center', justifyContent: 'center' }, halo: { position: 'absolute', width: 190, height: 170, borderRadius: 95 }, chestImage: { width: 210, height: 200 }, openChest: { position: 'absolute', bottom: 0, width: 210, height: 165, opacity: 0.75 }, rewardHero: { position: 'absolute', top: 5 }, rewardImage: { width: 126, height: 126 }, rewardRevealImage: { width: 112, height: 112 },
+  rays: { position: 'absolute', width: 260, height: 260, alignItems: 'center', justifyContent: 'center' }, ray: { position: 'absolute', width: 14, height: 260, borderRadius: 8, opacity: 0.55 },
   rewardDetails: { alignItems: 'center', marginBottom: 20 }, rewardTitle: { fontSize: 27, fontWeight: '900', textAlign: 'center' }, tierTrail: { flexDirection: 'row', gap: 3 }, tierStep: { flex: 1, alignItems: 'center', paddingVertical: 7, borderWidth: 1, borderColor: 'transparent', borderRadius: 9 }, tierIcon: { width: 38, height: 36 }, tierText: { color: '#C2BDD1', fontSize: 9, textAlign: 'center', marginTop: 3 },
   previewPanel: { borderWidth: 1, borderColor: '#4B3C65', borderRadius: 14, backgroundColor: '#201A32', padding: 12, marginTop: 12 }, previewTitle: { color: '#CDBBFF', fontSize: 10, fontWeight: '900', letterSpacing: 1.2 }, previewLabel: { color: '#AAA0C0', fontSize: 11, fontWeight: '800', marginTop: 10, marginBottom: 6 }, previewRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 }, previewChip: { borderWidth: 1, borderColor: '#514761', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 7 }, previewChipText: { color: '#D8D0E4', fontSize: 11, fontWeight: '700' },
   progressText: { color: '#E7DCEF', fontSize: 12, textAlign: 'center', marginTop: 14, fontWeight: '700' }, progressTrack: { flexDirection: 'row', gap: 5, marginTop: 9 }, progressSegment: { flex: 1, height: 5, borderRadius: 3 }, rules: { color: '#ADA6BD', fontSize: 11, lineHeight: 17, marginTop: 10 },

@@ -283,3 +283,6 @@ export function playHuntLose() { return playSfx(require('../assets/sfx/hunt_lose
 /** Dark Scroll assembly ritual: rising tritone drone + heartbeat, then the epic forging of the scroll */
 export function playRitualRise() { return playSfx(require('../assets/sfx/ritual_rise.wav')); }
 export function playRitualForge() { return playSfx(require('../assets/sfx/ritual_forge.wav')); }
+/** Daily Chest opening: rattling build-up while the chest shakes, then the reveal burst (an epic one for Gold tier and up) */
+export function playChestRumble() { return playSfx(require('../assets/sfx/chest_rumble.wav')); }
+export function playChestBurst(epic = false) { return playSfx(epic ? require('../assets/sfx/chest_burst_epic.wav') : require('../assets/sfx/chest_burst.wav')); }

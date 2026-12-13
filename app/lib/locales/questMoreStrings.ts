@@ -8,7 +8,7 @@ const M: Record<string, { metric: Record<string, any>; bonus: string }> = {
     bonus: 'Mission bonus',
     metric: {
       stamp_found: 'Collect a Passport stamp',
-      stamp_hunt: 'Answer %{n} countries right that you have no stamp for',
+      stamp_hunt: 'Get %{n} countries right that you have no stamp for yet',
       hunt_play: { one: 'Start a Gem Hunt', other: 'Start %{n} Gem Hunts' },
       hunt_win: 'Win a Gem Hunt',
       hunt_best: 'Get %{n} questions right in one Gem Hunt',

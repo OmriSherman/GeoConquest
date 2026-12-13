@@ -162,6 +162,8 @@ export default function QuizMenuScreen({ navigation }: Props) {
   const [previewQuizLocks, setPreviewQuizLocks] = useState(false);
   const [inventoryRequest, setInventoryRequest] = useState(0);
   const [chestRequest, setChestRequest] = useState(0);
+  const [conquerorChestRequest, setConquerorChestRequest] = useState(0);
+  const [conquerorReady, setConquerorReady] = useState(false);
   const [questsRefresh, setQuestsRefresh] = useState(0);
   const [questsOpen, setQuestsOpen] = useState(true);
   const navigatingRef = useRef(false);
@@ -433,8 +435,8 @@ export default function QuizMenuScreen({ navigation }: Props) {
           <Text style={{ color: '#f6d365', textAlign: 'center', fontWeight: '700' }}>DEV · {devOwnAllItems ? 'Own ALL avatars — tap for defaults only' : 'Defaults only — tap to own ALL avatars'}</Text>
         </TouchableOpacity>}
         <FragmentFoundModal frag={foundFrag?.frag ?? null} count={foundFrag?.count} already={foundFrag?.already} onClose={() => setFoundFrag(null)} />
-        <DailyRewardModal inventoryRequest={inventoryRequest} openRequest={chestRequest} onClaimed={() => setQuestsRefresh(n => n + 1)} />
-        <DailyQuestsCard refreshKey={questsRefresh} onOpenChest={() => setChestRequest(n => n + 1)} open={questsOpen} onToggle={() => setQuestsOpen(o => !o)} onUpgrade={() => navigation.getParent()?.navigate('Premium')} />
+        <DailyRewardModal inventoryRequest={inventoryRequest} openRequest={chestRequest} conquerorRequest={conquerorChestRequest} conquerorReady={conquerorReady} onClaimed={() => setQuestsRefresh(n => n + 1)} />
+        <DailyQuestsCard refreshKey={questsRefresh} onOpenChest={() => setChestRequest(n => n + 1)} onOpenConquerorChest={(ready) => { setConquerorReady(ready); setConquerorChestRequest(n => n + 1); }} open={questsOpen} onToggle={() => setQuestsOpen(o => !o)} onUpgrade={() => navigation.getParent()?.navigate('Premium')} />
         {(() => {
         const renderQuiz = (quiz: (typeof QUIZZES)[number], index: number) => {
           const isRemix = quiz.screen === 'RemixQuiz';

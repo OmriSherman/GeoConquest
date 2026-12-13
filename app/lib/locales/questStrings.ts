@@ -380,7 +380,7 @@ const SHORT: Record<string, Record<string, any>> = {
     mode_pct_diff: { one: 'Score %{pct}%+ in %{mode} (%{arg})', other: 'Score %{pct}%+ in %{n} %{mode} quizzes (%{arg})' },
     perfect_mode: { one: 'Perfect score in %{mode}', other: '%{n} perfect scores in %{mode}' },
     perfect_mode_diff: { one: 'Perfect %{mode} on %{arg}', other: '%{n} perfect %{mode} on %{arg}' },
-    speed_run: { one: 'Answer %{q} %{mode} questions within %{pct} seconds with at least %{acc}% correct', other: 'Do it %{n} times: answer %{q} %{mode} questions within %{pct} seconds with at least %{acc}% correct' },
+    speed_run: { one: '%{mode}: %{q} questions in %{pct}s, %{acc}%+ right', other: '%{n}x %{mode}: %{q} questions in %{pct}s, %{acc}%+ right' },
     compass_pct: { one: '%{mode}: %{pct}% of rounds within 10°', other: '%{n}x %{mode}: %{pct}% within 10°' },
     bullseyes: 'Hit %{n} bullseyes in %{mode}', compass_ace: 'Bullseye every round in %{mode}',
     trail_lives: { one: '%{mode} with %{q}+ lives left', other: '%{n}x %{mode} with %{q}+ lives left' },
@@ -470,6 +470,42 @@ for (const locale of Object.keys(S)) (translations[locale] as any).dailyQuests =
 }
 {
   const K: Record<string, Record<string, string>> = {"dailyQuests.conquerorOnly":{"en":"Conqueror only","es":"Solo Conquistador","fr":"Conquérant uniquement","hi":"केवल विजेता","zh-Hans":"仅限征服者","he":"לכובשים בלבד","ar":"للفاتحين فقط"}};
+  for (const [path, byLoc] of Object.entries(K)) for (const [loc, v] of Object.entries(byLoc)) {
+    const parts = path.split(".");
+    let o: any = translations[loc];
+    for (const p of parts.slice(0, -1)) o = (o[p] ??= {});
+    o[parts[parts.length - 1]] = v;
+  }
+}
+{
+  const K: Record<string, Record<string, string>> = {"dailyQuests.metric.mode_best_millionaire":{"en":"Reach question %{n} in %{mode}","es":"Llega a la pregunta %{n} en %{mode}","fr":"Atteignez la question %{n} dans %{mode}","hi":"%{mode} में प्रश्न %{n} तक पहुँचें","zh-Hans":"在%{mode}中答到第 %{n} 题","he":"הגיעו לשאלה %{n} ב%{mode}","ar":"اوصل إلى السؤال %{n} في %{mode}"},"dailyQuests.metric.mode_best_gauntlet":{"en":"Reach round %{n} in %{mode}","es":"Llega a la ronda %{n} en %{mode}","fr":"Atteignez la manche %{n} dans %{mode}","hi":"%{mode} में राउंड %{n} तक पहुँचें","zh-Hans":"在%{mode}中闯到第 %{n} 轮","he":"הגיעו לסיבוב %{n} ב%{mode}","ar":"اوصل إلى الجولة %{n} في %{mode}"},"dailyQuests.conquerorLocked":{"en":"Finish today's Conqueror mission to open this chest. It is one tier above your Daily Chest.","es":"Completa la misión de Conquistador de hoy para abrir este cofre. Es un nivel superior a tu Cofre diario.","fr":"Terminez la mission Conquérant du jour pour ouvrir ce coffre. Il a un niveau de plus que votre Coffre quotidien.","hi":"यह संदूक खोलने के लिए आज का विजेता मिशन पूरा करें। यह आपके दैनिक संदूक से एक स्तर ऊपर है।","zh-Hans":"完成今天的征服者任务即可打开这个宝箱。它比你的每日宝箱高一级。","he":"סיימו את משימת הכובש של היום כדי לפתוח את התיבה. היא דרגה אחת מעל התיבה היומית שלכם.","ar":"أكمل مهمة الفاتح اليوم لفتح هذا الصندوق. إنه أعلى بمستوى واحد من صندوقك اليومي."}};
+  for (const [path, byLoc] of Object.entries(K)) for (const [loc, v] of Object.entries(byLoc)) {
+    const parts = path.split(".");
+    let o: any = translations[loc];
+    for (const p of parts.slice(0, -1)) o = (o[p] ??= {});
+    o[parts[parts.length - 1]] = v;
+  }
+}
+{
+  const K: Record<string, Record<string, string>> = {"dailyQuests.metric.mode_best_gauntlet":{"en":"Reach stage %{n} in %{mode}","es":"Llega a la etapa %{n} en %{mode}","fr":"Atteignez l’étape %{n} dans %{mode}","hi":"%{mode} में चरण %{n} तक पहुँचें","zh-Hans":"在%{mode}中到达第 %{n} 阶段","he":"הגיעו לשלב %{n} ב%{mode}","ar":"اوصل إلى المرحلة %{n} في %{mode}"},"dailyQuests.metric.perfect_mode_millionaire":{"en":"Win a %{mode} game","es":"Gana una partida de %{mode}","fr":"Gagnez une partie de %{mode}","hi":"%{mode} का एक गेम जीतें","zh-Hans":"赢得一局%{mode}","he":"נצחו במשחק %{mode}","ar":"اربح لعبة %{mode}"},"dailyQuests.metric.perfect_mode_nightmare":{"en":"Complete the %{mode} quiz","es":"Completa el quiz %{mode}","fr":"Terminez le quiz %{mode}","hi":"%{mode} क्विज़ पूरा करें","zh-Hans":"完成%{mode}测验","he":"השלימו את חידון %{mode}","ar":"أكمل اختبار %{mode}"},"dailyQuests.metric.draw_greats":{"en":"Draw %{n} borders rated Great or better in %{mode}","es":"Dibuja %{n} fronteras con valoración Genial o mejor en %{mode}","fr":"Tracez %{n} frontières notées Super ou mieux dans %{mode}","hi":"%{mode} में %{n} सीमाएँ “ग्रेट” या बेहतर रेटिंग के साथ बनाएँ","zh-Hans":"在%{mode}中画出 %{n} 条“很棒”或更高评级的边界","he":"צרו %{n} גבולות בדירוג מצוין ומעלה ב%{mode}","ar":"ارسم %{n} حدود بتقييم رائع أو أفضل في %{mode}"},"dailyQuests.metric.compass_good":{"en":"Get %{n} good rounds (within 10°) in the %{mode}","es":"Consigue %{n} rondas buenas (a menos de 10°) en el %{mode}","fr":"Réussissez %{n} bonnes manches (à moins de 10°) dans le %{mode}","hi":"%{mode} में %{n} अच्छे राउंड (10° के भीतर) पाएँ","zh-Hans":"在%{mode}中获得 %{n} 个好回合（误差 10° 以内）","he":"השיגו %{n} סיבובים טובים (בטווח 10°) ב%{mode}","ar":"احصل على %{n} جولات جيدة (ضمن 10°) في %{mode}"}};
+  for (const [path, byLoc] of Object.entries(K)) for (const [loc, v] of Object.entries(byLoc)) {
+    const parts = path.split(".");
+    let o: any = translations[loc];
+    for (const p of parts.slice(0, -1)) o = (o[p] ??= {});
+    o[parts[parts.length - 1]] = v;
+  }
+}
+{
+  const K: Record<string, Record<string, string>> = {"dailyQuests.chestDropRule":{"en":"Miss a day and your chest drops one tier.","es":"Si faltas un día, tu cofre baja un nivel.","fr":"Manquez un jour et votre coffre perd un niveau.","hi":"एक दिन चूके तो आपका संदूक एक स्तर नीचे चला जाता है।","zh-Hans":"缺席一天，宝箱降一级。","he":"פספסת יום? התיבה יורדת דרגה אחת.","ar":"إذا فاتك يوم ينخفض صندوقك مستوى واحداً."},"dailyQuests.conquerorLocked":{"en":"Complete today's Conqueror mission to open this chest. It is the same tier as your Daily Chest.","es":"Completa la misión de Conquistador de hoy para abrir este cofre. Es del mismo nivel que tu Cofre diario.","fr":"Terminez la mission Conquérant du jour pour ouvrir ce coffre. Il est du même niveau que votre Coffre quotidien.","hi":"यह संदूक खोलने के लिए आज का विजेता मिशन पूरा करें। यह आपके दैनिक संदूक के समान स्तर का है।","zh-Hans":"完成今日征服者任务即可开启此宝箱。它与你的每日宝箱同一等级。","he":"השלם את משימת הכובש של היום כדי לפתוח את התיבה. היא באותה דרגה כמו התיבה היומית שלך.","ar":"أكمل مهمة الفاتح اليوم لفتح هذا الصندوق. إنه بنفس مستوى صندوقك اليومي."}};
+  for (const [path, byLoc] of Object.entries(K)) for (const [loc, v] of Object.entries(byLoc)) {
+    const parts = path.split(".");
+    let o: any = translations[loc];
+    for (const p of parts.slice(0, -1)) o = (o[p] ??= {});
+    o[parts[parts.length - 1]] = v;
+  }
+}
+{
+  const K: Record<string, Record<string, string>> = {"dailyQuests.close":{"en":"Got it","es":"Entendido","fr":"Compris","hi":"ठीक है","zh-Hans":"知道了","he":"הבנתי","ar":"حسناً"}};
   for (const [path, byLoc] of Object.entries(K)) for (const [loc, v] of Object.entries(byLoc)) {
     const parts = path.split(".");
     let o: any = translations[loc];

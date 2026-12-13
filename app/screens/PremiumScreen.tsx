@@ -58,7 +58,7 @@ function getFeatures() {
 function getCompareRows(): Array<{ label: string; free: string | boolean; pro: string | boolean }> {
   return [
     { label: t('premium.compare1'), free: '1×', pro: '3×' },
-    { label: t('premium.dailyChestLevelUp'), free: '4 days', pro: '2 days' },
+    { label: t('premium.dailyChestsPerDay'), free: '1', pro: '2' }, // Conquerors also get the Conqueror mission's chest
     { label: t('premium.compare2'), free: '1×', pro: '3×' },
     { label: t('premium.compare3'), free: false, pro: true },
     { label: t('premium.compare4'), free: false, pro: true },
