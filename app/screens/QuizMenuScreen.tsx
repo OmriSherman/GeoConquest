@@ -17,7 +17,7 @@ import StoreUpsellCard from '../components/StoreUpsellCard';
 import { useToast } from '../context/ToastContext';
 import { playPurchasedItem } from '../lib/audio';
 import * as Haptics from 'expo-haptics';
-import { showRewardedAd } from '../lib/rewardedAds';
+import { showRewardedAd, adFailureMessage, logAdEvent } from '../lib/rewardedAds';
 import { getLevelInfo } from '../lib/xpSystem';
 import AnalogCountdownClock from '../components/AnalogCountdownClock';
 import { t } from '../lib/i18n';
@@ -134,6 +134,8 @@ export default function QuizMenuScreen({ navigation }: Props) {
   const [showGoldShop, setShowGoldShop] = useState(false);
   const [showTicketModal, setShowTicketModal] = useState(false);
   const [showMapsModal, setShowMapsModal] = useState(false);
+  useEffect(() => { if (showTicketModal && ticketAdsRemaining > 0) logAdEvent('ticket_menu', 'offered'); }, [showTicketModal]);
+  useEffect(() => { if (showMapsModal) logAdEvent('map_menu', 'offered'); }, [showMapsModal]);
   const [foundFrag, setFoundFrag] = useState<{ frag: Frag; count?: number; already?: boolean } | null>(null);
   const buzzTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const buzzLoop = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -191,7 +193,7 @@ export default function QuizMenuScreen({ navigation }: Props) {
   const gold = profile?.gold_balance ?? 0;
   const playerLevel = getLevelInfo(profile?.xp ?? 0).level;
   const isConqueror = profile?.is_conquerer ?? false;
-  const skipMapCheck = isConqueror;
+  const skipMapCheck = isConqueror || unlockedItems.has('upgrade_infinite_maps'); // Conqueror or the Unlimited Maps purchase: no maps at all
 
   const TICKET_COST = 2000;
   const PACK_COST = 8500;
@@ -268,9 +270,10 @@ export default function QuizMenuScreen({ navigation }: Props) {
         showAlert({ title: t('quizMenu.dailyLimitReached'), message: t('quizMenu.adTicketLimitBody') });
         return;
       }
-      const adResult = await showRewardedAd();
+      const adResult = await showRewardedAd('ticket_menu');
       if (!adResult.rewarded) {
-        showAlert({ title: t('quizMenu.adUnavailable'), message: `${t('quizMenu.adUnavailableBody')}\n\n[${adResult.reason ?? 'unknown'}${adResult.errorCode ? ` · ${adResult.errorCode}` : ''}${adResult.errorMessage ? `\n${adResult.errorMessage}` : ''}]` });
+        if (adResult.reason === 'closed_without_reward') return; // player skipped: no error popup
+        showAlert({ title: t('quizMenu.adUnavailable'), message: adFailureMessage(adResult, t('quizMenu.adUnavailableBody')) });
         return;
       }
       await ticketAdReward(true);
@@ -286,12 +289,13 @@ export default function QuizMenuScreen({ navigation }: Props) {
   }
 
   async function handleWatchAdForMap() {
-    if (!profile) return;
+    if (!profile || actionLoading || maps >= 5) return; // full maps: the server would refuse, don't spend an ad
     setActionLoading(true);
     try {
-      const adResult = await showRewardedAd();
+      const adResult = await showRewardedAd('map_menu');
       if (!adResult.rewarded) {
-        showAlert({ title: t('quizMenu.adUnavailable'), message: `${t('quizMenu.adUnavailableBody')}\n\n[${adResult.reason ?? 'unknown'}${adResult.errorCode ? ` · ${adResult.errorCode}` : ''}${adResult.errorMessage ? `\n${adResult.errorMessage}` : ''}]` });
+        if (adResult.reason === 'closed_without_reward') return; // player skipped: no error popup
+        showAlert({ title: t('quizMenu.adUnavailable'), message: adFailureMessage(adResult, t('quizMenu.adUnavailableBody')) });
         return;
       }
       await grantAdMap();
@@ -366,18 +370,14 @@ export default function QuizMenuScreen({ navigation }: Props) {
           </TouchableOpacity>
         </View>
         <View style={styles.headerRight}>
-          <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('quizMenu.openPotions')} onPress={() => setInventoryRequest(n => n + 1)} style={[styles.currencyPill, { borderColor: '#b995ef', paddingHorizontal: 7, minWidth: 40, minHeight: 36, justifyContent: 'center' }]}>
-            <Image source={require('../../assets/avatars/xp_potion.png')} style={{ width: 24, height: 28 }} resizeMode="contain" />
-          </TouchableOpacity>
-          {( // Infinite maps (upgrade or Conqueror) shows ∞ instead of a count
-            <TouchableOpacity disabled={skipMapCheck} onPress={() => setShowMapsModal(true)}>
-              <View style={[styles.currencyPill, !skipMapCheck && maps === 0 && { borderColor: '#ff4444' }]}>
+          {/* order toward the screen edge: maps, tickets, potions; no maps pill when maps are unlimited */}
+          {!skipMapCheck && (
+            <TouchableOpacity onPress={() => setShowMapsModal(true)}>
+              <View style={[styles.currencyPill, maps === 0 && { borderColor: '#ff4444' }]}>
                 <View style={[styles.currencyIcon, { backgroundColor: '#0a1a0a' }]}>
                   <Image source={require('../../assets/avatars/ancient_map.png')} style={{ width: 18, height: 18 }} resizeMode="contain" />
                 </View>
-                <Text style={[styles.currencyAmount, !skipMapCheck && maps === 0 && { color: '#ff8888' }]}>
-                  {skipMapCheck ? '∞' : maps}
-                </Text>
+                <Text style={[styles.currencyAmount, maps === 0 && { color: '#ff8888' }]}>{maps}</Text>
               </View>
             </TouchableOpacity>
           )}
@@ -389,6 +389,9 @@ export default function QuizMenuScreen({ navigation }: Props) {
               <Text style={styles.currencyAmount}>{tickets}</Text>
               <Text style={styles.currencyPillPlus}>+</Text>
             </View>
+          </TouchableOpacity>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('quizMenu.openPotions')} onPress={() => setInventoryRequest(n => n + 1)} style={[styles.currencyPill, { borderColor: '#b995ef', paddingHorizontal: 7, minWidth: 40, minHeight: 36, justifyContent: 'center' }]}>
+            <Image source={require('../../assets/avatars/xp_potion.png')} style={{ width: 24, height: 28 }} resizeMode="contain" />
           </TouchableOpacity>
         </View>
       </View>
@@ -465,7 +468,7 @@ export default function QuizMenuScreen({ navigation }: Props) {
               costBadge={isRemix ? undefined : isLocked ? lockBadge(quiz.screen) : isMillionaire ? (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                   <Image source={require('../../assets/avatars/raffle_ticket.png')} style={{ width: 13, height: 13 }} resizeMode="contain" />
-                  <Text style={{ color: '#aaa', fontSize: 12 }}>1 ticket</Text>
+                  <Text style={{ color: '#aaa', fontSize: 12 }}>{t('quizMenu.oneTicket')}</Text>
                 </View>
               ) : undefined}
               style={isMillionaire ? { borderColor: '#FFD700', borderWidth: 1 } : undefined}
@@ -619,7 +622,7 @@ export default function QuizMenuScreen({ navigation }: Props) {
               style={{ backgroundColor: '#1a1a2e', paddingHorizontal: 14, paddingVertical: 6, borderRadius: 20, alignSelf: 'flex-start' as const }}
               onPress={() => setShowGoldShop(false)}
             >
-              <Text style={{ color: '#aaa', fontSize: 14 }}>✕ Close</Text>
+              <Text style={{ color: '#aaa', fontSize: 14 }}>{t('home.closeGoldShop')}</Text>
             </TouchableOpacity>
           </View>
           <GoldShopScreen onClose={() => setShowGoldShop(false)} />
@@ -636,6 +639,24 @@ export default function QuizMenuScreen({ navigation }: Props) {
             </View>
 
             <TouchableOpacity
+              style={[styles.upgradeCard, { padding: 4, borderColor: '#9b59b6' }]}
+              onPress={handleWatchAdForTicket}
+              disabled={actionLoading || ticketAdsRemaining === 0}
+              activeOpacity={0.8}
+            >
+              <Image source={require('../../assets/avatars/raffle_ticket.png')} style={styles.upgradeCardImageLarge} resizeMode="contain" />
+              <View style={styles.upgradeInfo}>
+                <Text style={styles.upgradeTitle}>{t('maps.watchAd')}</Text>
+                <Text style={styles.upgradeDesc}>{t('quizMenu.adsLeftToday', { n: ticketAdsRemaining, max: 3 })}</Text>
+              </View>
+              <View style={[styles.goldBadge, { backgroundColor: '#9b59b6', borderColor: '#9b59b6' }]}>
+                <Text style={styles.goldText}>{t('quizMenu.watchBtn')}</Text>
+              </View>
+            </TouchableOpacity>
+
+            <StoreUpsellCard kind="tickets" onBeforeOpen={() => setShowTicketModal(false)} />
+
+            <TouchableOpacity
               style={[styles.upgradeCard, { padding: 4, borderColor: '#c0392b' }]}
               onPress={handleBuyTicket}
               disabled={actionLoading}
@@ -645,7 +666,7 @@ export default function QuizMenuScreen({ navigation }: Props) {
               <View style={styles.upgradeInfo}>
                 <Text style={styles.upgradeTitle}>{t('quizMenu.oneTicketLabel')}</Text>
               </View>
-              <View style={[styles.goldBadge, { flexDirection: 'row', alignItems: 'center', gap: 5, marginRight: 8, marginLeft: -8 }]}>
+              <View style={[styles.goldBadge, styles.goldBadgeRow]}>
                 <Image source={require('../../assets/avatars/gold_coin.png')} style={{ width: 14, height: 14 }} resizeMode="contain" />
                 <Text style={styles.goldText}>2,000</Text>
               </View>
@@ -661,7 +682,7 @@ export default function QuizMenuScreen({ navigation }: Props) {
               <View style={styles.upgradeInfo}>
                 <Text style={styles.upgradeTitle}>{t('quizMenu.fiveTicketsLabel')}</Text>
               </View>
-              <View style={[styles.goldBadge, { flexDirection: 'row', alignItems: 'center', gap: 5, marginRight: 8, marginLeft: -8 }]}>
+              <View style={[styles.goldBadge, styles.goldBadgeRow]}>
                 <Image source={require('../../assets/avatars/gold_coin.png')} style={{ width: 14, height: 14 }} resizeMode="contain" />
                 <Text style={styles.goldText}>8,500</Text>
               </View>
@@ -676,31 +697,12 @@ export default function QuizMenuScreen({ navigation }: Props) {
               <Image source={require('../../assets/avatars/tickets_t1_bag.png')} style={styles.upgradeCardImageLarge} resizeMode="contain" />
               <View style={styles.upgradeInfo}>
                 <Text style={styles.upgradeTitle}>{t('tickets.pack40Title')}</Text>
-                <Text style={styles.upgradeDesc}>{t('tickets.pack40Sub')}</Text>
               </View>
-              <View style={[styles.goldBadge, { flexDirection: 'row', alignItems: 'center', gap: 5, marginRight: 8, marginLeft: -8 }]}>
+              <View style={[styles.goldBadge, styles.goldBadgeRow]}>
                 <Image source={require('../../assets/avatars/gold_coin.png')} style={{ width: 14, height: 14 }} resizeMode="contain" />
                 <Text style={styles.goldText}>56,000</Text>
               </View>
             </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.upgradeCard, { padding: 4, borderColor: '#9b59b6' }]}
-              onPress={handleWatchAdForTicket}
-              disabled={actionLoading || ticketAdsRemaining === 0}
-              activeOpacity={0.8}
-            >
-              <Image source={require('../../assets/avatars/raffle_ticket.png')} style={styles.upgradeCardImageLarge} resizeMode="contain" />
-              <View style={styles.upgradeInfo}>
-                <Text style={styles.upgradeTitle}>{t('quizMenu.adTicketLabel')}</Text>
-                <Text style={styles.upgradeDesc}>{ticketAdsRemaining} / 3 left today · resets 00:00 UTC</Text>
-              </View>
-              <View style={[styles.goldBadge, { backgroundColor: '#9b59b6', borderColor: '#9b59b6', marginLeft: -8, marginRight: 8 }]}>
-                <Text style={styles.goldText}>{t('quizMenu.watchBtn')}</Text>
-              </View>
-            </TouchableOpacity>
-
-            <StoreUpsellCard kind="tickets" onBeforeOpen={() => setShowTicketModal(false)} />
 
             <TouchableOpacity style={styles.ticketModalCancel} onPress={() => setShowTicketModal(false)}>
               <Text style={styles.ticketModalCancelText}>{t('quizMenu.cancelBtn')}</Text>
@@ -737,22 +739,24 @@ export default function QuizMenuScreen({ navigation }: Props) {
             </Text>
 
             <TouchableOpacity
-              style={[styles.upgradeCard, { padding: 2, borderColor: '#9b59b6', backgroundColor: '#1a0a2e' }]}
+              style={[styles.upgradeCard, { padding: 4, borderColor: '#9b59b6', backgroundColor: '#1a0a2e' }]}
               onPress={() => { setShowMapsModal(false); navigation.getParent()?.getParent()?.navigate('Premium' as any); }}
               activeOpacity={0.8}
             >
               <Image source={require('../../assets/avatars/conqueror.png')} style={styles.upgradeCardImageLarge} resizeMode="contain" />
               <View style={styles.upgradeInfo}>
-                <Text style={[styles.upgradeTitle, { fontSize: 12 }]} numberOfLines={1}>{t('maps.becomeConqueror')}</Text>
+                <Text style={styles.upgradeTitle}>{t('store.conquerorTitle')}</Text>
                 <Text style={styles.upgradeDesc}>{t('maps.unlimitedMaps')}</Text>
               </View>
               <View style={[styles.goldBadge, { backgroundColor: '#3a1a5a', borderColor: '#9b59b6' }]}>
-                <Text style={[styles.goldText, { color: '#c084fc' }]}>Go</Text>
+                <Text style={[styles.goldText, { color: '#c084fc' }]}>{t('quizMenu.go')}</Text>
               </View>
             </TouchableOpacity>
 
+            <StoreUpsellCard kind="maps" onBeforeOpen={() => setShowMapsModal(false)} />
+
             <TouchableOpacity
-              style={[styles.upgradeCard, { padding: 2, borderColor: '#FFD700', opacity: mapsAdsUsedToday >= MAX_ADS_PER_DAY || actionLoading ? 0.5 : 1 }]}
+              style={[styles.upgradeCard, { padding: 4, borderColor: '#FFD700', opacity: mapsAdsUsedToday >= MAX_ADS_PER_DAY || actionLoading ? 0.5 : 1 }]}
               onPress={handleWatchAdForMap}
               disabled={mapsAdsUsedToday >= MAX_ADS_PER_DAY || actionLoading}
               activeOpacity={0.8}
@@ -760,14 +764,12 @@ export default function QuizMenuScreen({ navigation }: Props) {
               <Image source={require('../../assets/avatars/star2.png')} style={styles.upgradeCardImageLarge} resizeMode="contain" />
               <View style={styles.upgradeInfo}>
                 <Text style={styles.upgradeTitle}>{t('maps.watchAd')}</Text>
-                <Text style={styles.upgradeDesc}>{mapsAdsUsedToday >= MAX_ADS_PER_DAY ? t('maps.comeBackTomorrow') : `Get 2 maps · ${MAX_ADS_PER_DAY - mapsAdsUsedToday} ads left today`}</Text>
+                <Text style={styles.upgradeDesc}>{mapsAdsUsedToday >= MAX_ADS_PER_DAY ? t('maps.comeBackTomorrow') : t('quizMenu.adsLeftToday', { n: MAX_ADS_PER_DAY - mapsAdsUsedToday, max: MAX_ADS_PER_DAY })}</Text>
               </View>
               <View style={[styles.goldBadge, { backgroundColor: '#302a10', borderColor: '#FFD700' }]}>
                 <Text style={styles.goldText}>{t('quizMenu.watch')}</Text>
               </View>
             </TouchableOpacity>
-
-            <StoreUpsellCard kind="maps" onBeforeOpen={() => setShowMapsModal(false)} />
 
             <TouchableOpacity style={styles.ticketModalCancel} onPress={() => setShowMapsModal(false)}>
               <Text style={styles.ticketModalCancelText}>{maps > 0 ? t('quizCommon.letsGo') : t('maps.wait')}</Text>
@@ -853,7 +855,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.75)',
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: 12,
+    paddingHorizontal: 28,
     paddingVertical: 24,
   },
   ticketModalContainer: {
@@ -861,6 +863,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     padding: 12,
     width: '100%',
+    maxWidth: 380,
     gap: 8,
     borderWidth: 1,
     borderColor: '#2a2a4e',
@@ -884,24 +887,27 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     borderWidth: 1.5,
     borderColor: '#2a2a5e',
+    minHeight: 60,
     overflow: 'hidden' as const,
     gap: 10,
   },
-  upgradeCardImageLarge: { width: 56, height: 56 },
-  upgradeInfo: { flex: 1, paddingVertical: 10 },
+  upgradeCardImageLarge: { width: 48, height: 48 },
+  upgradeInfo: { flex: 1, paddingVertical: 4 },
   upgradeTitle: { color: '#fff', fontSize: 14, fontWeight: '700' },
   upgradeDesc: { color: '#888', fontSize: 12, marginTop: 2 },
   goldBadge: {
     backgroundColor: '#302a10',
-    paddingHorizontal: 12,
+    paddingHorizontal: 4,
     paddingVertical: 6,
     borderRadius: 8,
     borderWidth: 1,
     borderColor: '#FFD700',
-    minWidth: 80,
+    width: 76,
+    marginHorizontal: 8,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
   },
+  goldBadgeRow: { flexDirection: 'row' as const, justifyContent: 'center' as const, gap: 5 },
   goldText: { color: '#FFD700', fontWeight: 'bold' },
 });
 

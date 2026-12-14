@@ -19,7 +19,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import TopFallConfetti from '../components/TopFallConfetti';
-import { showRewardedAd } from '../lib/rewardedAds';
+import { showRewardedAd, adFailureMessage, logAdEvent } from '../lib/rewardedAds';
 import { Country, getCountryPrice } from '../types';
 import { fetchCountries } from '../lib/countryData';
 import { playDing, playPurchasedItem, playReject } from '../lib/audio';
@@ -32,7 +32,7 @@ import { ACHIEVEMENTS_DATA } from '../lib/achievementsData';
 import { CARD_PALETTES, resolveCardState } from '../lib/cardStates';
 import { useToast } from '../context/ToastContext';
 import { useAlert } from '../context/AlertContext';
-import { t } from '../lib/i18n';
+import { t, rtlFlip, fwdChevron } from '../lib/i18n';
 import { cfg, useGameConfig } from '../lib/gameConfig';
 import { getDisplayFlagEmoji } from '../lib/flagDisplay';
 import { DEV_MODE, DEV_UNLOCKED_ITEM_IDS } from '../lib/devMode';
@@ -70,10 +70,10 @@ function MythicChestPromoCard({ onPress }: { onPress: () => void }) {
       <Image source={require('../../assets/avatars/mythic_closed.png')} style={styles.mythicChestImage} resizeMode="contain" />
       <View style={styles.mythicChestInfo}>
         <Text style={styles.mythicChestEyebrow}>{t('shop.premiumTreasure')}</Text>
-        <Text style={styles.mythicChestTitle}>Mythic Chest</Text>
+        <Text style={styles.mythicChestTitle}>{t('store.mythicTitle')}</Text>
         <Text style={styles.mythicChestSubtitle}>{t('shop.mythicChestSubtitle')}</Text>
       </View>
-      <Text style={styles.mythicChestArrow}>›</Text>
+      <Text style={styles.mythicChestArrow}>{fwdChevron()}</Text>
     </TouchableOpacity>
   );
 }
@@ -102,7 +102,7 @@ const SHOP_FLAGS: Array<{ id: string; label: string; price: number; isPremium: b
     .filter(f => !f.questOnly)
     .map(f => ({
       id: f.emoji,
-      label: f.label,
+      get label() { return f.label; }, // live: country names follow the language
       price: cfg(`avatar.price.${f.emoji}`, f.category === 'country' ? 1000 : f.price),
       isPremium: f.category === 'country' ? true : f.isPremium,
       isSvg: false,
@@ -172,6 +172,7 @@ export default function ShopScreen() {
   const [sortMode, setSortMode] = useState<SortMode>('name');
   const [showGoldShop, setShowGoldShop] = useState(false);
   const [showTicketModal, setShowTicketModal] = useState(false);
+  useEffect(() => { if (showTicketModal && ticketAdsRemaining > 0) logAdEvent('ticket_shop', 'offered'); }, [showTicketModal]);
   const [purchasingCca2, setPurchasingCca2] = useState<string | null>(null);
 
   // ── Avatar/Flag tab state ──────────────────────────────────────────────────
@@ -668,9 +669,10 @@ export default function ShopScreen() {
         showAlert({ title: t('quizMenu.dailyLimitReached'), message: t('shop.adTicketLimitBody') });
         return;
       }
-      const adResult = await showRewardedAd();
+      const adResult = await showRewardedAd('ticket_shop');
       if (!adResult.rewarded) {
-        showAlert({ title: t('shop.adUnavailable'), message: `Could not load a rewarded ad right now. Please try again.\n\n[${adResult.reason ?? 'unknown'}${adResult.errorCode ? ` · ${adResult.errorCode}` : ''}${adResult.errorMessage ? `\n${adResult.errorMessage}` : ''}]` });
+        if (adResult.reason === 'closed_without_reward') return; // player skipped: no error popup
+        showAlert({ title: t('shop.adUnavailable'), message: adFailureMessage(adResult, t('quizMenu.adUnavailableBody')) });
         return;
       }
       await ticketAdReward(true);
@@ -1013,7 +1015,7 @@ export default function ShopScreen() {
                               style={[styles.mythicAvatarCard, profile?.avatar_emoji === avatar.key && styles.mythicAvatarEquipped]}
                               onPress={() => setPreviewAvatar({ id: avatar.key, label: avatar.label, mythicBonus: avatar.mythicBonus })}
                               accessibilityRole="button"
-                              accessibilityLabel={`${avatar.label}. Tap to view unique bonus.`}
+                              accessibilityLabel={t('a11y.tapForBonus', { name: avatar.label })}
                             >
                               <View style={styles.mythicAvatarStar}><Text style={styles.mythicAvatarStarText}>★</Text></View>
                               <AvatarDisplay avatarId={avatar.key} size={58} />
@@ -1111,7 +1113,7 @@ export default function ShopScreen() {
                                     )}
                                   </TouchableOpacity>
                                   {i < chain.length - 1 && (
-                                    <Ionicons name="arrow-forward" size={18} color="#FFD700" style={{ alignSelf: 'center', marginHorizontal: 2 }} />
+                                    <Ionicons name="arrow-forward" size={18} color="#FFD700" style={[{ alignSelf: 'center', marginHorizontal: 2 }, rtlFlip()]} />
                                   )}
                                 </React.Fragment>
                               );
@@ -1379,7 +1381,7 @@ export default function ShopScreen() {
               <View style={styles.upgradeInfo}>
                 <Text style={styles.upgradeTitle}>{t('shop.watchAnAd')}</Text>
                 <Text style={styles.upgradeDesc}>{t('shop.oneAdTicket')}</Text>
-                <Text style={styles.upgradeDesc}>{ticketAdsRemaining} / 3 left today · resets 00:00 UTC</Text>
+                <Text style={styles.upgradeDesc}>{t('quizMenu.adsLeftToday', { n: ticketAdsRemaining, max: 3 })}</Text>
               </View>
               <View style={[styles.goldBadge, { backgroundColor: '#9b59b6', borderColor: '#9b59b6' }]}>
                 <Text style={styles.goldText}>{t('shop.free')}</Text>

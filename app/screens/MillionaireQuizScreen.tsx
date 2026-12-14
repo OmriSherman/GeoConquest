@@ -34,7 +34,7 @@ import QuitConfirmModal from '../components/QuitConfirmModal';
 import CountryShapeView from '../components/CountryShapeView';
 import { playDing, playWrong, playTick, playTextToSpeech, playMillionaireSwap } from '../lib/audio';
 import * as Speech from 'expo-speech';
-import { t } from '../lib/i18n';
+import { t, fwdArrow } from '../lib/i18n';
 import { cfg } from '../lib/gameConfig';
 import { addQuizTabGuard } from '../lib/quizTabGuard';
 
@@ -882,7 +882,7 @@ export default function MillionaireQuizScreen({ navigation }: Props) {
                   <Text style={styles.prizeCompareAmount}>{walkOrContinuePrize.toLocaleString()}</Text>
                 </View>
               </View>
-              <Text style={styles.prizeCompareArrow}>→</Text>
+              <Text style={styles.prizeCompareArrow}>{fwdArrow()}</Text>
               <View style={styles.prizeCompareItem}>
                 <Text style={styles.prizeCompareLabel}>{t('millionaireQuiz.prizeNext')}</Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>

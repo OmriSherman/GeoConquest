@@ -11,6 +11,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { getMapFeatures } from '../lib/mapData';
 import { fetchCountries, getCcn3ToCca2Map, getCca3ToCca2Map } from '../lib/countryData';
+import { t } from '../lib/i18n';
 
 const AnimatedG = Animated.createAnimatedComponent(G) as any;
 const AnimatedLine = Animated.createAnimatedComponent(Line) as any;
@@ -366,7 +367,7 @@ export default function WorldMapView({
     return (
       <View style={[styles.container, { height, justifyContent: 'center', alignItems: 'center' }]}>
         <ActivityIndicator color="#FFD700" />
-        <RNText style={{ color: '#555', marginTop: 8 }}>Loading High-Res Map...</RNText>
+        <RNText style={{ color: '#555', marginTop: 8 }}>{t('common.loadingHiResMap')}</RNText>
       </View>
     );
   }

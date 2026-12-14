@@ -7,7 +7,7 @@ import { useGame } from '../context/GameContext';
 import { useAlert } from '../context/AlertContext';
 import { cfg } from '../lib/gameConfig';
 import { getLevelInfo } from '../lib/xpSystem';
-import { t, useLocale } from '../lib/i18n';
+import { t, useLocale, rtlFlip } from '../lib/i18n';
 import { playGemApply, playGemBuy, playReject, playVictory } from '../lib/audio';
 import { Wonder } from '../lib/wondersData';
 import {
@@ -77,9 +77,9 @@ export function WonderCarousel({ map }: { map: React.ReactNode }) {
   return (
     <View style={{ gap: 8 }}>
       <View style={s.navRow}>
-        <TouchableOpacity disabled={at === 0} onPress={() => setI(at - 1)} hitSlop={10}><Ionicons name="chevron-back" size={26} color={at === 0 ? '#444' : '#FFD700'} /></TouchableOpacity>
+        <TouchableOpacity disabled={at === 0} onPress={() => setI(at - 1)} hitSlop={10}><Ionicons name="chevron-back" style={rtlFlip()} size={26} color={at === 0 ? '#444' : '#FFD700'} /></TouchableOpacity>
         <View style={{ flexDirection: 'row', gap: 6 }}>{stops.map((k, j) => <View key={k} style={[s.navDot, j === at && s.navDotOn]} />)}</View>
-        <TouchableOpacity disabled={at === n - 1} onPress={() => setI(at + 1)} hitSlop={10}><Ionicons name="chevron-forward" size={26} color={at === n - 1 ? '#444' : '#FFD700'} /></TouchableOpacity>
+        <TouchableOpacity disabled={at === n - 1} onPress={() => setI(at + 1)} hitSlop={10}><Ionicons name="chevron-forward" style={rtlFlip()} size={26} color={at === n - 1 ? '#444' : '#FFD700'} /></TouchableOpacity>
       </View>
       <View style={{ display: cur === 'map' ? 'flex' : 'none' }}>{map}</View>
       {cur === 'active' && <WonderPanel />}

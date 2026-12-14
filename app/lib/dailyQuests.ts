@@ -74,6 +74,8 @@ export function questTitle(q: DailyQuest): string {
   const n = q.metric === 'fast_quiz' ? 1 : q.metric === 'mode_best' && q.mode === 'gauntlet' ? Math.floor(q.target / 10) + 1 : q.target;
   const isDiff = q.metric === 'diff_score' || q.metric === 'mode_pct' || q.metric === 'perfect_mode';
   const arg = !q.arg ? '' : q.metric === 'long_pct' ? q.arg : t(isDiff ? `dailyQuests.diff.${q.arg}` : `dailyQuests.region.${q.arg}`);
+  // Conqueror mission (slot 4): the difficulty stays a rule on the server but isn't written in the title
+  if (q.slot === 4 && isDiff && q.arg) return t(`dailyQuests.metric.${q.metric === 'diff_score' ? 'diff_score_any' : q.metric}`, { count: n, n, pct: q.pct ?? 0, mode, acc: q.min_pct ?? 0, q: q.min_q ?? 0 });
   const key = (q.metric === 'mode_pct' || q.metric === 'perfect_mode') && q.arg ? `${q.metric}_diff`
     : q.metric === 'perfect_mode' && (q.mode === 'millionaire' || q.mode === 'nightmare') ? `perfect_mode_${q.mode}`
     : q.metric === 'mode_best' && (q.mode === 'millionaire' || q.mode === 'gauntlet') ? `mode_best_${q.mode}` : q.metric;

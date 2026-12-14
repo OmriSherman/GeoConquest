@@ -10,7 +10,7 @@ import { playTick, playVictory } from '../lib/audio';
 import TopFallConfetti from '../components/TopFallConfetti';
 import MythicSilhouette from '../components/MythicSilhouette';
 import { CHOICE_REWARDS, MYTHIC_AVATARS, MYTHIC_DROP_RATES, MYTHIC_DUST_IMAGE, MYTHIC_REWARD_IMAGES, MythicChestState, MythicReward, rewardImage } from '../lib/mythicChest';
-import { t, useLocale } from '../lib/i18n';
+import { t, useLocale, fwdChevron } from '../lib/i18n';
 import { XpAmount, XpIcon } from '../components/XpIcon';
 
 const CLOSED = require('../../assets/avatars/mythic_closed.png') as ImageSourcePropType;
@@ -286,12 +286,12 @@ export default function MythicChestScreen({ navigation }: { navigation: any }) {
           </View>
           <View style={styles.priceBadge}><Text style={styles.priceAmount}>{storePrice}</Text><Text style={styles.priceNote}>{t('mythicChest.oneTime')}</Text></View>
         </View>
-        <View style={styles.purchaseCta}><Text style={styles.purchaseCtaText}>{purchasing ? t('mythicChest.purchaseProcessing') : t('mythicChest.purchaseCta')}</Text><Text style={styles.purchaseArrow}>›</Text></View>
+        <View style={styles.purchaseCta}><Text style={styles.purchaseCtaText}>{purchasing ? t('mythicChest.purchaseProcessing') : t('mythicChest.purchaseCta')}</Text><Text style={styles.purchaseArrow}>{fwdChevron()}</Text></View>
       </TouchableOpacity>
       <TouchableOpacity style={styles.oddsToggle} onPress={() => setOddsOpen(v => !v)}><Text style={styles.oddsToggleText}>{oddsOpen ? t('mythicChest.hideRates') : t('mythicChest.viewRates')}  {oddsOpen ? '⌃' : '⌄'}</Text></TouchableOpacity>
       {oddsOpen && <View style={styles.oddsCard}>
         <Text style={styles.cardTitle}>{t('mythicChest.dropRatesTitle')}</Text>
-        {MYTHIC_DROP_RATES.map(item => <TouchableOpacity accessibilityRole="button" accessibilityLabel={`About ${localizedDropLabel(item.key, item.label)}`} style={[styles.oddsRow, { alignItems: 'center', gap: 10 }]} key={item.key} onPress={() => showRewardInfo(item.key)}>
+        {MYTHIC_DROP_RATES.map(item => <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('a11y.about', { name: localizedDropLabel(item.key, item.label) })} style={[styles.oddsRow, { alignItems: 'center', gap: 10 }]} key={item.key} onPress={() => showRewardInfo(item.key)}>
           <View style={styles.oddsSideCell}><RewardIcon rewardKey={item.key} /></View>
           <View style={{ flex: 1, alignItems: 'center' }}>
             {/^gold_\d+$/.test(item.key) ? (
@@ -320,7 +320,7 @@ export default function MythicChestScreen({ navigation }: { navigation: any }) {
       </>}
       {!!error && <Text style={styles.error}>{error}</Text>}
     </ScrollView>
-    {choiceOpen && <View style={styles.choiceOverlay}><View style={styles.choiceSheet}><Text style={styles.choiceTitle}>{t('mythicChest.chooseReward')}</Text><Text style={styles.choiceSub}>{t('mythicChest.consumeDust')}</Text>{CHOICE_REWARDS.map(item => <TouchableOpacity style={styles.choiceRow} key={item.key} onPress={() => chooseReward(item.key)}><RewardIcon rewardKey={item.key} /><Text style={styles.choiceRowText}>{localizedDropLabel(item.key, item.label)}</Text><Text style={styles.arrow}>›</Text></TouchableOpacity>)}{unownedMythicAvatars.length > 0 && <><Text style={styles.avatarHeading}>{t('mythicChest.uniqueAvatars')}</Text><ScrollView horizontal showsHorizontalScrollIndicator={false}>{unownedMythicAvatars.map(avatar => <TouchableOpacity key={avatar.id} style={styles.avatarChoice} onPress={() => chooseReward('avatar', avatar.id)}><Image source={avatar.image} style={styles.avatarImage} /><Text style={styles.avatarName}>{localizedAvatarName(avatar.id, avatar.name)}</Text></TouchableOpacity>)}</ScrollView></>}<TouchableOpacity onPress={() => setChoiceOpen(false)}><Text style={styles.cancel}>{t('common.cancel').toUpperCase()}</Text></TouchableOpacity></View></View>}
+    {choiceOpen && <View style={styles.choiceOverlay}><View style={styles.choiceSheet}><Text style={styles.choiceTitle}>{t('mythicChest.chooseReward')}</Text><Text style={styles.choiceSub}>{t('mythicChest.consumeDust')}</Text>{CHOICE_REWARDS.map(item => <TouchableOpacity style={styles.choiceRow} key={item.key} onPress={() => chooseReward(item.key)}><RewardIcon rewardKey={item.key} /><Text style={styles.choiceRowText}>{localizedDropLabel(item.key, item.label)}</Text><Text style={styles.arrow}>{fwdChevron()}</Text></TouchableOpacity>)}{unownedMythicAvatars.length > 0 && <><Text style={styles.avatarHeading}>{t('mythicChest.uniqueAvatars')}</Text><ScrollView horizontal showsHorizontalScrollIndicator={false}>{unownedMythicAvatars.map(avatar => <TouchableOpacity key={avatar.id} style={styles.avatarChoice} onPress={() => chooseReward('avatar', avatar.id)}><Image source={avatar.image} style={styles.avatarImage} /><Text style={styles.avatarName}>{localizedAvatarName(avatar.id, avatar.name)}</Text></TouchableOpacity>)}</ScrollView></>}<TouchableOpacity onPress={() => setChoiceOpen(false)}><Text style={styles.cancel}>{t('common.cancel').toUpperCase()}</Text></TouchableOpacity></View></View>}
   </SafeAreaView>;
 }
 

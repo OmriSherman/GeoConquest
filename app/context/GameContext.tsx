@@ -5,6 +5,7 @@ import { isMissingRpc } from '../lib/gameConfig';
 import { Country, getCountryPrice } from '../types';
 import { useAuth } from './AuthContext';
 import { ACHIEVEMENTS_DATA } from '../lib/achievementsData';
+import { t as tr } from '../lib/i18n'; // aliased: 't' is a loop variable below
 
 const OWNED_KEY = (uid: string) => `@geoquest/owned_countries_${uid}`;
 
@@ -83,7 +84,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         toastedThresholds.current.add(t);
         const ach = ACHIEVEMENTS_DATA.find(a => a.title === title);
         triggerQuestToast(
-          ach ? `${ach.title} — claim your reward in Quests!` : `${title} quest complete!`,
+          ach ? tr('questToast.claim', { title: tr(`questData.${ach.id}.title`, { defaultValue: ach.title }) }) : tr('questToast.completeNamed', { title }),
           ach?.id,
         );
         break;

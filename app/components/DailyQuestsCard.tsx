@@ -157,7 +157,7 @@ export default function DailyQuestsCard({ refreshKey = 0, onOpenChest, onOpenCon
               <Image source={q.slot === 4 ? CONQ_ICON : questIcon(q)} style={styles.questIcon} resizeMode="contain" />
               <Text style={[styles.questTitle, title.length > 42 && { fontSize: 12.5 }, title.length > 70 && { fontSize: 11.5 }]}>{title}</Text>
               <View style={styles.tierCol}>
-                <Text style={[styles.tier, { color }]}>{q.slot === 4 ? t('dailyQuests.conquerorTier') : t('dailyQuests.' + q.tier)}</Text>
+                {q.slot !== 4 && <Text style={[styles.tier, { color }]}>{t('dailyQuests.' + q.tier)}</Text>}
                 {q.tier === 'hard' && ((q.bonus_gold ?? 0) > 0 || (q.bonus_tickets ?? 0) > 0) && <QuestBonusRow gold={(q.bonus_gold ?? 0) * mult} xp={(q.bonus_xp ?? 0) * mult} tickets={q.bonus_tickets ?? 0} size={11} />}
               </View>
             </View>

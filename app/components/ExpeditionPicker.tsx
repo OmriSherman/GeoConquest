@@ -1,15 +1,21 @@
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useAuth } from '../context/AuthContext';
 import { t } from '../lib/i18n';
-import { useUpgradeBuy } from '../lib/useUpgradeBuy';
+import { useAlert } from '../context/AlertContext';
+import { maxQuizTurns, quizTurnsLevel } from '../lib/xpSystem';
 
 // Question-count picker for quiz start screens: one compact row, "QUESTIONS" + a 10 | 20 | 30 segmented control.
-// 20 and 30 show dimmed until bought; tapping one offers the purchase right here.
+// 20 and 30 unlock by level (free); until then they show dimmed with the level, and a tap says which level.
 export default function ExpeditionPicker({ disabled }: { disabled?: boolean }) {
   const { profile, effectiveMaxTurns, selectExpedition } = useAuth();
-  const { offerTurns } = useUpgradeBuy();
-  const max = profile?.max_quiz_turns || 10;
+  const { showLevelAlert } = useAlert();
+  const max = maxQuizTurns(profile?.xp ?? 0, profile?.max_quiz_turns);
+  const lockedTap = (n: 20 | 30) => showLevelAlert({
+    requiredLevel: quizTurnsLevel(n),
+    itemName: t(n === 20 ? 'shop.level2Expedition' : 'shop.level3Expedition'),
+    itemNode: <Image source={n === 20 ? require('../../assets/avatars/expedition2.png') : require('../../assets/avatars/expedition3.png')} style={{ width: 40, height: 40 }} resizeMode="contain" />,
+  });
   const options = [10, 20, 30] as const;
   return (
     <View style={styles.row}>
@@ -22,12 +28,13 @@ export default function ExpeditionPicker({ disabled }: { disabled?: boolean }) {
             <TouchableOpacity
               key={n}
               disabled={disabled}
-              onPress={() => (owned ? void selectExpedition(n) : offerTurns(n as 20 | 30))}
+              onPress={() => (owned ? void selectExpedition(n) : lockedTap(n as 20 | 30))}
               style={[styles.cell, active && styles.cellOn, !owned && { opacity: 0.5 }]}
               accessibilityRole="radio"
               accessibilityState={{ checked: active }}
             >
               <Text style={[styles.cellText, active && styles.cellTextOn]}>{owned ? n : `🔒${n}`}</Text>
+              {!owned && <Text style={styles.cellLevel}>{t('leaderboard.levelShort', { n: quizTurnsLevel(n as 20 | 30) })}</Text>}
             </TouchableOpacity>
           );
         })}
@@ -44,4 +51,5 @@ const styles = StyleSheet.create({
   cellOn: { backgroundColor: '#4d96ff' },
   cellText: { fontSize: 14, fontWeight: '800', color: '#7f9cd6' },
   cellTextOn: { color: '#0a0a1a' },
+  cellLevel: { fontSize: 9, fontWeight: '700', color: '#7f9cd6', marginTop: 1 },
 });

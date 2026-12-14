@@ -29,6 +29,7 @@ import { CUSTOM_AVATARS, FLAG_OPTIONS } from '../lib/avatarData';
 import { fetchMyStamps } from '../lib/stamps';
 import { ORDERED_WONDERS, fetchMyWonders } from '../lib/wonders';
 import GoldDisplay from '../components/GoldDisplay';
+import GoldCoinIcon from '../components/GoldCoinIcon';
 import WorldMapView from '../components/WorldMapView';
 import GoldShopScreen from './GoldShopScreen';
 import AvatarDisplay from '../components/AvatarDisplay';
@@ -43,10 +44,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { STORE_URL } from '../lib/storeLinks';
 import { t, setLocale, getLocale, LOCALE_LABELS, SUPPORTED } from '../lib/i18n';
-import { DEV_MODE } from '../lib/devMode';
 import DailyChallengeCard from '../components/DailyChallengeCard';
-let RevenueCatUI: any = null;
-try { RevenueCatUI = require('react-native-purchases-ui').default; } catch {}
 
 const APP_VERSION = '1.2.4';
 
@@ -57,35 +55,22 @@ const TOTAL_AVATARS = CUSTOM_AVATARS.length;
 type PassportTab = 'main' | 'quests' | 'collection' | 'wonders';
 const PASSPORT_TABS: PassportTab[] = ['main', 'quests', 'collection', 'wonders'];
 
+// One menu row: fixed-size icon slot so every label lines up.
+function MenuRow({ icon, label, value, color = '#fff', onPress }: { icon: React.ReactNode; label: string; value?: React.ReactNode; color?: string; onPress: () => void }) {
+  return (
+    <TouchableOpacity style={styles.menuItem} onPress={onPress} activeOpacity={0.7}>
+      <View style={styles.menuIconSlot}>{icon}</View>
+      <Text style={[styles.menuItemText, { color }]} numberOfLines={1}>{label}</Text>
+      {typeof value === 'string' ? <Text style={styles.menuLanguageValue}>{value}</Text> : value}
+    </TouchableOpacity>
+  );
+}
+
 export default function PassportScreen({ navigation, route }: any) {
   const { profile, signOut, user, shareReferralLink, unlockedItems } = useAuth();
-  const { ownedCountries } = useGame();
+  const { ownedCountries, goldBalance } = useGame();
   const { showAlert } = useAlert();
   const mapCaptureRef = useRef<any>(null);
-
-  async function handleDeleteAccount() {
-    setShowUserMenu(false);
-    showAlert({
-      title: t('home.deleteAccount'),
-      message: t('home.deleteBody'),
-      buttons: [
-        {
-          text: t('home.deleteForever'),
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              const { error } = await supabase.rpc('delete_account');
-              if (error) throw error;
-              await signOut();
-            } catch (err: any) {
-              showAlert({ title: t('common.error'), message: err.message ?? 'Failed to delete account.', buttons: [{ text: t('common.ok') }] });
-            }
-          },
-        },
-        { text: t('common.cancel'), style: 'cancel' },
-      ],
-    });
-  }
 
   async function handleShareMap() {
     if (!captureRef || !mapCaptureRef.current) return;
@@ -93,10 +78,10 @@ export default function PassportScreen({ navigation, route }: any) {
       const uri = await captureRef(mapCaptureRef, { format: 'png', quality: 0.92 });
       const isAvailable = Sharing ? await Sharing.isAvailableAsync() : false;
       if (!isAvailable) {
-        await Share.share({ message: `My GeoConquest empire: ${ownedCountries.length} countries! Can you beat me?` });
+        await Share.share({ message: t('share.empire', { n: ownedCountries.length }) });
         return;
       }
-      await Sharing?.shareAsync(uri, { mimeType: 'image/png', dialogTitle: 'Share Your Empire' });
+      await Sharing?.shareAsync(uri, { mimeType: 'image/png', dialogTitle: t('share.empireDialog') });
     } catch (e) {
       console.warn('Map share failed:', e);
     }
@@ -260,17 +245,17 @@ export default function PassportScreen({ navigation, route }: any) {
                 size={56}
                 isConqueror={profile?.is_conquerer}
               />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.bannerName} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{profile?.username ?? 'Explorer'}</Text>
-                <Text style={styles.bannerLevel}>{t('leaderboard.levelShort', { n: level })}</Text>
-              </View>
-              <View style={styles.bannerPills}>
+              {/* Name gets the whole middle column; level lives in the ring, gold/XP sit under the name. */}
+              <View style={{ flex: 1, gap: 6 }}>
+                <Text style={styles.bannerName} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{profile?.username ?? 'Explorer'}</Text>
+                <View style={styles.bannerPills}>
                 <TouchableOpacity onPress={() => setShowGoldShop(true)}>
                   <GoldDisplay compact />
                 </TouchableOpacity>
                 <View style={styles.xpPill}>
                   <View style={styles.xpIconBox}><XpIcon size={13} /></View>
                   <Text style={styles.xpPillText}>{compactNumber(profile?.xp ?? 0)}</Text>
+                </View>
                 </View>
               </View>
               <XpRingDisplay level={level} xpCurrent={xpIntoLevel} xpMax={xpForNextLevel} size={56} isPremium={!!profile?.is_conquerer} />
@@ -396,91 +381,65 @@ export default function PassportScreen({ navigation, route }: any) {
               <AvatarDisplay
                 avatarId={profile?.avatar_emoji ?? 'png_explorer_male'}
                 avatarFlag={profile?.avatar_flag ?? undefined}
-                size={44}
+                size={48}
               />
-              <Text style={styles.menuUsername}>{profile?.username ?? 'Explorer'}</Text>
-              <Text style={styles.menuEmail}>{user?.email ?? ''}</Text>
-              {(() => {
-                const { level, xpIntoLevel, xpForNextLevel } = getLevelInfo(profile?.xp ?? 0);
-                const pct = Math.min((xpIntoLevel / xpForNextLevel) * 100, 100);
-                return (
-                  <View style={styles.menuXpSection}>
-                    <Text style={styles.menuLevel}>{t('home.level', { n: level })}</Text>
-                    <View style={styles.menuXpBar}>
-                      <View style={[styles.menuXpFill, { width: `${pct}%` as any, backgroundColor: profile?.is_conquerer ? '#a78bfa' : '#FFD700' }]} />
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={styles.menuUsername} numberOfLines={1}>{profile?.username ?? 'Explorer'}</Text>
+                {!!user?.email && <Text style={styles.menuEmail} numberOfLines={1}>{user.email}</Text>}
+                {(() => {
+                  const { level, xpIntoLevel, xpForNextLevel } = getLevelInfo(profile?.xp ?? 0);
+                  const pct = Math.min((xpIntoLevel / xpForNextLevel) * 100, 100);
+                  return (
+                    <>
+                    <View style={styles.menuXpSection}>
+                      <Text style={styles.menuLevel}>{t('home.level', { n: level })}</Text>
+                      <View style={styles.menuXpBar}>
+                        <View style={[styles.menuXpFill, { width: `${pct}%` as any, backgroundColor: profile?.is_conquerer ? '#a78bfa' : '#FFD700' }]} />
+                      </View>
+                      <XpAmount amount={`${xpIntoLevel} / ${xpForNextLevel}`} iconSize={12} textStyle={styles.menuXpText} />
                     </View>
-                    <XpAmount amount={`${xpIntoLevel} / ${xpForNextLevel}`} iconSize={13} textStyle={styles.menuXpText} />
-                  </View>
-                );
-              })()}
+                    <View style={styles.menuStats}>
+                      <View style={styles.menuStat}><GoldCoinIcon size={14} /><Text style={styles.menuStatGold}>{compactNumber(goldBalance)}</Text></View>
+                      <View style={styles.menuStat}><XpIcon size={14} /><Text style={styles.menuStatXp}>{compactNumber(profile?.xp ?? 0)}</Text></View>
+                    </View>
+                    </>
+                  );
+                })()}
+              </View>
             </View>
             <View style={styles.menuDivider} />
-            {!profile?.is_conquerer ? (
-              <>
-                <TouchableOpacity
-                  style={styles.menuItem}
-                  onPress={() => { setShowUserMenu(false); navigation.getParent()?.navigate('Premium'); }}
-                >
-                  <View style={{ width: 44, alignItems: 'center' }}>
-                    <Image source={require('../../assets/avatars/conqueror.png')} style={{ width: 48, height: 48, marginVertical: -10 }} resizeMode="contain" />
-                  </View>
-                  <Text style={[styles.menuItemText, { color: '#9B59B6' }]}>{t('home.becomeConqueror')}</Text>
-                </TouchableOpacity>
-                <View style={styles.menuDivider} />
-              </>
-            ) : (
-              <>
-                <TouchableOpacity
-                  style={styles.menuItem}
-                  onPress={() => {
-                    setShowUserMenu(false);
-                    if (DEV_MODE) navigation.getParent()?.navigate('Premium');
-                    else RevenueCatUI?.presentCustomerCenter?.();
-                  }}
-                >
-                  <View style={{ width: 44, alignItems: 'center' }}>
-                    <Image source={require('../../assets/avatars/settings_wheel.png')} style={{ width: 24, height: 24 }} resizeMode="contain" />
-                  </View>
-                  <Text style={[styles.menuItemText, { color: '#9B59B6' }]}>{t('home.manageSubscription')}</Text>
-                </TouchableOpacity>
-                <View style={styles.menuDivider} />
-              </>
+            {!profile?.is_conquerer && (
+              <MenuRow
+                icon={<Image source={require('../../assets/avatars/conqueror.png')} style={{ width: 40, height: 40 }} resizeMode="contain" />}
+                label={t('home.becomeConqueror')}
+                color="#b57edc"
+                onPress={() => { setShowUserMenu(false); navigation.getParent()?.navigate('Premium'); }}
+              />
             )}
-            <TouchableOpacity style={styles.menuItem} onPress={() => { setShowUserMenu(false); shareReferralLink(); }}>
-              <View style={{ width: 44, alignItems: 'center' }}>
-                <Ionicons name="person-add-outline" size={22} color="#FFD700" />
-              </View>
-              <Text style={styles.menuItemText}>{t('home.invite')}</Text>
-            </TouchableOpacity>
+            <MenuRow
+              icon={<Ionicons name="person-add-outline" size={22} color="#FFD700" />}
+              label={t('menu.invite')}
+              value={<View style={styles.inviteBonus}><GoldCoinIcon size={13} /><Text style={styles.inviteBonusText}>+1,500</Text></View>}
+              onPress={() => { setShowUserMenu(false); shareReferralLink(); }}
+            />
+            <MenuRow
+              icon={<Image source={require('../../assets/avatars/language_translation.png')} style={{ width: 24, height: 24 }} resizeMode="contain" />}
+              label={t('menu.language')}
+              value={LOCALE_LABELS[getLocale()]}
+              onPress={() => { setShowUserMenu(false); setShowLanguageMenu(true); }}
+            />
+            <MenuRow
+              icon={<Ionicons name="settings-outline" size={22} color="#FFD700" />}
+              label={t('settings.title')}
+              onPress={() => { setShowUserMenu(false); navigation.getParent()?.navigate('Settings'); }}
+            />
             <View style={styles.menuDivider} />
-            <TouchableOpacity style={styles.menuItem} onPress={() => { setShowUserMenu(false); setShowLanguageMenu(true); }}>
-              <View style={{ width: 44, alignItems: 'center' }}>
-                <Image source={require('../../assets/avatars/language_translation.png')} style={{ width: 24, height: 24 }} resizeMode="contain" />
-              </View>
-              <Text style={styles.menuItemText}>{t('menu.language')}</Text>
-              <Text style={styles.menuLanguageValue}>{LOCALE_LABELS[getLocale()]}</Text>
-            </TouchableOpacity>
-            <View style={styles.menuDivider} />
-            <TouchableOpacity style={styles.menuItem} onPress={() => { setShowUserMenu(false); navigation.getParent()?.navigate('Settings'); }}>
-              <View style={{ width: 44, alignItems: 'center' }}>
-                <Ionicons name="settings-outline" size={22} color="#FFD700" />
-              </View>
-              <Text style={styles.menuItemText}>{t('settings.title')}</Text>
-            </TouchableOpacity>
-            <View style={styles.menuDivider} />
-            <TouchableOpacity style={styles.menuItem} onPress={() => { setShowUserMenu(false); signOut(); }}>
-              <View style={{ width: 44, alignItems: 'center' }}>
-                <Image source={require('../../assets/avatars/eyes.png')} style={{ width: 38, height: 38, marginVertical: -8 }} resizeMode="contain" />
-              </View>
-              <Text style={styles.menuItemText}>{t('menu.signOut')}</Text>
-            </TouchableOpacity>
-            <View style={styles.menuDivider} />
-            <TouchableOpacity style={styles.menuItem} onPress={handleDeleteAccount}>
-              <View style={{ width: 44, alignItems: 'center' }}>
-                <Image source={require('../../assets/avatars/skull.png')} style={{ width: 34, height: 34, marginVertical: -6 }} resizeMode="contain" />
-              </View>
-              <Text style={[styles.menuItemText, { color: '#ff4444' }]}>{t('menu.deleteAccount')}</Text>
-            </TouchableOpacity>
+            <MenuRow
+              icon={<Image source={require('../../assets/avatars/eyes.png')} style={{ width: 34, height: 34 }} resizeMode="contain" />}
+              label={t('menu.signOut')}
+              color="#bbb"
+              onPress={() => { setShowUserMenu(false); signOut(); }}
+            />
           </View>
         </TouchableOpacity>
       </Modal>
@@ -559,13 +518,12 @@ export default function PassportScreen({ navigation, route }: any) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#0a0a1a' },
   content: { padding: 12, gap: 14, paddingBottom: 30 },
-  bannerPills: { gap: 4, alignItems: 'stretch' },
+  bannerPills: { flexDirection: 'row', gap: 6 },
   xpPill: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#1a1a2e', borderRadius: 10, borderWidth: 1, borderColor: '#2a2a4e', overflow: 'hidden' },
   xpIconBox: { width: 32, height: 32, backgroundColor: '#0a0a2a', alignItems: 'center', justifyContent: 'center' },
   xpPillText: { color: '#fff', fontSize: 13, fontWeight: '700', paddingHorizontal: 10 },
   banner: { marginTop: 48, marginHorizontal: 12, borderRadius: 18, backgroundColor: '#1a1a2e', borderWidth: 1, borderColor: '#2a2a4e', flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10 },
-  bannerName: { color: '#fff', fontSize: 22, fontWeight: '800', textShadowColor: 'rgba(0,0,0,0.8)', textShadowRadius: 4 },
-  bannerLevel: { color: '#FFD700', fontSize: 14, fontWeight: '700', textShadowColor: 'rgba(0,0,0,0.8)', textShadowRadius: 4 },
+  bannerName: { color: '#fff', fontSize: 20, fontWeight: '800', textShadowColor: 'rgba(0,0,0,0.8)', textShadowRadius: 4 },
   subTabBar: { flexDirection: 'row', gap: 6, paddingHorizontal: 12, paddingTop: 12, paddingBottom: 4 },
   subTab: { flex: 1, paddingVertical: 8, paddingHorizontal: 4, borderRadius: 10, backgroundColor: '#1a1a2e', borderWidth: 1, borderColor: '#2a2a4e', alignItems: 'center' },
   subTabActive: { backgroundColor: '#2a2410', borderColor: '#FFD700' },
@@ -679,25 +637,33 @@ const styles = StyleSheet.create({
   menuContent: {
     backgroundColor: '#1a1a2e',
     borderRadius: 16,
-    padding: 20,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
     borderWidth: 1,
     borderColor: '#2a2a4e',
-    gap: 12,
+    gap: 2,
   },
-  menuHeader: { alignItems: 'center', gap: 6 },
+  menuHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingBottom: 10 },
   menuUsername: { color: '#fff', fontSize: 17, fontWeight: 'bold' },
   menuEmail: { color: '#888', fontSize: 12 },
   menuCountry: { color: '#FFD700', fontSize: 12 },
-  menuXpSection: { alignItems: 'center', gap: 4, width: '100%', marginTop: 4 },
+  menuXpSection: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
   menuLevel: { color: '#FFD700', fontSize: 13, fontWeight: '600' },
-  menuXpBar: { height: 4, backgroundColor: '#2a2a4e', borderRadius: 2, overflow: 'hidden', width: '80%' },
+  menuXpBar: { flex: 1, height: 4, backgroundColor: '#2a2a4e', borderRadius: 2, overflow: 'hidden' },
   menuXpFill: { height: '100%', borderRadius: 2 },
   menuXpText: { color: '#888', fontSize: 11 },
-  menuDivider: { height: 1, backgroundColor: '#2a2a4e' },
-  menuItem: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 },
+  menuStats: { flexDirection: 'row', gap: 14, marginTop: 4 },
+  menuStat: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  menuStatGold: { color: '#FFD700', fontSize: 13, fontWeight: '700' },
+  menuStatXp: { color: '#fff', fontSize: 13, fontWeight: '700' },
+  menuDivider: { height: 1, backgroundColor: '#2a2a4e', marginVertical: 6 },
+  menuItem: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 46 },
+  menuIconSlot: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
   menuItemIcon: { fontSize: 18 },
-  menuItemText: { color: '#ff6b6b', fontSize: 15, fontWeight: '500' },
-  menuLanguageValue: { color: '#888', fontSize: 13, marginLeft: 'auto' },
+  menuItemText: { flex: 1, fontSize: 15, fontWeight: '600' },
+  menuLanguageValue: { color: '#888', fontSize: 13 },
+  inviteBonus: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#2a2a10', borderRadius: 8, paddingHorizontal: 7, paddingVertical: 3 },
+  inviteBonusText: { color: '#FFD700', fontSize: 12, fontWeight: '700' },
   languageTitle: { color: '#fff', fontSize: 16, fontWeight: 'bold', textAlign: 'center' },
   languageRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 12, paddingHorizontal: 4 },
   languageRowText: { color: '#ddd', fontSize: 16 },

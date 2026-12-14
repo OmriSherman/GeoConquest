@@ -1,3 +1,4 @@
+import ExpeditionPicker from '../components/ExpeditionPicker';
 import EventStartNote from '../components/EventStartNote';
 import QuizLockPanel, { useQuizLock } from '../components/QuizLockPanel';
 import { useStampDrop } from '../lib/useStampDrop';
@@ -35,7 +36,6 @@ import { addQuizTabGuard } from '../lib/quizTabGuard';
 import { cfg, serverRewardsFor } from '../lib/gameConfig';
 import { t } from '../lib/i18n';
 
-const ROUNDS = 10;
 const ROUND_SECONDS = 15;
 // Reward tiers (100% = quiz.gold.compass / quiz.xp.compass): bullseye 100%, good compass.w.good, close compass.w.close
 const BULLSEYE_DEG = 3;
@@ -79,11 +79,11 @@ const dist = (a: Pt, b: Pt) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const wdist = (a: Pt, b: Pt) => { const dx = Math.abs(a[0] - b[0]); return Math.hypot(Math.min(dx, MAP_W - dx), a[1] - b[1]); };
 const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 
-function buildRounds(pool: Country[], idx: Record<string, MapEntry>): Round[] {
+function buildRounds(pool: Country[], idx: Record<string, MapEntry>, count: number): Round[] {
   const rounds: Round[] = [];
   const usedFrom = new Set<string>();
   const usedTarget = new Set<string>();
-  for (let guard = 0; rounds.length < ROUNDS && guard < 500; guard++) {
+  for (let guard = 0; rounds.length < count && guard < 2000; guard++) {
     const from = pick(pool);
     if (usedFrom.has(from.cca2)) continue;
     const fc = idx[from.cca2].c;
@@ -131,7 +131,8 @@ export default function CompassQuizScreen({ navigation }: Props) {
   const SIZE = Math.round(Math.min(winW - 56, winH * 0.38));
   const R = SIZE * 0.44; // dial radius
   const { addGold } = useGame();
-  const { profile } = useAuth();
+  const { profile, effectiveMaxTurns } = useAuth();
+  const ROUNDS = effectiveMaxTurns; // set on the start screen (Expedition picker), fixed once the run starts
 
   const [rounds, setRounds] = useState<Round[]>([]);
   const [loading, setLoading] = useState(true);
@@ -160,6 +161,7 @@ export default function CompassQuizScreen({ navigation }: Props) {
   pausedRef.current = paused;
 
   const idxRef = useRef<Record<string, MapEntry>>({});
+  const poolRef = useRef<Country[]>([]);
   const phaseRef = useRef<'guess' | 'reveal'>('guess');
   const angleRef = useRef<number | null>(null);
   const indexRef = useRef(0);
@@ -218,12 +220,9 @@ export default function CompassQuizScreen({ navigation }: Props) {
         }
         const idx = getMapIndex();
         const pool = filterShapeQuizCountries(countries).filter(c => idx[c.cca2] && getCountryDifficulty(c) <= MAX_PAIR_DIFFICULTY);
-        const r = buildRounds(pool, idx);
-        if (r.length < ROUNDS) throw new Error('Not enough countries available.');
         idxRef.current = idx;
-        roundsRef.current = r;
-        setRounds(r);
-        startRound(0, r);
+        poolRef.current = pool;
+        buildRun(ROUNDS);
       } catch (e: any) {
         setError(e.message === 'OFFLINE_NO_PREMIUM' ? 'offline_upgrade' : (e.message ?? 'Failed to load'));
       } finally {
@@ -273,6 +272,20 @@ export default function CompassQuizScreen({ navigation }: Props) {
       Animated.timing(panY, { ...a, toValue: ty }),
     ]).start();
   }
+
+  function buildRun(count: number) {
+    const r = buildRounds(poolRef.current, idxRef.current, count);
+    if (r.length < count) throw new Error('Not enough countries available.');
+    roundsRef.current = r;
+    setRounds(r);
+    startRound(0, r);
+  }
+
+  // question count changed on the start screen: rebuild the run
+  useEffect(() => {
+    if (ready || !poolRef.current.length || roundsRef.current.length === ROUNDS) return;
+    try { buildRun(ROUNDS); } catch (e: any) { setError(e.message ?? 'Failed to load'); }
+  }, [ROUNDS]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function startRound(i: number, rs = roundsRef.current) {
     indexRef.current = i;
@@ -463,6 +476,7 @@ export default function CompassQuizScreen({ navigation }: Props) {
         <Text style={styles.readyTitle}>{t('compass.title').toUpperCase()}</Text>
         <Text style={[styles.readySubtitle, { marginBottom: 18 }]}>{t('compass.subtitle')}</Text>
         <EventStartNote quiz="compass" />
+        {!lock.locked && <ExpeditionPicker />}
         <View style={styles.tiers}>
           {[
             { label: t('compass.tierBullseye'), deg: `≤ ${BULLSEYE_DEG}°`, w: 1, color: '#4CAF50' },
@@ -659,7 +673,7 @@ const styles = StyleSheet.create({
   resumeBtnText: { color: '#FFD700', fontSize: 16, fontWeight: 'bold', letterSpacing: 1 },
   quitText: { color: '#555', fontSize: 14, fontWeight: '600', marginTop: 28 },
   pauseStopIt: { width: 140, height: 140, marginBottom: 12 },
-  tiers: { alignSelf: 'stretch', backgroundColor: '#13132a', borderRadius: 14, borderWidth: 1, borderColor: '#2a2a4e', paddingVertical: 6, paddingHorizontal: 12, marginBottom: 28 },
+  tiers: { alignSelf: 'stretch', backgroundColor: '#13132a', borderRadius: 14, borderWidth: 1, borderColor: '#2a2a4e', paddingVertical: 6, paddingHorizontal: 12, marginBottom: 20 },
   tierRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 6, gap: 8 },
   tierLabel: { flex: 1, fontSize: 14, fontWeight: '700' },
   tierDeg: { color: '#888', fontSize: 13, width: 52, textAlign: 'center' },

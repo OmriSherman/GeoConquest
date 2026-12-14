@@ -153,12 +153,12 @@ function packImage(pkg: GoldPackage) {
 function packTitle(pkg: GoldPackage) {
   if (pkg.kind === 'tickets') return t('store.ticketsTitle', { n: pkg.amount });
   if (pkg.kind === 'maps') return t('store.unlimitedMapsTitle');
-  return pkg.title;
+  return t(`goldShop.packTitle.${pkg.id}`, { defaultValue: pkg.title });
 }
 function packSubtitle(pkg: GoldPackage) {
   if (pkg.kind === 'tickets') return t('store.ticketsSub');
   if (pkg.kind === 'maps') return t('store.unlimitedMapsSub');
-  return pkg.subtitle;
+  return t(`goldShop.packSub.${pkg.id}`, { defaultValue: pkg.subtitle });
 }
 function packAmountText(pkg: GoldPackage, bonusPct: number) {
   if (pkg.kind === 'tickets') return t('store.ticketsAmount', { n: pkg.amount });
@@ -367,7 +367,7 @@ export default function GoldShopScreen({ onClose, focus }: { onClose?: () => voi
           <View key={sec.kind} style={{ gap: 12 }} onLayout={(e) => { if (focus === sec.kind) scrollRef.current?.scrollTo({ y: Math.max(0, e.nativeEvent.layout.y - 8), animated: false }); }}>
             <Text style={styles.sectionHeader}>{t(sec.titleKey)}</Text>
             {GOLD_PACKAGES.filter(p => p.kind === sec.kind && (!iapReady || storeProducts.length === 0 || p.kind === 'gold' || getStorePrice(p.productId) !== null)).map((pkg) => {
-              const owned = pkg.kind === 'maps' && !!profile?.is_conquerer;
+              const owned = pkg.kind === 'maps' && (!!profile?.is_conquerer || unlockedItems.has('upgrade_infinite_maps'));
             const storePrice = getStorePrice(pkg.productId);
             const displayPrice = storePrice || pkg.price;
 
@@ -463,7 +463,7 @@ export default function GoldShopScreen({ onClose, focus }: { onClose?: () => voi
 
       <Text style={styles.disclaimer}>
         {iapReady
-          ? `Purchases are processed securely via ${STORE_BILLING_NAME}.`
+          ? t('goldShop.securePurchase', { store: STORE_BILLING_NAME })
           : t('goldShop.devModeWarning')}
       </Text>
     </ScrollView>

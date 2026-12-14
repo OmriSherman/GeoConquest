@@ -5,8 +5,9 @@ import { openStore } from '../lib/storeHost';
 import { t } from '../lib/i18n';
 
 const CFG = {
-  maps: { img: require('../../assets/avatars/unlimited_maps.png'), title: 'store.unlimitedMapsTitle', desc: 'store.mapsAmount', color: '#4a9eff', bg: '#0d1b2a', badgeBg: '#12304f', descColor: '#8fb8e8' },
-  tickets: { img: require('../../assets/avatars/tickets_t2_horde.png'), title: 'store.sectionTickets', desc: 'store.ticketsSub', color: '#e05353', bg: '#1e0808', badgeBg: '#3a1212', descColor: '#e8a0a0' },
+  maps: { img: require('../../assets/avatars/unlimited_maps.png'), title: 'store.unlimitedMapsTitle', desc: 'store.mapsAmount', color: '#4a9eff', bg: '#0d1b2a', btn: '#4a9eff', btnText: '#06121f', descColor: '#8fb8e8' },
+  // tickets: warm orange, a filled button so it reads as an offer, not an error
+  tickets: { img: require('../../assets/avatars/tickets_t2_horde.png'), title: 'store.sectionTickets', desc: 'store.ticketsSub', color: '#ff9f1c', bg: '#1f1408', btn: '#ff9f1c', btnText: '#1a0f02', descColor: '#f5c48a' },
 } as const;
 
 /** Real-money upsell row placed inside existing popups. Opens the Store at the matching section; the popup closes first. */
@@ -23,21 +24,21 @@ export default function StoreUpsellCard({ kind, onBeforeOpen }: { kind: 'maps' |
     >
       <Image source={c.img} style={styles.img} resizeMode="contain" />
       <View style={{ flex: 1 }}>
-        <Text style={styles.title} numberOfLines={1}>{t(c.title)}</Text>
+        <Text style={styles.title}>{t(c.title)}</Text>
         <Text style={[styles.desc, { color: c.descColor }]} numberOfLines={2}>{t(c.desc)}</Text>
       </View>
-      <View style={[styles.badge, { backgroundColor: c.badgeBg, borderColor: c.color }]}>
-        <Text style={[styles.badgeText, { color: c.color }]}>{t('store.view')}</Text>
+      <View style={[styles.badge, { backgroundColor: c.btn }]}>
+        <Text style={[styles.badgeText, { color: c.btnText }]}>{t('store.view')}</Text>
       </View>
     </TouchableOpacity>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { flexDirection: 'row', alignItems: 'center', gap: 10, alignSelf: 'stretch', borderWidth: 1, borderRadius: 12, padding: 6, marginBottom: 10 },
-  img: { width: 56, height: 56 },
-  title: { color: '#fff', fontSize: 13, fontWeight: '800' },
+  card: { flexDirection: 'row', alignItems: 'center', gap: 10, alignSelf: 'stretch', borderWidth: 1.5, borderRadius: 14, padding: 4, minHeight: 60 },
+  img: { width: 48, height: 48 },
+  title: { color: '#fff', fontSize: 14, fontWeight: '700' },
   desc: { fontSize: 11, marginTop: 2 },
-  badge: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 },
+  badge: { width: 76, marginHorizontal: 8, alignItems: 'center', borderRadius: 8, paddingVertical: 7 }, // same width as the pop-ups' other buttons
   badgeText: { fontSize: 12, fontWeight: '800' },
 });

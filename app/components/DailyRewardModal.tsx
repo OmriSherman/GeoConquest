@@ -102,7 +102,7 @@ export default function DailyRewardModal({ inventoryRequest = 0, openRequest = 0
       ]);
     }
     if (!mounted.current) return;
-    if (bag.error || boosts.error) { setInventoryError('Could not load potions. Tap retry.'); return; }
+    if (bag.error || boosts.error) { setInventoryError(t('errors.loadPotions')); return; }
     setInventoryError('');
     setPotions((bag.data ?? []) as Potion[]); setActive((boosts.data ?? []) as typeof active);
   }, [profile?.id]);
@@ -113,7 +113,7 @@ export default function DailyRewardModal({ inventoryRequest = 0, openRequest = 0
     if (!profile?.id || opening.current) return;
     const { data, error: failure } = await supabase.rpc('get_daily_chest');
     if (!mounted.current || opening.current) return;
-    if (failure || !data) { setError('Could not load your chest. Check your connection and retry.'); return; }
+    if (failure || !data) { setError(t('errors.loadChest')); return; }
     const state = data as ChestState;
     setChest(state); setError('');
     // Daily Quests: the chest no longer pops up on its own; it opens from the Hard quest row.
@@ -209,7 +209,7 @@ export default function DailyRewardModal({ inventoryRequest = 0, openRequest = 0
       if (!isPreview) void loadPotions();
     } catch (e) {
       await animation;
-      if (mounted.current) { setError(e instanceof Error ? e.message : 'Could not open chest. Try again.'); setPhase('ready'); }
+      if (mounted.current) { setError(e instanceof Error ? e.message : t('errors.openChest')); setPhase('ready'); }
     } finally { opening.current = false; wobble.setValue(0); charge.setValue(0); timers.forEach(clearTimeout); }
   };
   // Trying to open a locked chest: it shakes its head (fast side-to-side wiggle) with a reject sound
@@ -252,7 +252,7 @@ export default function DailyRewardModal({ inventoryRequest = 0, openRequest = 0
       if (failure) setInventoryError(failure.message);
       else { playPurchase(); void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {}); }
       await loadPotions();
-    } catch (error) { setInventoryError(error instanceof Error ? error.message : 'Could not activate potion.'); }
+    } catch (error) { setInventoryError(error instanceof Error ? error.message : t('errors.activatePotion')); }
     finally { activationLock.current = false; if (mounted.current) setActivating(false); }
   };
   if (!profile) return null;

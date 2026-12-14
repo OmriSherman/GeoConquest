@@ -1,5 +1,6 @@
 import EventStartNote from '../components/EventStartNote';
 import ExpeditionPicker from '../components/ExpeditionPicker';
+import { XpIcon } from '../components/XpIcon';
 import QuizLockPanel, { useQuizLock } from '../components/QuizLockPanel';
 import { useStampDrop } from '../lib/useStampDrop';
 import React, { useEffect, useRef, useState } from 'react';
@@ -30,7 +31,7 @@ import { filterQuizCountries } from '../lib/quizCountryFilters';
 import { playDing, playWrong } from '../lib/audio';
 import AvatarDisplay from '../components/AvatarDisplay';
 import QuitConfirmModal from '../components/QuitConfirmModal';
-import { serverRewardsFor } from '../lib/gameConfig';
+import { cfg, serverRewardsFor } from '../lib/gameConfig';
 
 const IMG_GOLD_COIN = require('../../assets/avatars/gold_coin.png');
 const IMG_GOLD_MEDAL = require('../../assets/avatars/gold_medal.png');
@@ -52,7 +53,7 @@ type Rating = 'perfect' | 'great' | 'good' | 'close' | 'miss';
 
 const RATING_GOLD: Record<Rating, number> = { perfect: 100, great: 75, good: 50, close: 25, miss: 0 };
 const RATING_COLOR: Record<Rating, string> = { perfect: '#FFD700', great: '#FFA500', good: '#B0C4DE', close: '#CD7F32', miss: '#f44336' };
-const RATING_IMG: Record<Rating, any> = { perfect: IMG_GOLD_MEDAL, great: IMG_GOLD_MEDAL, good: IMG_SILVER_MEDAL, close: IMG_BRONZE_MEDAL, miss: IMG_SKULL };
+const RATING_IMG: Record<Rating, any> = { perfect: require('../../assets/avatars/trophy.png'), great: IMG_GOLD_MEDAL, good: IMG_SILVER_MEDAL, close: IMG_BRONZE_MEDAL, miss: IMG_SKULL };
 function getRatingLabel(r: Rating) {
   const key = r === 'perfect' ? 'ratingPerfect' : r === 'great' ? 'ratingGreat' : r === 'good' ? 'ratingGood' : r === 'close' ? 'ratingClose' : 'ratingMiss';
   return t(`drawQuiz.${key}` as any);
@@ -503,6 +504,23 @@ export default function BorderDrawQuizScreen({ navigation }: Props) {
         <Text style={styles.readyTitle}>{t('drawQuiz.title')}</Text>
         <Text style={styles.readySubtitle}>{t('drawQuiz.subtitle')}</Text>
         <EventStartNote quiz="draw" />
+        {/* Rewards per drawing by rating (server pays draw.gold.*, XP is half), same table as the Compass start screen */}
+        <View style={styles.tiers}>
+          {TIER_ORDER.map((r) => (
+            <View key={r} style={styles.tierRow}>
+              <Image source={RATING_IMG[r]} style={{ width: 22, height: 22 }} resizeMode="contain" />
+              <Text style={[styles.tierLabel, { color: RATING_COLOR[r] }]} numberOfLines={1}>{getRatingLabel(r)}</Text>
+              <View style={styles.tierCell}>
+                <Image source={IMG_GOLD_COIN} style={{ width: 16, height: 16 }} resizeMode="contain" />
+                <Text style={styles.tierGold}>{cfg(`draw.gold.${r}`, RATING_GOLD[r])}</Text>
+              </View>
+              <View style={styles.tierCell}>
+                <XpIcon size={12} />
+                <Text style={styles.tierXp}>{Math.round(cfg(`draw.gold.${r}`, RATING_GOLD[r]) / 2)}</Text>
+              </View>
+            </View>
+          ))}
+        </View>
         {!lock.locked && <ExpeditionPicker />}
         {lock.locked ? <QuizLockPanel lock={lock} /> : (
         <TouchableOpacity style={styles.readyBtn} onPress={() => { quizStartRef.current = Date.now(); setPhase('quiz'); }}>
@@ -648,7 +666,7 @@ export default function BorderDrawQuizScreen({ navigation }: Props) {
             onPress={() => setPenOn((v) => !v)}
             accessibilityRole="switch"
             accessibilityState={{ checked: penOn }}
-            accessibilityLabel="Pen"
+            accessibilityLabel={t('a11y.pen')}
           >
             <Text style={styles.penBtnText}>{penOn ? '✏️' : '✋'}</Text>
           </TouchableOpacity>
@@ -779,7 +797,13 @@ const styles = StyleSheet.create({
   readyContainer: { flex: 1, backgroundColor: '#0a0a1a', justifyContent: 'center', alignItems: 'center', paddingHorizontal: 32 },
   readyIcon: { width: 64, height: 64, marginBottom: 16 },
   readyTitle: { color: '#FFD700', fontSize: 28, fontWeight: 'bold', letterSpacing: 3, marginBottom: 12 },
-  readySubtitle: { color: '#888', fontSize: 14, textAlign: 'center', lineHeight: 22, marginBottom: 24 },
+  readySubtitle: { color: '#888', fontSize: 14, textAlign: 'center', lineHeight: 22, marginBottom: 18 },
+  tiers: { alignSelf: 'stretch', backgroundColor: '#13132a', borderRadius: 14, borderWidth: 1, borderColor: '#2a2a4e', paddingVertical: 6, paddingHorizontal: 12, marginBottom: 18 },
+  tierRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 5, gap: 10 },
+  tierLabel: { flex: 1, fontSize: 14, fontWeight: '700' },
+  tierCell: { width: 60, flexDirection: 'row', alignItems: 'center', gap: 4 },
+  tierGold: { color: '#FFD700', fontSize: 14, fontWeight: 'bold' },
+  tierXp: { color: '#b995ef', fontSize: 14, fontWeight: 'bold' },
   readyBtn: { backgroundColor: '#FFD700', paddingHorizontal: 40, paddingVertical: 15, borderRadius: 14 },
   readyBtnText: { color: '#0a0a1a', fontSize: 16, fontWeight: 'bold', letterSpacing: 1.5 },
   goBackText: { color: '#555', fontSize: 14 },

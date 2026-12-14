@@ -30,10 +30,13 @@ import {
 import { supabase } from '../lib/supabase';
 import { Country, QuizStackParamList } from '../types';
 import TierBackground, { TierLabel } from '../components/TierBackground';
-import { t } from '../lib/i18n';
+import { t, fwdArrow } from '../lib/i18n';
 import { filterQuizCountries } from '../lib/quizCountryFilters';
 import { addQuizTabGuard } from '../lib/quizTabGuard';
 import { serverRewardsFor } from '../lib/gameConfig';
+import { showRewardedAd, logAdEvent, type AdPlacement } from '../lib/rewardedAds';
+
+const CONTINUE_MIN_SCORE = 5; // the ad second chance is offered once per run, from this score up
 
 type Props = {
   navigation: StackNavigationProp<QuizStackParamList, 'Gauntlet'>;
@@ -339,21 +342,9 @@ function buildQuestion(
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
-const TYPE_LABEL: Record<QType, string> = {
-  flag: 'FLAG',
-  capital: 'CAPITAL',
-  borders: 'BORDERS',
-  shape: 'SHAPE',
-  t2_flag_capital: 'FLAG→CAPITAL',
-  t2_flag_border: 'FLAG→BORDER',
-  t2_flag_shape: 'FLAG→SHAPE',
-  t2_shape_capital: 'SHAPE→CAPITAL',
-  t2_shape_border: 'SHAPE→BORDER',
-  t2_shape_flag: 'SHAPE→FLAG',
-  t2_capital_flag: 'CAPITAL→FLAG',
-  t2_capital_shape: 'CAPITAL→SHAPE',
-  t2_capital_border: 'CAPITAL→BORDER',
-};
+// "flag" → FLAG, "t2_flag_capital" → FLAG→CAPITAL, translated, arrow following the reading direction.
+const typeLabel = (type: QType) =>
+  type.replace(/^t2_/, '').split('_').map((w) => t(`gauntlet.badge.${w}`)).join(fwdArrow());
 const TYPE_COLOR: Record<QType, string> = {
   flag: '#4d96ff',
   capital: '#ffd700',
@@ -429,6 +420,14 @@ export default function GauntletScreen({ navigation }: Props) {
   isPlayingRef.current = phase === 'playing';
   const allowLeaveRef = useRef(false);
   const [showQuitModal, setShowQuitModal] = useState(false);
+  // Rewarded ads: one "second chance" per run, and an optional starting shield bought on the ready screen.
+  const [continueOffer, setContinueOffer] = useState(false);
+  const [adBusy, setAdBusy] = useState(false);
+  const [adError, setAdError] = useState('');
+  const [startShield, setStartShield] = useState(false);
+  const continueUsedRef = useRef(false);
+  const isReady = phase === 'ready' && !lock.locked;
+  useEffect(() => { if (isReady) logAdEvent('gauntlet_shield', 'offered'); }, [isReady]);
   const onConfirmQuitRef = useRef<(() => void) | null>(null);
 
   // Stale-closure-safe refs
@@ -538,7 +537,7 @@ export default function GauntletScreen({ navigation }: Props) {
       triggerShieldEffects();
       setTimeout(() => beginRound(roundRef.current + 1), 1400);
     } else {
-      setTimeout(endRun, 1500);
+      setTimeout(loseRun, 1500);
     }
   }
 
@@ -886,9 +885,33 @@ export default function GauntletScreen({ navigation }: Props) {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
         playGauntletFail();
         triggerWrongEffects();
-        setTimeout(endRun, 1500);
+        setTimeout(loseRun, 1500);
       }
     }
+  }
+
+  // Out of shields: offer one ad-paid second chance per run before settling.
+  function loseRun() {
+    if (!continueUsedRef.current && scoreRef.current >= CONTINUE_MIN_SCORE) { setAdError(''); setContinueOffer(true); logAdEvent('gauntlet_continue', 'offered'); }
+    else void endRun();
+  }
+
+  async function watchAd(placement: AdPlacement, onReward: () => void) {
+    if (adBusy) return;
+    setAdBusy(true);
+    setAdError('');
+    const r = await showRewardedAd(placement);
+    setAdBusy(false);
+    if (r.rewarded) onReward();
+    else if (r.reason !== 'closed_without_reward') setAdError(t('quizMenu.adUnavailableBody'));
+  }
+
+  function acceptContinue() {
+    void watchAd('gauntlet_continue', () => {
+      continueUsedRef.current = true;
+      setContinueOffer(false);
+      beginRound(roundRef.current + 1);
+    });
   }
 
   async function endRun() {
@@ -952,6 +975,17 @@ export default function GauntletScreen({ navigation }: Props) {
             </View>
           ))}
         </View>
+        {!lock.locked && (
+          <TouchableOpacity
+            style={[styles.adShieldBtn, startShield && styles.adShieldBtnDone]}
+            disabled={startShield || adBusy}
+            onPress={() => void watchAd('gauntlet_shield', () => { shieldsRef.current = 1; setShields(1); setStartShield(true); })}
+          >
+            <Image source={require('../../assets/avatars/shield.png')} style={{ width: 18, height: 18 }} resizeMode="contain" />
+            <Text style={styles.adShieldText}>{startShield ? t('gauntlet.shieldAdReady') : adBusy ? t('gauntlet.adLoading') : t('gauntlet.shieldAdBtn')}</Text>
+          </TouchableOpacity>
+        )}
+        {!!adError && <Text style={styles.adErrorText}>{adError}</Text>}
         {lock.locked ? <QuizLockPanel lock={lock} /> : (
         <TouchableOpacity
           style={styles.readyBtn}
@@ -1039,7 +1073,7 @@ export default function GauntletScreen({ navigation }: Props) {
         <Text style={styles.roundText}>{t('gauntlet.round', { n: round + 1 })}</Text>
         <View style={styles.metaRight}>
           <View style={[styles.typeBadge, { borderColor: typeColor }]}>
-            <Text style={[styles.typeBadgeText, { color: typeColor }]}>{TYPE_LABEL[q.type]}</Text>
+            <Text style={[styles.typeBadgeText, { color: typeColor }]}>{typeLabel(q.type)}</Text>
           </View>
           {goldPopText !== '' && (
             <Animated.Text style={[styles.goldPop, { opacity: goldPopAnim }]}>{goldPopText}</Animated.Text>
@@ -1247,6 +1281,23 @@ export default function GauntletScreen({ navigation }: Props) {
         );
       })}
 
+      {continueOffer && (
+        <View style={styles.continueOverlay}>
+          <View style={styles.continueCard}>
+            <Image source={require('../../assets/avatars/skull.png')} style={{ width: 48, height: 48 }} resizeMode="contain" />
+            <Text style={styles.continueTitle}>{t('gauntlet.continueTitle')}</Text>
+            <Text style={styles.continueBody}>{t('gauntlet.continueBody', { score })}</Text>
+            <TouchableOpacity style={[styles.readyBtn, { alignSelf: 'stretch', alignItems: 'center' }]} disabled={adBusy} onPress={acceptContinue}>
+              <Text style={styles.readyBtnText}>{adBusy ? t('gauntlet.adLoading') : t('gauntlet.continueBtn')}</Text>
+            </TouchableOpacity>
+            {!!adError && <Text style={styles.adErrorText}>{adError}</Text>}
+            <TouchableOpacity disabled={adBusy} onPress={() => { setContinueOffer(false); void endRun(); }} style={styles.readyBackLink}>
+              <Text style={styles.readyBackLinkText}>{t('gauntlet.endRun')}</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
+
       <QuitConfirmModal
         visible={showQuitModal}
         title={t('gauntlet.leaveTitle')}
@@ -1427,6 +1478,14 @@ const styles = StyleSheet.create({
   readyBtnText:      { color: '#fff', fontSize: 16, fontWeight: 'bold', letterSpacing: 1.5 },
   readyBackLink:     { marginTop: 20 },
   readyBackLinkText: { color: '#555', fontSize: 14 },
+  adShieldBtn:       { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 14, paddingHorizontal: 18, paddingVertical: 10, borderRadius: 12, borderWidth: 1, borderColor: '#FFD700' },
+  adShieldBtnDone:   { borderColor: '#00cc88', opacity: 0.85 },
+  adShieldText:      { color: '#FFD700', fontSize: 14, fontWeight: '700' },
+  adErrorText:       { color: '#ff6b6b', fontSize: 12, marginBottom: 10, textAlign: 'center', maxWidth: 280 },
+  continueOverlay:   { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(2,6,16,0.88)', justifyContent: 'center', alignItems: 'center', padding: 24 },
+  continueCard:      { backgroundColor: '#0d1426', borderRadius: 18, borderWidth: 1, borderColor: '#ff4444', padding: 22, alignItems: 'center', gap: 10, width: '100%', maxWidth: 340 },
+  continueTitle:     { color: '#fff', fontSize: 22, fontWeight: '800' },
+  continueBody:      { color: '#bbb', fontSize: 14, textAlign: 'center', marginBottom: 6 },
 
   // ── Pause ─────────────────────────────────────────────────────────────────
   pauseBtn:     { flexDirection: 'row', gap: 3, alignItems: 'center', padding: 6, marginRight: 4 },

@@ -10,7 +10,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { Country } from '../types';
 import { useAuth } from '../context/AuthContext';
 import { addQuizTabGuard } from '../lib/quizTabGuard';
-import { fetchCountries, getOfflineFullCountries } from '../lib/countryData';
+import { fetchCountries, getEnglishCountries } from '../lib/countryData';
 import { NameIndex, buildNameIndex, resolveGuess, suggest } from '../lib/dailyChallenge';
 import { getSmartDistractors } from '../lib/questionDifficulty';
 import { cfg } from '../lib/gameConfig';
@@ -20,7 +20,7 @@ import CountryShapeView, { hasCountryShape } from '../components/CountryShapeVie
 import QuitConfirmModal from '../components/QuitConfirmModal';
 import { XpIcon } from '../components/XpIcon';
 import HuntBackdrop, { HUNT_STAGES } from '../components/HuntBackdrop';
-import { t, useLocale } from '../lib/i18n';
+import { t, useLocale, rtlFlip } from '../lib/i18n';
 import { playCompassBullseye, playHuntLose, playHuntWin, playPurchasedItem, playWrong } from '../lib/audio';
 
 type Phase = 'intro' | 'interlude' | 'playing' | 'feedback' | 'over';
@@ -221,7 +221,7 @@ export default function PigmentHuntScreen({ navigation }: any) {
   // Same keyboard handling as the Daily Challenge: keep the input above the keyboard ourselves,
   // padding only by what the system has not already shrunk the screen by.
   useEffect(() => {
-    fetchCountries().then((list) => { setCountries(list); setIndex(buildNameIndex(list, getOfflineFullCountries())); }).catch(() => {});
+    fetchCountries().then((list) => { setCountries(list); setIndex(buildNameIndex(list, getEnglishCountries())); }).catch(() => {});
     const show = Keyboard.addListener('keyboardDidShow', (e: KeyboardEvent) => { kbTop.current = e.endCoordinates.screenY; kbH.current = e.endCoordinates.height; setKbHeight(e.endCoordinates.height); setTimeout(fitInput, 60); });
     const hide = Keyboard.addListener('keyboardDidHide', () => { kbTop.current = 0; setKbHeight(0); });
     return () => { show.remove(); hide.remove(); };
@@ -349,7 +349,7 @@ export default function PigmentHuntScreen({ navigation }: any) {
 
   const header = (
     <View style={s.header}>
-      <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={12}><Ionicons name="chevron-back" size={26} color="#fff" /></TouchableOpacity>
+      <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={12}><Ionicons name="chevron-back" size={26} color="#fff" style={rtlFlip()} /></TouchableOpacity>
       <Text style={s.title}>{t('wonders.huntTitle')}</Text>
     </View>
   );

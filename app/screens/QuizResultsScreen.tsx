@@ -34,11 +34,12 @@ import TopFallConfetti from '../components/TopFallConfetti';
 import AvatarDisplayComponent from '../components/AvatarDisplay';
 import AnalogCountdownClock from '../components/AnalogCountdownClock';
 import { XpAmount } from '../components/XpIcon';
-import { showRewardedAd } from '../lib/rewardedAds';
+import { showRewardedAd, adFailureMessage, claimAdReward, logAdEvent } from '../lib/rewardedAds';
+import { isMissingRpc } from '../lib/gameConfig';
 import { MAX_BOOST_ADS_PER_DAY, getBoostAdsUsed, addBoostAdUsed } from '../lib/boostAds';
 import { supabase } from '../lib/supabase';
 import { STORE_NAME, STORE_URL } from '../lib/storeLinks';
-import { t } from '../lib/i18n';
+import { t, fwdArrow } from '../lib/i18n';
 import { DEV_MODE } from '../lib/devMode';
 import { consumePotionPreview, PotionEffect } from '../lib/potionPreview';
 import { REWARD_IMAGES } from '../lib/dailyChest';
@@ -107,7 +108,7 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
 
   const tickets = profile?.tickets ?? 0;
   const isConqueror = profile?.is_conquerer ?? false;
-  const skipMapCheck = isConqueror;
+  const skipMapCheck = isConqueror || unlockedItems.has('upgrade_infinite_maps'); // Unlimited Maps purchase
 
   const [xpEarned, setXpEarned] = useState(0);
   const [potionsUsed, setPotionsUsed] = useState<PotionEffect[]>([]);
@@ -121,21 +122,63 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
   const [showCoinBurst, setShowCoinBurst] = useState(false);
   const [coinBurstNonce, setCoinBurstNonce] = useState(0);
   const [showMapsModal, setShowMapsModal] = useState(false);
+  useEffect(() => { if (showMapsModal) logAdEvent('map_results', 'offered'); }, [showMapsModal]);
   const [boostAdsUsed, setBoostAdsUsed] = useState(MAX_BOOST_ADS_PER_DAY); // start "used up" so the button never flashes before the count loads
   const boostUid = user?.id ?? profile?.id;
-  useEffect(() => { if (boostUid) getBoostAdsUsed(boostUid).then(setBoostAdsUsed); }, [boostUid]);
-  const canOfferBoost = ['flag', 'shape', 'capitals', 'borders', 'trail'].includes(quizType) && !nextQuizBoostActive && boostAdsUsed < MAX_BOOST_ADS_PER_DAY;
-
-  async function handleWatchBoostAd() {
+  const [boostAdsMax, setBoostAdsMax] = useState(MAX_BOOST_ADS_PER_DAY);
+  // "Double this quiz's gold" (server, 20261221 migration). null = not known yet, false = migration not run -> old next-quiz boost.
+  const [doubleSupported, setDoubleSupported] = useState<boolean | null>(null);
+  const [doubleBase, setDoubleBase] = useState(0); // this quiz's base gold; set once the reward animation has finished
+  const [doubled, setDoubled] = useState(false);
+  useEffect(() => {
     if (!boostUid) return;
-    const adResult = await showRewardedAd();
-    if (!adResult.rewarded) {
-      showAlert({ title: t('results.adUnavailableTitle'), message: `Could not load an ad right now. Try again later.\n\n[${adResult.reason ?? 'unknown'}]` });
-      return;
+    if (DEV_MODE) { setDoubleSupported(false); getBoostAdsUsed(boostUid).then(setBoostAdsUsed); return; }
+    void Promise.resolve(supabase.rpc('ad_double_status')).then(({ data, error }) => {
+      if (!error && data) { setDoubleSupported(true); setBoostAdsUsed(Number(data.used)); setBoostAdsMax(Number(data.max)); return; }
+      setDoubleSupported(isMissingRpc(error) ? false : null);
+      if (isMissingRpc(error)) getBoostAdsUsed(boostUid).then(setBoostAdsUsed);
+    });
+  }, [boostUid]);
+  const canOfferBoost = ['flag', 'shape', 'capitals', 'borders', 'trail'].includes(quizType) && boostAdsUsed < boostAdsMax
+    && (doubleSupported === true ? doubleBase > 0 && !doubled : doubleSupported === false && !nextQuizBoostActive);
+  const doubleOfferLogged = useRef(false);
+  useEffect(() => { if (canOfferBoost && !doubleOfferLogged.current) { doubleOfferLogged.current = true; logAdEvent('double_results', 'offered'); } }, [canOfferBoost]);
+
+  const boostAdBusy = useRef(false); // double-tap guard: one ad at a time
+  async function handleWatchBoostAd() {
+    if (!boostUid || boostAdBusy.current) return;
+    boostAdBusy.current = true;
+    try {
+      const adResult = await showRewardedAd('double_results');
+      if (!adResult.rewarded) {
+        if (adResult.reason === 'closed_without_reward') return;
+        showAlert({ title: t('results.adUnavailableTitle'), message: adFailureMessage(adResult, t('quizMenu.adUnavailableBody')) });
+        return;
+      }
+      if (doubleSupported) {
+        try {
+          const data: any = await claimAdReward(async () => {
+            const r = await supabase.rpc('claim_ad_double', { p_key: route.key });
+            if (r.error) throw r.error;
+            return r.data;
+          });
+          setDoubled(true);
+          setBoostAdsUsed(Number(data.used));
+          showToast({ title: t('results.doubledTitle'), message: t('results.doubledMsg', { gold: Number(data.gold_added).toLocaleString() }) });
+          await animateGoldDelta(Number(data.gold_added));
+          playPurchase();
+          void refreshProfile().catch(() => {});
+        } catch (err: any) {
+          showAlert({ title: t('common.error'), message: String(err?.message ?? err) });
+        }
+        return;
+      }
+      setBoostAdsUsed(await addBoostAdUsed(boostUid));
+      await setNextQuizBoostActive(true);
+      showToast({ title: t('results.boostReady'), message: t('results.boostReadyMsg') });
+    } finally {
+      boostAdBusy.current = false;
     }
-    setBoostAdsUsed(await addBoostAdUsed(boostUid));
-    await setNextQuizBoostActive(true);
-    showToast({ title: t('results.boostReady'), message: t('results.boostReadyMsg') });
   }
   const [mapsRemainingSeconds, setMapsRemainingSeconds] = useState(0);
   const [mapsActionLoading, setMapsActionLoading] = useState(false);
@@ -179,7 +222,7 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
   };
 
   function buildShareMessage() {
-    return `This is how much I scored in the quiz, think you can do better?\nGeoConquest - find us on ${STORE_NAME}\n${STORE_URL}`;
+    return t('share.result', { store: STORE_NAME, url: STORE_URL });
   }
 
   async function handleShare() {
@@ -193,7 +236,7 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
       const uri = await captureRef(shareCaptureRef, { format: 'png', quality: 0.95 });
       const isAvailable = Sharing ? await Sharing.isAvailableAsync() : false;
       if (isAvailable) {
-        await Sharing?.shareAsync(uri, { mimeType: 'image/png', dialogTitle: 'Share Your Result' });
+        await Sharing?.shareAsync(uri, { mimeType: 'image/png', dialogTitle: t('share.resultDialog') });
         return;
       }
       await Share.share({ message: `${shareMessage}\n${uri}` });
@@ -487,7 +530,7 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
         potionGoldBonus = Number(settled.potion_gold ?? 0);
         effectiveXp += potionXp;
         if (!settled.duplicate && (potionXp > 0 || potionGoldBonus > 0)) {
-          showToast({ title: t('results.potionBoostApplied'), message: `+${potionXp} XP · +${potionGoldBonus} gold` });
+          showToast({ title: t('results.potionBoostApplied'), message: t('results.potionLine', { xp: potionXp, gold: potionGoldBonus }) });
         }
       } else if (quizResultUserId && DEV_MODE) {
         const used = await consumePotionPreview(quizResultUserId, route.key, xp, goldEarned);
@@ -526,7 +569,7 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
           potionGoldBonus = Number(saved.data.potion_gold_bonus ?? 0);
           effectiveXp += potionXp;
           if (potionXp > 0 || potionGoldBonus > 0) {
-            showToast({ title: t('results.potionBoostApplied'), message: `+${potionXp} XP · +${potionGoldBonus} gold` });
+            showToast({ title: t('results.potionBoostApplied'), message: t('results.potionLine', { xp: potionXp, gold: potionGoldBonus }) });
           }
         } else {
           const failure = firstError ?? saved.error;
@@ -582,7 +625,7 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
           for (const threshold of LEVEL_QUEST_THRESHOLDS) {
             if (beforeLevel < threshold && afterLevel >= threshold) {
               const ach = ACHIEVEMENTS_DATA.find((a) => a.id === `level_${threshold}`);
-              if (ach) triggerQuestToast(`${ach.title} — claim your reward in Quests!`, ach.id);
+              if (ach) triggerQuestToast(t('questToast.claim', { title: t(`questData.${ach.id}.title`, { defaultValue: ach.title }) }), ach.id);
               break;
             }
           }
@@ -645,6 +688,7 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
       if (totalGoldDelta < 0) void playGoldLoss();
       await animateGoldDelta(totalGoldDelta);
       if (isUnmountedRef.current) return;
+      if (settled && isBoostEligibleQuiz && !shouldApplyBoost) setDoubleBase(Math.max(0, Number(settled.gold))); // offer "double it" now
 
       if (totalGoldDelta > 0) {
         playPurchase();
@@ -661,9 +705,9 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
             text: t('results.watchAdBtn'),
             style: 'cta',
             onPress: async () => {
-              const adResult = await showRewardedAd();
+              const adResult = await showRewardedAd('double_results');
               if (!adResult.rewarded) {
-                showAlert({ title: t('results.adUnavailableTitle'), message: `Could not load an ad right now. Try again later.\n\n[${adResult.reason ?? 'unknown'}${adResult.errorCode ? ` · ${adResult.errorCode}` : ''}${adResult.errorMessage ? `\n${adResult.errorMessage}` : ''}]` });
+                showAlert({ title: t('results.adUnavailableTitle'), message: `${t('errors.adLoad')}\n\n[${adResult.reason ?? 'unknown'}${adResult.errorCode ? ` · ${adResult.errorCode}` : ''}${adResult.errorMessage ? `\n${adResult.errorMessage}` : ''}]` });
                 return;
               }
               await setNextQuizBoostActive(true);
@@ -723,9 +767,10 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
   async function handleWatchAdForMap() {
     setMapsActionLoading(true);
     try {
-      const adResult = await showRewardedAd();
+      const adResult = await showRewardedAd('map_results');
       if (!adResult.rewarded) {
-        showAlert({ title: t('results.adUnavailableTitle'), message: `Could not load a rewarded ad right now. Please try again.\n\n[${adResult.reason ?? 'unknown'}${adResult.errorCode ? ` · ${adResult.errorCode}` : ''}${adResult.errorMessage ? `\n${adResult.errorMessage}` : ''}]` });
+        if (adResult.reason === 'closed_without_reward') return; // player skipped: no error popup
+        showAlert({ title: t('results.adUnavailableTitle'), message: adFailureMessage(adResult, t('quizMenu.adUnavailableBody')) });
         return;
       }
       await grantAdMap();
@@ -743,36 +788,36 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
 
   function getRating(): { imageSource: any; label: string } {
     if (quizType === 'nightmare') {
-      if (percentage === 100 && repeatWin) return { imageSource: require('../../assets/avatars/devil_unimpressed.png'), label: 'Whatever..' };
-      if (percentage === 100) return { imageSource: require('../../assets/avatars/demon.png'), label: 'Well played..' };
-      return { imageSource: require('../../assets/avatars/demon_hand.png'), label: 'Pay up and get out' };
+      if (percentage === 100 && repeatWin) return { imageSource: require('../../assets/avatars/devil_unimpressed.png'), label: t('resultRating.whatever') };
+      if (percentage === 100) return { imageSource: require('../../assets/avatars/demon.png'), label: t('resultRating.wellPlayedDark') };
+      return { imageSource: require('../../assets/avatars/demon_hand.png'), label: t('resultRating.payUp') };
     }
 
     if (quizType === 'millionaire') {
-      if (score === total) return { imageSource: require('../../assets/avatars/gold_bag.png'), label: 'Flawless Victory!' };
-      if (score > 5) return { imageSource: require('../../assets/avatars/cringe.png'), label: 'Not good enough' };
-      return { imageSource: require('../../assets/avatars/lmao.png'), label: 'No way you wasted a ticket for this..' };
+      if (score === total) return { imageSource: require('../../assets/avatars/gold_bag.png'), label: t('resultRating.flawless') };
+      if (score > 5) return { imageSource: require('../../assets/avatars/cringe.png'), label: t('resultRating.notGoodEnough') };
+      return { imageSource: require('../../assets/avatars/lmao.png'), label: t('resultRating.wastedTicket') };
     }
 
     if (quizType === 'gauntlet') {
       const GAUNTLET_RATINGS: Record<string, { imageSource: any; label: string }> = {
-        ETERNITY: { imageSource: require('../../assets/gauntlet/gauntlet_eternity.png'), label: 'Eternal Champion!'  },
-        OBLIVION: { imageSource: require('../../assets/gauntlet/gauntlet_oblivion.png'), label: 'Almost out'         },
-        INFERNO:  { imageSource: require('../../assets/gauntlet/gauntlet_inferno.png'),  label: 'Fueled The Inferno' },
-        HELL:     { imageSource: require('../../assets/gauntlet/gauntlet_hell.png'),     label: 'A Fresh Soul..'     },
-        VOID:     { imageSource: require('../../assets/gauntlet/gauntlet_void.png'),     label: 'Void Walker'        },
-        ABYSS:    { imageSource: require('../../assets/gauntlet/gauntlet_abyss.png'),    label: 'Fell Too Deep'      },
-        PERIL:    { imageSource: require('../../assets/gauntlet/gauntlet_peril.png'),    label: 'Feeling the Peril'  },
-        DANGER:   { imageSource: require('../../assets/gauntlet/gauntlet_danger.png'),   label: 'NOT WORTHY'         },
+        ETERNITY: { imageSource: require('../../assets/gauntlet/gauntlet_eternity.png'), label: t('resultRating.eternity')  },
+        OBLIVION: { imageSource: require('../../assets/gauntlet/gauntlet_oblivion.png'), label: t('resultRating.oblivion')         },
+        INFERNO:  { imageSource: require('../../assets/gauntlet/gauntlet_inferno.png'),  label: t('resultRating.inferno') },
+        HELL:     { imageSource: require('../../assets/gauntlet/gauntlet_hell.png'),     label: t('resultRating.hell')     },
+        VOID:     { imageSource: require('../../assets/gauntlet/gauntlet_void.png'),     label: t('resultRating.void')        },
+        ABYSS:    { imageSource: require('../../assets/gauntlet/gauntlet_abyss.png'),    label: t('resultRating.abyss')      },
+        PERIL:    { imageSource: require('../../assets/gauntlet/gauntlet_peril.png'),    label: t('resultRating.peril')  },
+        DANGER:   { imageSource: require('../../assets/gauntlet/gauntlet_danger.png'),   label: t('resultRating.danger')         },
       };
       return GAUNTLET_RATINGS[tierLabel ?? 'DANGER'] ?? GAUNTLET_RATINGS['DANGER'];
     }
 
-    if (percentage === 100) return { imageSource: require('../../assets/avatars/trophy.png'), label: 'Well played!' };
-    if (percentage >= 80) return { imageSource: require('../../assets/avatars/bullseye.png'), label: 'Almost there!' };
-    if (percentage >= 60) return { imageSource: require('../../assets/avatars/eyes.png'), label: 'Gotta pump those numbers up' };
-    if (percentage >= 40) return { imageSource: require('../../assets/avatars/hand_shake.png'), label: 'Solid effort' };
-    return { imageSource: require('../../assets/avatars/lmao.png'), label: 'Oof...' };
+    if (percentage === 100) return { imageSource: require('../../assets/avatars/trophy.png'), label: t('resultRating.wellPlayed') };
+    if (percentage >= 80) return { imageSource: require('../../assets/avatars/bullseye.png'), label: t('resultRating.almostThere') };
+    if (percentage >= 60) return { imageSource: require('../../assets/avatars/eyes.png'), label: t('resultRating.pumpNumbers') };
+    if (percentage >= 40) return { imageSource: require('../../assets/avatars/hand_shake.png'), label: t('resultRating.solidEffort') };
+    return { imageSource: require('../../assets/avatars/lmao.png'), label: t('resultRating.oof') };
   }
 
   const rating = getRating();
@@ -865,7 +910,7 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
                   <>
                     <Text style={[styles.rowValue, styles.rowValueHighlight]}>{displayGoldTotal.toLocaleString()}</Text>
                     <Image source={require('../../assets/avatars/gold_coin.png')} style={{ width: 16, height: 16 }} resizeMode="contain" />
-                    <Text style={styles.rowValueSmall}>→</Text>
+                    <Text style={styles.rowValueSmall}>{fwdArrow()}</Text>
                     <Text style={[styles.rowValue, styles.rowValueNegative]}>
                       {displayGoldGain.toLocaleString()}
                     </Text>
@@ -875,7 +920,7 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
                     <Text style={[styles.rowValue, displayGoldGain >= 0 ? styles.rowValueHighlight : styles.rowValueNegative]}>
                       {displayGoldGain > 0 ? `+${displayGoldGain.toLocaleString()}` : displayGoldGain.toLocaleString()}
                     </Text>
-                    <Text style={styles.rowValueSmall}>→</Text>
+                    <Text style={styles.rowValueSmall}>{fwdArrow()}</Text>
                     <Text style={[styles.rowValue, styles.rowValueHighlight]}>{displayGoldTotal.toLocaleString()}</Text>
                     <Image source={require('../../assets/avatars/gold_coin.png')} style={{ width: 16, height: 16 }} resizeMode="contain" />
                   </>
@@ -972,8 +1017,8 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
 
       {canOfferBoost && (
         <TouchableOpacity style={styles.boostAdButton} onPress={handleWatchBoostAd} activeOpacity={0.85}>
-          <Text style={styles.boostAdText}>{t('results.boostBtn')}</Text>
-          <Text style={styles.boostAdSub}>{t('results.boostBtnLeft', { left: MAX_BOOST_ADS_PER_DAY - boostAdsUsed, max: MAX_BOOST_ADS_PER_DAY })}</Text>
+          <Text style={styles.boostAdText}>{doubleSupported ? t('results.doubleBtn', { gold: doubleBase.toLocaleString() }) : t('results.boostBtn')}</Text>
+          <Text style={styles.boostAdSub}>{t('results.boostBtnLeft', { left: boostAdsMax - boostAdsUsed, max: boostAdsMax })}</Text>
         </TouchableOpacity>
       )}
 

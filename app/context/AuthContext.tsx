@@ -6,6 +6,7 @@ import * as AuthSession from 'expo-auth-session';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { supabase } from '../lib/supabase';
 import { cfg, isMissingRpc } from '../lib/gameConfig';
+import { maxQuizTurns } from '../lib/xpSystem';
 import { Profile } from '../types';
 import type { ChestState } from '../lib/dailyChest';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -13,6 +14,8 @@ import { ACHIEVEMENTS_DATA } from '../lib/achievementsData';
 import { STORE_NAME, STORE_URL } from '../lib/storeLinks';
 import { identifyUser as rcIdentifyUser, logoutUser as rcLogoutUser, hasActiveEntitlement } from '../lib/revenueCat';
 import { DEV_MODE, DEV_UNLOCKED_ITEM_IDS } from '../lib/devMode';
+import { claimAdReward, setAdUserId } from '../lib/rewardedAds';
+import { t } from '../lib/i18n';
 
 // ─── Offline cache helpers ────────────────────────────────────────────────────
 
@@ -978,12 +981,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (claim) setProfile(prev => prev ? { ...prev, tickets: (prev.tickets ?? 0) + 1 } : prev);
       return remaining;
     }
-    const { data, error } = await supabase.rpc('ticket_ad_reward', { p_claim: claim });
-    if (error) throw error;
+    const call = async () => { const r = await supabase.rpc('ticket_ad_reward', { p_claim: claim }); if (r.error) throw r.error; return r; };
+    const { data } = claim ? await claimAdReward(call) : await call();
     setTicketAdState({ remaining: data.remaining, date: data.date });
     if (claim) setProfile(prev => prev ? { ...prev, tickets: data.tickets } : prev);
     return data.remaining;
   }
+
+  useEffect(() => { setAdUserId(profile?.id ?? null); }, [profile?.id]); // SSV user id + preload the first ad
 
   useEffect(() => {
     setTicketAdState({ remaining: 3, date: '' });
@@ -1074,9 +1079,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   function referralPopupMessage(totalGold: number, rewardsCount: number): string {
     if (rewardsCount <= 1) {
-      return `You received ${totalGold.toLocaleString()} gold from a referral reward.`;
+      return t('referralMsg.one', { gold: totalGold.toLocaleString() });
     }
-    return `You received ${totalGold.toLocaleString()} gold from ${rewardsCount} referral rewards.`;
+    return t('referralMsg.many', { gold: totalGold.toLocaleString(), n: rewardsCount });
   }
 
   async function syncReferralBonusGold(userId: string) {
@@ -1115,7 +1120,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await syncReferralBonusGold(userId);
 
     if (showPopup) {
-      Alert.alert('Referral Reward!', referralPopupMessage(totalGold, rewardsCount));
+      Alert.alert(t('results.referralReward'), referralPopupMessage(totalGold, rewardsCount));
     }
   }
 
@@ -1183,10 +1188,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const link = `geoconquest://refer?code=${encodeURIComponent(code)}`;
     try {
       await Share.share({
-        message:
-          `Join me on GeoConquest! Use code ${code} when you sign up — we both get 1500 gold! 🌍\n\n` +
-          `Download on ${STORE_NAME}: ${STORE_URL}\n\n` +
-          `Already installed? ${link}`,
+        message: t('share.invite', { code, store: STORE_NAME, url: STORE_URL, link }),
       });
     } catch {}
   }
@@ -1266,7 +1268,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   async function deductMap(): Promise<boolean> {
     if (!profile) return false;
-    if (profile.is_conquerer) return true;
+    if (profile.is_conquerer || unlockedItems.has('upgrade_infinite_maps')) return true; // Conqueror or the Unlimited Maps purchase
     if (DEV_MODE) {
       const count = Math.max(0, maps - 1);
       setMaps(count);
@@ -1284,7 +1286,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   async function refundMap(): Promise<boolean> {
-    if (!profile || profile.is_conquerer) return false;
+    if (!profile || profile.is_conquerer || unlockedItems.has('upgrade_infinite_maps')) return false;
     if (DEV_MODE) {
       const count = Math.min(5, maps + 1);
       setMaps(count);
@@ -1303,8 +1305,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   async function grantAdMap() {
     if (!profile || DEV_MODE) return;
-    const { data, error } = await supabase.rpc('grant_ad_map');
-    if (error) throw error;
+    const { data } = await claimAdReward(async () => { const r = await supabase.rpc('grant_ad_map'); if (r.error) throw r.error; return r; });
     const count = Number((data as any).maps ?? maps);
     const refillIso: string | null = (data as any).maps_next_refill_at ?? null;
     const adUsedAt: string | null = (data as any).ad_used_at ?? null;
@@ -1359,13 +1360,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // Define effectiveMaxTurns
   const effectiveMaxTurns = React.useMemo(() => {
-    let t = 10;
-    if (profile?.max_quiz_turns) {
-      if (!disabledUpgrades.has('upgrade_level_3') && profile.max_quiz_turns >= 30) t = 30;
-      else if (!disabledUpgrades.has('upgrade_level_2') && profile.max_quiz_turns >= 20) t = 20;
-    }
-    return t;
-  }, [profile?.max_quiz_turns, disabledUpgrades]);
+    const max = maxQuizTurns(profile?.xp ?? 0, profile?.max_quiz_turns);
+    if (!disabledUpgrades.has('upgrade_level_3') && max >= 30) return 30;
+    if (!disabledUpgrades.has('upgrade_level_2') && max >= 20) return 20;
+    return 10;
+  }, [profile?.xp, profile?.max_quiz_turns, disabledUpgrades]);
 
   return (
     <AuthContext.Provider

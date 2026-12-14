@@ -9,13 +9,13 @@ import * as Haptics from 'expo-haptics';
 import { Country, RootStackParamList } from '../types';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
-import { fetchCountries, getOfflineFullCountries } from '../lib/countryData';
+import { fetchCountries, getEnglishCountries } from '../lib/countryData';
 import {
   DcAnswerResult, DcHint, DcKind, DcQuestion, DcStatus, KIND_IMAGE, NameIndex, answerDcQuestion, buildNameIndex, fetchDcStatus, getDcHint, resolveGuess, shareText, startDcQuestion, suggest,
 } from '../lib/dailyChallenge';
 import { formatCountdown } from '../lib/dailyQuests';
 import { NeighbourTiles, PaletteChart, TimerBar, ZoomMap, useExpiry } from '../components/DailyChallengeViews';
-import { t, useLocale } from '../lib/i18n';
+import { t, useLocale, rtlFlip } from '../lib/i18n';
 import { playCompassBullseye, playVictory, playWrong } from '../lib/audio';
 
 type Props = { navigation: StackNavigationProp<RootStackParamList, 'DailyChallenge'> };
@@ -115,7 +115,7 @@ export default function DailyChallengeScreen({ navigation }: Props) {
     setPhase('loading');
     try {
       const [s, list] = await Promise.all([fetchDcStatus(), fetchCountries()]);
-      setCountries(list); setIndex(buildNameIndex(list, getOfflineFullCountries()));
+      setCountries(list); setIndex(buildNameIndex(list, getEnglishCountries()));
       setStatus(s); setPhase(s.done ? 'summary' : s.locked ? 'locked' : 'intro');
     } catch { setPhase('error'); }
   }, []);
@@ -188,7 +188,7 @@ export default function DailyChallengeScreen({ navigation }: Props) {
   const canHint = phase === 'playing' && (hintInfo?.level ?? 0) < 2;
   const header = (
     <View style={styles.header}>
-      <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={12}><Ionicons name="chevron-back" size={26} color="#fff" /></TouchableOpacity>
+      <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={12}><Ionicons name="chevron-back" size={26} color="#fff" style={rtlFlip()} /></TouchableOpacity>
       <Text style={[styles.title, { flex: 1 }]}>{t('dailyChallenge.title')}</Text>
       {phase === 'playing' && (
         <TouchableOpacity style={[styles.hintBtn, !canHint && { opacity: 0.4 }]} disabled={!canHint} onPress={() => void askHint()}

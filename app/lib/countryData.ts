@@ -10,16 +10,23 @@ const _countryI18n = require('../assets/data/country-i18n.json') as
 
 // Overlay localized name/capital for the active locale; re-sort by localized name.
 // _cache stays the English base, so switching locale just re-overlays.
+// Cached per locale and source list: localeCompare(x, locale) builds a collator on every call, which on Hermes
+// made each non-English fetchCountries() take seconds (e.g. opening Gem Hunt in Hebrew).
+let _localized: { list: Country[]; locale: string; out: Country[] } | null = null;
 function localizeCountries(list: Country[]): Country[] {
   const locale = getLocale();
   const table = _countryI18n[locale];
   if (!table || locale === 'en') return list;
-  return list
+  if (_localized && _localized.list === list && _localized.locale === locale) return _localized.out;
+  const collator = new Intl.Collator(locale);
+  const out = list
     .map((c) => {
       const tr = table[c.cca2];
       return tr ? { ...c, name: tr.name || c.name, capital: tr.capital || c.capital } : c;
     })
-    .sort((a, b) => a.name.localeCompare(b.name, locale));
+    .sort((a, b) => collator.compare(a.name, b.name));
+  _localized = { list, locale, out };
+  return out;
 }
 
 // ─── Local flag overrides (for countries whose remote flags are wrong/unavailable) ──
@@ -221,6 +228,12 @@ export function getOfflineFullCountries(): Country[] {
     area:       c.area,
     capital:    c.capital,
   })));
+}
+
+/** English names by cca2, unsorted and built once: the second key set for typed answers (Daily Challenge, Gem Hunt). */
+let _english: Country[] | null = null;
+export function getEnglishCountries(): Country[] {
+  return (_english ??= _countriesOffline as unknown as Country[]);
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────

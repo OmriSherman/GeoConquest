@@ -513,3 +513,12 @@ for (const locale of Object.keys(S)) (translations[locale] as any).dailyQuests =
     o[parts[parts.length - 1]] = v;
   }
 }
+{
+  const K: Record<string, Record<string, string>> = {"dailyQuests.metric.diff_score_any.one":{"en":"Score %{pct}% or more in a quiz","es":"Consigue %{pct}% o más en un quiz","fr":"Obtenez au moins %{pct} % dans un quiz","hi":"किसी क्विज़ में %{pct}% या अधिक स्कोर करें","zh-Hans":"在一次测验中得分达到 %{pct}% 或更高","he":"השיגו %{pct}% ומעלה בחידון","ar":"احصل على %{pct}% أو أكثر في اختبار"},"dailyQuests.metric.diff_score_any.other":{"en":"Score %{pct}% or more in %{n} quizzes","es":"Consigue %{pct}% o más en %{n} quizzes","fr":"Obtenez au moins %{pct} % dans %{n} quiz","hi":"%{n} क्विज़ में %{pct}% या अधिक स्कोर करें","zh-Hans":"在 %{n} 次测验中得分达到 %{pct}% 或更高","he":"השיגו %{pct}% ומעלה ב-%{n} חידונים","ar":"احصل على %{pct}% أو أكثر في %{n} اختبارات"}};
+  for (const [path, byLoc] of Object.entries(K)) for (const [loc, v] of Object.entries(byLoc)) {
+    const parts = path.split(".");
+    let o: any = translations[loc];
+    for (const p of parts.slice(0, -1)) o = (o[p] ??= {});
+    o[parts[parts.length - 1]] = v;
+  }
+}

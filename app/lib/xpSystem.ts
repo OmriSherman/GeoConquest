@@ -82,3 +82,15 @@ export function calcQuizXP(
 
   return Math.round(base * multiplier);
 }
+
+/** Level that unlocks 20 / 30 questions per quiz run (free; server mirrors this in 20261219000000_quiz_turns_by_level.sql). */
+export function quizTurnsLevel(turns: 20 | 30): number {
+  return turns === 30 ? cfg('level.expedition30', 40) : cfg('level.expedition20', 25);
+}
+
+/** Most questions per run the player has: unlocked by level, or bought back when it was a shop upgrade. */
+export function maxQuizTurns(xp: number, bought?: number | null): number {
+  const level = getLevelInfo(xp).level;
+  const byLevel = level >= quizTurnsLevel(30) ? 30 : level >= quizTurnsLevel(20) ? 20 : 10;
+  return Math.max(byLevel, bought ?? 10);
+}

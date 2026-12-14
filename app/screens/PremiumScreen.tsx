@@ -72,17 +72,17 @@ function getCompareRows(): Array<{ label: string; free: string | boolean; pro: s
 
 const TESTIMONIALS = [
   {
-    text: 'Went from rank #847 to top 50 in a month. The 2× gold boost is genuinely game-changing.',
+    textKey: 'premium.review1',
     name: 'AtlasHunter_92',
     stars: 5,
   },
   {
-    text: "The double tickets stack up fast. I now own 80+ countries and I'm not stopping.",
+    textKey: 'premium.review2',
     name: 'MapMaster_Pro',
     stars: 5,
   },
   {
-    text: 'Conqueror avatars are incredible. Worth it for the exclusives alone — I get compliments every match.',
+    textKey: 'premium.review3',
     name: 'GeoConqueror',
     stars: 5,
   },
@@ -194,7 +194,7 @@ export default function PremiumScreen({ navigation }: { navigation?: any }) {
                 <Text style={{ color: '#ddd', fontSize: 16, fontWeight: '600' }}>- 10</Text>
                 <Image source={require('../../assets/avatars/raffle_ticket.png')} style={{ width: 18, height: 18 }} resizeMode="contain" />
               </View>
-              <Text style={{ color: '#ddd', fontSize: 16, fontWeight: '600' }}>- 3 Mythic Chests</Text>
+              <Text style={{ color: '#ddd', fontSize: 16, fontWeight: '600' }}>{t('premium.mythicChestsLine')}</Text>
             </View>
           </View>
         ) : (
@@ -402,7 +402,7 @@ export default function PremiumScreen({ navigation }: { navigation?: any }) {
         </View>
         {TESTIMONIALS.map((item, i) => (
           <View key={i} style={styles.testimonialCard}>
-            <Text style={styles.testimonialQuote}>"{item.text}"</Text>
+            <Text style={styles.testimonialQuote}>"{t(item.textKey)}"</Text>
             <View style={styles.testimonialFooter}>
               <Text style={styles.testimonialName}>— {item.name}</Text>
               <Text style={styles.testimonialStars}>{'★'.repeat(item.stars)}</Text>
@@ -470,7 +470,7 @@ export default function PremiumScreen({ navigation }: { navigation?: any }) {
           activeOpacity={0.7}
         >
           <Text style={styles.ctaSwitchText}>
-            {plan === 'yearly' ? `Switch to ${t('premium.weekly')} (${weeklyPrice}${t('premium.weeklyPer')})` : `Switch to ${t('premium.yearly')} (${yearlyPrice}${t('premium.yearlyPer')})`}
+            {plan === 'yearly' ? t('premium.switchTo', { plan: t('premium.weekly'), price: `${weeklyPrice}${t('premium.weeklyPer')}` }) : t('premium.switchTo', { plan: t('premium.yearly'), price: `${yearlyPrice}${t('premium.yearlyPer')}` })}
           </Text>
         </TouchableOpacity>
       </View>

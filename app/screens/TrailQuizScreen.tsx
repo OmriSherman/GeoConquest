@@ -2,6 +2,7 @@ import { useStampDrop } from '../lib/useStampDrop';
 import ExpeditionPicker from '../components/ExpeditionPicker';
 import QuizLockPanel, { useQuizLock } from '../components/QuizLockPanel';
 import React, { useEffect, useRef, useState } from 'react';
+import { Ionicons } from '@expo/vector-icons';
 import {
   ActivityIndicator,
   Animated,
@@ -460,8 +461,30 @@ export default function TrailQuizScreen({ navigation }: Props) {
       <View style={[styles.centered, { backgroundColor: '#0a0a1a' }]}>
         <Image source={require('../../assets/avatars/ancient_map.png')} style={{ width: 80, height: 80, marginBottom: 20 }} resizeMode="contain" />
         <Text style={styles.readyTitle}>{t('nav.trailQuiz').toUpperCase()}</Text>
-        <Text style={styles.readySubtitle}>{t('trailQuiz.subtitle')}</Text>
         <EventStartNote quiz="trail" />
+        {/* How it works: trail, question mix, lives + the reward bonus for lives left */}
+        <View style={styles.rulesCard}>
+          {[
+            { icon: 'footsteps-outline', text: t('trailQuiz.ruleTrail') },
+            { icon: 'shuffle-outline', text: t('trailQuiz.ruleMix') },
+            { icon: 'heart-outline', text: t('trailQuiz.ruleLives') },
+          ].map((r) => (
+            <View key={r.icon} style={styles.ruleRow}>
+              <Ionicons name={r.icon as any} size={18} color="#4d96ff" />
+              <Text style={styles.ruleText}>{r.text}</Text>
+            </View>
+          ))}
+          <View style={styles.bonusRow}>
+            {[3, 2, 1].map((n) => (
+              <View key={n} style={styles.bonusCell}>
+                <View style={{ flexDirection: 'row' }}>
+                  {Array.from({ length: n }, (_, i) => <Image key={i} source={require('../../assets/avatars/red_heart.png')} style={styles.bonusHeart} resizeMode="contain" />)}
+                </View>
+                <Text style={styles.bonusMult}>×{trailRewardMultiplier(n)}</Text>
+              </View>
+            ))}
+          </View>
+        </View>
         {!lock.locked && <ExpeditionPicker />}
         {lock.locked ? <QuizLockPanel lock={lock} /> : (
         <TouchableOpacity style={styles.readyBtn} onPress={() => { quizStartRef.current = Date.now(); setReady(true); }}>
@@ -627,6 +650,13 @@ const styles = StyleSheet.create({
   progress: { color: '#aaa', fontSize: 14, fontWeight: '600' },
   livesRow: { flexDirection: 'row', gap: 4, alignItems: 'center' },
   heartIcon: { width: 24, height: 24 },
+  rulesCard: { marginHorizontal: 24, marginBottom: 18, padding: 14, gap: 10, borderRadius: 14, backgroundColor: '#14142b', borderWidth: 1, borderColor: '#2a2a4e', alignSelf: 'stretch' },
+  ruleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  ruleText: { flex: 1, color: '#ccc', fontSize: 13, lineHeight: 18 },
+  bonusRow: { flexDirection: 'row', justifyContent: 'space-around', marginTop: 4 },
+  bonusCell: { alignItems: 'center', gap: 3 },
+  bonusHeart: { width: 14, height: 14 },
+  bonusMult: { color: '#FFD700', fontSize: 14, fontWeight: '800' },
   heartDead: { opacity: 0.2 },
   longestTrailBadge: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 },
   trailIcon: { width: 18, height: 18 },
@@ -696,7 +726,7 @@ const styles = StyleSheet.create({
   },
 
   // ── Ready screen ──────────────────────────────────────────────────────────
-  readyTitle: { color: '#fff', fontSize: 26, fontWeight: 'bold', letterSpacing: 2, marginBottom: 8 },
+  readyTitle: { color: '#FFD700', fontSize: 26, fontWeight: 'bold', letterSpacing: 2, marginBottom: 8 },
   readySubtitle: { color: '#888', fontSize: 14, textAlign: 'center', paddingHorizontal: 32, marginBottom: 24 },
   readyBtn: { backgroundColor: '#4d96ff', paddingHorizontal: 36, paddingVertical: 14, borderRadius: 14 },
   readyBtnText: { color: '#fff', fontSize: 16, fontWeight: 'bold', letterSpacing: 1 },

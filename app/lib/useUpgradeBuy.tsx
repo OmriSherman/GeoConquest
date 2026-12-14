@@ -10,11 +10,11 @@ import { playPurchasedItem, playReject } from './audio';
 import { t } from './i18n';
 
 /**
- * Buying the permanent upgrades (Map Maker, Dark Scroll, 20/30-question runs) from the screen that uses them,
- * since the Shop's Upgrades tab is gone. offer*() asks first; the player's state (unlockedItems / max_quiz_turns) updates itself.
+ * Buying the permanent upgrades (Map Maker, Dark Scroll) from the screen that uses them,
+ * since the Shop's Upgrades tab is gone. offer*() asks first; the player's state (unlockedItems) updates itself.
  */
 export function useUpgradeBuy() {
-  const { profile, purchaseAvatarItem, purchaseQuizUpgrade } = useAuth();
+  const { profile, purchaseAvatarItem } = useAuth();
   const { showAlert, showNotEnoughGoldAlert, showLevelAlert } = useAlert();
   const events = useEvents();
   const [busy, setBusy] = useState(false);
@@ -57,13 +57,6 @@ export function useUpgradeBuy() {
     offerItem: (itemId: string, cfgKey: string, name: string, desc: string, icon: ImageSourcePropType, minLevel: number | null = null) => {
       const cost = price(cfgKey);
       offer(name, desc, icon, cost, minLevel, () => purchaseAvatarItem('flag', itemId, cost));
-    },
-    /** 20 or 30 questions per quiz */
-    offerTurns: (turns: 20 | 30) => {
-      const cost = price(`shop.quiz_turns.${turns}`);
-      offer(t(turns === 20 ? 'shop.level2Expedition' : 'shop.level3Expedition'), t(turns === 20 ? 'shop.level2Desc' : 'shop.level3Desc'),
-        turns === 20 ? require('../../assets/avatars/expedition2.png') : require('../../assets/avatars/expedition3.png'),
-        cost, turns === 30 ? cfg('level.expedition30', 25) : null, () => purchaseQuizUpgrade(turns, cost));
     },
   };
 }

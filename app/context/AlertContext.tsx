@@ -120,7 +120,7 @@ export function AlertProvider({ children }: { children: React.ReactNode }) {
   } = {}) {
     setConfig({
       variant: 'premium',
-      title: "Conqueror's Pass",
+      title: t('alerts.conquerorPass'),
       icon: itemNode ?? (
         <Image
           source={require('../../assets/avatars/conqueror.png')}
@@ -128,12 +128,10 @@ export function AlertProvider({ children }: { children: React.ReactNode }) {
           resizeMode="contain"
         />
       ),
-      message: itemName
-        ? `${itemName} is exclusive to Conqueror's Pass members.\nUpgrade to unlock all premium content.`
-        : "This item is exclusive to Conqueror's Pass members.\nUpgrade to unlock all premium content.",
+      message: itemName ? t('alerts.conquerorOnlyNamed', { item: itemName }) : t('alerts.conquerorOnly'),
       buttons: [
-        { text: 'Upgrade', style: 'cta', onPress: onUpgrade },
-        { text: 'Got it', style: 'cancel' },
+        { text: t('quizCommon.offline.upgrade'), style: 'cta', onPress: onUpgrade },
+        { text: t('common.gotIt'), style: 'cancel' },
       ],
     });
   }
@@ -149,10 +147,10 @@ export function AlertProvider({ children }: { children: React.ReactNode }) {
   }) {
     setConfig({
       variant: 'leveled',
-      title: `Level ${requiredLevel} Required`,
+      title: t('alerts.levelRequiredTitle', { n: requiredLevel }),
       icon: itemNode,
-      message: `Reach Level ${requiredLevel} to unlock${itemName ? ` ${itemName}` : ' this item'}.`,
-      buttons: [{ text: 'OK', style: 'default' }],
+      message: itemName ? t('alerts.reachLevelNamed', { n: requiredLevel, item: itemName }) : t('alerts.reachLevel', { n: requiredLevel }),
+      buttons: [{ text: t('common.ok'), style: 'default' }],
     });
   }
 
@@ -167,10 +165,10 @@ export function AlertProvider({ children }: { children: React.ReactNode }) {
   }) {
     setConfig({
       variant: 'unique',
-      title: itemName ? `Unlock ${itemName}` : 'Special Requirement',
+      title: itemName ? t('alerts.unlockNamed', { item: itemName }) : t('alerts.specialRequirement'),
       icon: itemNode,
       message: requirement,
-      buttons: [{ text: 'Got it', style: 'default' }],
+      buttons: [{ text: t('common.gotIt'), style: 'default' }],
     });
   }
 

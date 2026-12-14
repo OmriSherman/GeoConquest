@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { WebView } from 'react-native-webview';
+import { t } from '../lib/i18n';
 
 interface BordersMapViewProps {
   targetCode: string;
@@ -65,7 +66,7 @@ function buildShapeHtml(targetId: string, neighborIds: string[]): string {
   </style>
 </head>
 <body>
-  <div id="loading">Loading map...</div>
+  <div id="loading">${t('common.loadingMap')}</div>
   <div id="map"></div>
   <script>
     var targetId = "${targetId}";
