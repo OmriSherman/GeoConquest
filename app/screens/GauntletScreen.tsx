@@ -1,3 +1,5 @@
+import { useStampDrop } from '../lib/useStampDrop';
+import QuizLockPanel, { useQuizLock } from '../components/QuizLockPanel';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Animated,
@@ -28,8 +30,13 @@ import {
 import { supabase } from '../lib/supabase';
 import { Country, QuizStackParamList } from '../types';
 import TierBackground, { TierLabel } from '../components/TierBackground';
-import { t } from '../lib/i18n';
+import { t, fwdArrow } from '../lib/i18n';
 import { filterQuizCountries } from '../lib/quizCountryFilters';
+import { addQuizTabGuard } from '../lib/quizTabGuard';
+import { serverRewardsFor } from '../lib/gameConfig';
+import { showRewardedAd, logAdEvent, type AdPlacement } from '../lib/rewardedAds';
+
+const CONTINUE_MIN_SCORE = 5; // the ad second chance is offered once per run, from this score up
 
 type Props = {
   navigation: StackNavigationProp<QuizStackParamList, 'Gauntlet'>;
@@ -55,7 +62,10 @@ type Phase = 'loading' | 'ready' | 'playing';
 type BtnState = 'default' | 'correct' | 'wrong' | 'disabled' | 'hovered';
 type AnswerVisual = 'text' | 'flag' | 'shape';
 
+let lastSubjectCca2 = ''; // ponytail: set by buildQuestion so every question type can name its subject without touching 17 returns
+
 interface GQuestion {
+  stampCca2?: string;
   type: QType;
   prompt: string;
   options: string[];
@@ -83,6 +93,17 @@ const TIERS = [
   { minScore: 10, label: 'PERIL',    accent: '#22c55e', bg: '#00080a', cardBg: '#001210', btnBorder: '#22c55e40' },
   { minScore:  0, label: 'DANGER',   accent: '#4D96FF', bg: '#02040e', cardBg: '#00091c', btnBorder: '#4D96FF40' },
 ];
+
+const TIER_ART: Record<string, any> = {
+  DANGER: require('../../assets/gauntlet/gauntlet_danger.png'),
+  PERIL: require('../../assets/gauntlet/gauntlet_peril.png'),
+  ABYSS: require('../../assets/gauntlet/gauntlet_abyss.png'),
+  VOID: require('../../assets/gauntlet/gauntlet_void.png'),
+  HELL: require('../../assets/gauntlet/gauntlet_hell.png'),
+  INFERNO: require('../../assets/gauntlet/gauntlet_inferno.png'),
+  OBLIVION: require('../../assets/gauntlet/gauntlet_oblivion.png'),
+  ETERNITY: require('../../assets/gauntlet/gauntlet_eternity.png'),
+};
 
 function getTier(score: number) {
   return TIERS.find(tier => score >= tier.minScore) ?? TIERS[TIERS.length - 1];
@@ -113,7 +134,12 @@ function isBossRound(round: number): boolean {
 }
 
 function goldForRound(_round: number, _boss: boolean): number {
-  return 25;
+  return 10;
+}
+
+// Bonus for advancing a phase: 100 x phase number (10 correct -> 100, 20 -> 200, ... 40 -> 400).
+function phaseBonus(score: number): number {
+  return score > 0 && score <= FINAL_PHASE_SCORE && score % PHASE_STEP === 0 ? (score / PHASE_STEP) * 100 : 0;
 }
 
 const PHASE_STEP = 10;
@@ -152,6 +178,7 @@ function buildQuestion(
 
   const subject = pool[Math.floor(Math.random() * pool.length)];
   used.add(subject.cca2);
+  lastSubjectCca2 = subject.cca2;
 
   const baseTypes: QType[] = ['flag', 'capital', 'borders', 'shape'];
   const t2Types: QType[] = [
@@ -215,11 +242,12 @@ function buildQuestion(
   const shapeCountries = all.filter(c => c.cca2 !== subject.cca2 && hasCountryShape(c.cca2));
   const flagCountries = all.filter(c => c.cca2 !== subject.cca2 && !!c.flagUrl);
 
-  const buildCountryNameOptions = () => shuffle([subject.name, ...wrongPool.slice(0, 3).map(c => c.name)]);
+  const wrongN = boss ? 5 : 3; // boss rounds always have six answers
+  const buildCountryNameOptions = () => shuffle([subject.name, ...wrongPool.slice(0, wrongN).map(c => c.name)]);
   const buildCapitalOptions = () => {
     const rightCapital = subject.capital!;
     const wrongCaps = shuffle(all.filter(c => c.cca2 !== subject.cca2 && c.capital?.trim()))
-      .slice(0, 3)
+      .slice(0, wrongN)
       .map(c => c.capital!);
     const options = shuffle([rightCapital, ...wrongCaps]);
     return { options, correctIndex: options.indexOf(rightCapital) };
@@ -229,11 +257,11 @@ function buildQuestion(
     const neighbors = all.filter(c => neighborCca2s.includes(c.cca2));
     const correctNeighbor = neighbors[Math.floor(Math.random() * neighbors.length)];
     const nonNeighbors = shuffle(all.filter(c => c.cca2 !== subject.cca2 && !neighborCca2s.includes(c.cca2)));
-    const options = shuffle([correctNeighbor.name, ...nonNeighbors.slice(0, 3).map(c => c.name)]);
+    const options = shuffle([correctNeighbor.name, ...nonNeighbors.slice(0, wrongN).map(c => c.name)]);
     return { options, correctIndex: options.indexOf(correctNeighbor.name) };
   };
   const buildShapeAnswerOptions = () => {
-    const optionCountries = shuffle([subject, ...shuffle(shapeCountries).slice(0, 3)]);
+    const optionCountries = shuffle([subject, ...shuffle(shapeCountries).slice(0, wrongN)]);
     return {
       optionCountries,
       options: optionCountries.map(c => c.name),
@@ -241,7 +269,7 @@ function buildQuestion(
     };
   };
   const buildFlagAnswerOptions = () => {
-    const optionCountries = shuffle([subject, ...shuffle(flagCountries).slice(0, 3)]);
+    const optionCountries = shuffle([subject, ...shuffle(flagCountries).slice(0, wrongN)]);
     return {
       optionCountries,
       options: optionCountries.map(c => c.name),
@@ -314,21 +342,9 @@ function buildQuestion(
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
-const TYPE_LABEL: Record<QType, string> = {
-  flag: 'FLAG',
-  capital: 'CAPITAL',
-  borders: 'BORDERS',
-  shape: 'SHAPE',
-  t2_flag_capital: 'FLAG→CAPITAL',
-  t2_flag_border: 'FLAG→BORDER',
-  t2_flag_shape: 'FLAG→SHAPE',
-  t2_shape_capital: 'SHAPE→CAPITAL',
-  t2_shape_border: 'SHAPE→BORDER',
-  t2_shape_flag: 'SHAPE→FLAG',
-  t2_capital_flag: 'CAPITAL→FLAG',
-  t2_capital_shape: 'CAPITAL→SHAPE',
-  t2_capital_border: 'CAPITAL→BORDER',
-};
+// "flag" → FLAG, "t2_flag_capital" → FLAG→CAPITAL, translated, arrow following the reading direction.
+const typeLabel = (type: QType) =>
+  type.replace(/^t2_/, '').split('_').map((w) => t(`gauntlet.badge.${w}`)).join(fwdArrow());
 const TYPE_COLOR: Record<QType, string> = {
   flag: '#4d96ff',
   capital: '#ffd700',
@@ -381,18 +397,20 @@ const AnimatedTouchable = Animated.createAnimatedComponent(TouchableOpacity);
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
 export default function GauntletScreen({ navigation }: Props) {
+  const lock = useQuizLock('Gauntlet');
   const insets = useSafeAreaInsets();
   const { profile } = useAuth();
   const { addGold } = useGame();
 
   const [phase, setPhase] = useState<Phase>('loading');
   const [question, setQuestion] = useState<GQuestion | null>(null);
-  const [btnStates, setBtnStates] = useState<BtnState[]>(['default', 'default', 'default', 'default']);
+  const [btnStates, setBtnStates] = useState<BtnState[]>(['default', 'default', 'default', 'default', 'default', 'default']);
   const [round, setRound] = useState(0);
   const [score, setScore] = useState(0);
   const [shields, setShields] = useState(0);
   const [goldPopText, setGoldPopText] = useState('');
   const [tierFlashLabel, setTierFlashLabel] = useState<string | null>(null);
+  const [tierFlashBonus, setTierFlashBonus] = useState(0);
   const [milestoneLabel, setMilestoneLabel] = useState<string | null>(null);
   const [milestoneScore, setMilestoneScore] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
@@ -402,6 +420,14 @@ export default function GauntletScreen({ navigation }: Props) {
   isPlayingRef.current = phase === 'playing';
   const allowLeaveRef = useRef(false);
   const [showQuitModal, setShowQuitModal] = useState(false);
+  // Rewarded ads: one "second chance" per run, and an optional starting shield bought on the ready screen.
+  const [continueOffer, setContinueOffer] = useState(false);
+  const [adBusy, setAdBusy] = useState(false);
+  const [adError, setAdError] = useState('');
+  const [startShield, setStartShield] = useState(false);
+  const continueUsedRef = useRef(false);
+  const isReady = phase === 'ready' && !lock.locked;
+  useEffect(() => { if (isReady) logAdEvent('gauntlet_shield', 'offered'); }, [isReady]);
   const onConfirmQuitRef = useRef<(() => void) | null>(null);
 
   // Stale-closure-safe refs
@@ -419,10 +445,11 @@ export default function GauntletScreen({ navigation }: Props) {
   const urgencyTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const totalGoldEarnedRef = useRef(0);
   const startTimeRef = useRef(Date.now());
+  const stamps = useStampDrop((ms) => { startTimeRef.current += ms; }, 0);
   const pausedFractionRef = useRef(1);
 
   // Drop zone refs for hit testing
-  const dropZoneRefs = useRef<Array<View | null>>([null, null, null, null]);
+  const dropZoneRefs = useRef<Array<View | null>>([]);
   const dropZoneMeasures = useRef<Array<{ x: number; y: number; w: number; h: number } | null>>([]);
 
   // Animated values
@@ -442,6 +469,7 @@ export default function GauntletScreen({ navigation }: Props) {
   const answerFade = useRef(new Animated.Value(1)).current;
   const tierFlashScale = useRef(new Animated.Value(0.4)).current;
   const milestoneScaleAnim = useRef(new Animated.Value(0.5)).current;
+  const ringAnim = useRef(new Animated.Value(0)).current; // expanding shockwave ring for milestones / stage changes
   const burstAnim = useRef(new Animated.Value(0)).current;
   const shieldAcquireAnim = useRef(new Animated.Value(0)).current;
   const shieldAcquireScale = useRef(new Animated.Value(0.5)).current;
@@ -471,7 +499,7 @@ export default function GauntletScreen({ navigation }: Props) {
 
   function measureDropZones() {
     dropZoneRefs.current.forEach((ref, i) => {
-      ref?.measureInWindow((x, y, w, h) => {
+      ref?.measureInWindow?.((x, y, w, h) => {
         dropZoneMeasures.current[i] = { x, y, w, h };
       });
     });
@@ -509,7 +537,7 @@ export default function GauntletScreen({ navigation }: Props) {
       triggerShieldEffects();
       setTimeout(() => beginRound(roundRef.current + 1), 1400);
     } else {
-      setTimeout(endRun, 1500);
+      setTimeout(loseRun, 1500);
     }
   }
 
@@ -556,7 +584,7 @@ export default function GauntletScreen({ navigation }: Props) {
         dragPos.flattenOffset();
         Animated.spring(dragScale, { toValue: 1, friction: 5, useNativeDriver: true }).start();
         setIsDragging(false);
-        setBtnStates(['default', 'default', 'default', 'default']);
+        setBtnStates(['default', 'default', 'default', 'default', 'default', 'default']);
 
         const dropped = findDropZone(gs.moveX, gs.moveY);
         if (dropped >= 0) {
@@ -573,7 +601,7 @@ export default function GauntletScreen({ navigation }: Props) {
         dragPos.flattenOffset();
         setIsDragging(false);
         snapDragBack();
-        setBtnStates(['default', 'default', 'default', 'default']);
+        setBtnStates(['default', 'default', 'default', 'default', 'default', 'default']);
       },
     })
   ).current;
@@ -616,14 +644,16 @@ export default function GauntletScreen({ navigation }: Props) {
     React.useCallback(() => {
       const parent = navigation.getParent();
       if (!parent) return;
-      const unsubscribe = (parent as any).addListener('tabPress', (e: any) => {
+      const unsubscribe = addQuizTabGuard((e) => {
         if (!isPlayingRef.current) return;
         e.preventDefault();
+        const tappedTab = e.tabName; // go there after confirming
         onConfirmQuitRef.current = () => {
           timerAnimRef.current?.stop();
           urgencyTimersRef.current.forEach(t => clearTimeout(t));
           allowLeaveRef.current = true;
           navigation.popToTop();
+          if (tappedTab && tappedTab !== 'Quizzes') (parent as any).navigate(tappedTab);
         };
         setShowQuitModal(true);
       });
@@ -697,8 +727,16 @@ export default function GauntletScreen({ navigation }: Props) {
     ]).start();
   }
 
-  function triggerTierFlash(label: string) {
+  function fireRing() {
+    ringAnim.setValue(0);
+    Animated.timing(ringAnim, { toValue: 1, duration: 900, useNativeDriver: true }).start();
+  }
+
+  function triggerTierFlash(label: string, bonus = 0) {
+    fireRing();
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
     setTierFlashLabel(label);
+    setTierFlashBonus(bonus);
     tierFlashAnim.setValue(0);
     tierFlashScale.setValue(0.35);
     Animated.parallel([
@@ -711,6 +749,8 @@ export default function GauntletScreen({ navigation }: Props) {
   }
 
   function triggerMilestoneFlash(scoreStr: string, mScore: number) {
+    fireRing();
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     setMilestoneLabel(scoreStr);
     setMilestoneScore(mScore);
     milestoneFlashAnim.setValue(0);
@@ -727,14 +767,14 @@ export default function GauntletScreen({ navigation }: Props) {
   function triggerShieldAcquireFlash() {
     setShowShieldAcquire(true);
     shieldAcquireAnim.setValue(0);
-    shieldAcquireScale.setValue(0.5);
+    shieldAcquireScale.setValue(0.9);
     Animated.parallel([
       Animated.timing(shieldAcquireAnim, { toValue: 1, duration: 200, useNativeDriver: true }),
       Animated.spring(shieldAcquireScale, { toValue: 1, friction: 5, tension: 100, useNativeDriver: true }),
     ]).start();
     setTimeout(() => {
       Animated.timing(shieldAcquireAnim, { toValue: 0, duration: 400, useNativeDriver: true }).start(() => setShowShieldAcquire(false));
-    }, 1200);
+    }, 1000);
   }
 
   // ── Round lifecycle ────────────────────────────────────────────────────────
@@ -742,6 +782,7 @@ export default function GauntletScreen({ navigation }: Props) {
   function beginRound(r: number) {
     const q = buildQuestion(r, usedRef.current, allCountriesRef.current, cca3MapRef.current, scoreRef.current);
     if (!q) { usedRef.current = new Set(); beginRound(r); return; }
+    q.stampCca2 = lastSubjectCca2;
 
     answerFade.setValue(0);
 
@@ -754,9 +795,9 @@ export default function GauntletScreen({ navigation }: Props) {
       dragPos.setOffset({ x: 0, y: 0 });
       setIsDragging(false);
       dragScale.setValue(1);
-      setBtnStates(['default', 'default', 'default', 'default']);
+      setBtnStates(['default', 'default', 'default', 'default', 'default', 'default']);
 
-      Animated.timing(answerFade, { toValue: 1, duration: 220, delay: 60, useNativeDriver: false }).start(() => {
+      Animated.timing(answerFade, { toValue: 1, duration: 220, delay: 60, useNativeDriver: true }).start(() => {
         answeredRef.current = false;
       });
 
@@ -771,7 +812,7 @@ export default function GauntletScreen({ navigation }: Props) {
 
   function queueNextRound(delayMs: number) {
     const nextRound = roundRef.current + 1;
-    setTimeout(() => beginRound(nextRound), delayMs);
+    setTimeout(() => stamps.afterStamp(() => beginRound(nextRound)), delayMs);
   }
 
   function handleAnswer(index: number) {
@@ -793,9 +834,11 @@ export default function GauntletScreen({ navigation }: Props) {
       setScore(newScore);
 
       playDingStreak(newScore);
+      if (q.stampCca2) stamps.onCorrect(q.stampCca2);
       triggerCorrectEffects();
 
-      setGoldPopText(`+${q.gold}`);
+      const reward = q.gold + phaseBonus(newScore);
+      setGoldPopText(`+${reward}`);
       goldPopAnim.setValue(1);
       Animated.timing(goldPopAnim, { toValue: 0, duration: 900, useNativeDriver: true }).start();
 
@@ -813,13 +856,13 @@ export default function GauntletScreen({ navigation }: Props) {
       if (wasTierChange) {
         prevTierLabelRef.current = newTierLabel;
         playGauntletTier();
-        triggerTierFlash(newTierLabel);
+        triggerTierFlash(newTierLabel, phaseBonus(newScore));
       } else if (isMilestone) {
         triggerMilestoneFlash(`${newScore}`, newScore);
       }
 
-      totalGoldEarnedRef.current += q.gold;
-      addGold(q.gold);
+      totalGoldEarnedRef.current += reward;
+      if (!serverRewardsFor('gauntlet')) addGold(reward);
 
       const nextDelay = wasTierChange ? 2900 : isMilestone ? 1600 : (newScore >= 25 ? 500 : newScore >= 10 ? 650 : 800);
       queueNextRound(nextDelay);
@@ -842,9 +885,33 @@ export default function GauntletScreen({ navigation }: Props) {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
         playGauntletFail();
         triggerWrongEffects();
-        setTimeout(endRun, 1500);
+        setTimeout(loseRun, 1500);
       }
     }
+  }
+
+  // Out of shields: offer one ad-paid second chance per run before settling.
+  function loseRun() {
+    if (!continueUsedRef.current && scoreRef.current >= CONTINUE_MIN_SCORE) { setAdError(''); setContinueOffer(true); logAdEvent('gauntlet_continue', 'offered'); }
+    else void endRun();
+  }
+
+  async function watchAd(placement: AdPlacement, onReward: () => void) {
+    if (adBusy) return;
+    setAdBusy(true);
+    setAdError('');
+    const r = await showRewardedAd(placement);
+    setAdBusy(false);
+    if (r.rewarded) onReward();
+    else if (r.reason !== 'closed_without_reward') setAdError(t('quizMenu.adUnavailableBody'));
+  }
+
+  function acceptContinue() {
+    void watchAd('gauntlet_continue', () => {
+      continueUsedRef.current = true;
+      setContinueOffer(false);
+      beginRound(roundRef.current + 1);
+    });
   }
 
   async function endRun() {
@@ -863,6 +930,7 @@ export default function GauntletScreen({ navigation }: Props) {
       tierAccent: getTier(final).accent,
       tierLabel: getTier(final).label,
       tierBg: getTier(final).bg,
+      serverExtra: {},
     });
   }
 
@@ -887,15 +955,45 @@ export default function GauntletScreen({ navigation }: Props) {
     return (
       <View style={[styles.container, { justifyContent: 'center', alignItems: 'center', backgroundColor: '#020610' }]}>
         <TierBackground tierLabel="DANGER" />
-        <Image source={require('../../assets/avatars/crucible.png')} style={{ width: 80, height: 80, marginBottom: 20 }} resizeMode="contain" />
-        <Text style={styles.readyTitle}>THE GAUNTLET</Text>
-        <Text style={styles.readySubtitle}>{t('gauntlet.readySubtitle')}</Text>
+        <Image source={require('../../assets/avatars/galaxy.png')} style={{ width: 60, height: 60, marginBottom: 8 }} resizeMode="contain" />
+        <Text style={styles.readyTitle}>{t('gauntlet.title')}</Text>
+        <Text style={[styles.readySubtitle, { marginBottom: 16 }]}>{t('gauntlet.readySubtitle')}</Text>
+
+        {/* What the run looks like: the 8 stages (every 10 correct answers goes one deeper) and the rules */}
+        {/* instructions only: the stage names and art stay a surprise until you reach them */}
+        <View style={styles.readyRules}>
+          {[
+            { icon: require('../../assets/avatars/skull.png'), text: t('gauntlet.ruleOneLife') },
+            { icon: require('../../assets/avatars/hourglass.png'), text: t('gauntlet.ruleTimer', { s: timerForRound(0, false) }) },
+            { icon: require('../../assets/avatars/shield.png'), text: t('gauntlet.ruleShield', { n: 8, max: 3 }) },
+            { icon: require('../../assets/avatars/doomscroll_skull.png'), text: t('gauntlet.ruleBoss', { n: 7 }) },
+            { icon: require('../../assets/avatars/gold_coin.png'), text: t('gauntlet.stagesHint', { bonus: 100 }) },
+          ].map((r, i) => (
+            <View key={i} style={styles.readyRule}>
+              <Image source={r.icon} style={styles.readyRuleIcon} resizeMode="contain" />
+              <Text style={styles.readyRuleText}>{r.text}</Text>
+            </View>
+          ))}
+        </View>
+        {!lock.locked && (
+          <TouchableOpacity
+            style={[styles.adShieldBtn, startShield && styles.adShieldBtnDone]}
+            disabled={startShield || adBusy}
+            onPress={() => void watchAd('gauntlet_shield', () => { shieldsRef.current = 1; setShields(1); setStartShield(true); })}
+          >
+            <Image source={require('../../assets/avatars/shield.png')} style={{ width: 18, height: 18 }} resizeMode="contain" />
+            <Text style={styles.adShieldText}>{startShield ? t('gauntlet.shieldAdReady') : adBusy ? t('gauntlet.adLoading') : t('gauntlet.shieldAdBtn')}</Text>
+          </TouchableOpacity>
+        )}
+        {!!adError && <Text style={styles.adErrorText}>{adError}</Text>}
+        {lock.locked ? <QuizLockPanel lock={lock} /> : (
         <TouchableOpacity
           style={styles.readyBtn}
           onPress={() => { startTimeRef.current = Date.now(); setPhase('playing'); beginRound(0); }}
         >
           <Text style={styles.readyBtnText}>{t('quizCommon.letsGo')}</Text>
         </TouchableOpacity>
+        )}
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.readyBackLink}>
           <Text style={styles.readyBackLinkText}>{t('quizCommon.goBack')}</Text>
         </TouchableOpacity>
@@ -924,6 +1022,7 @@ export default function GauntletScreen({ navigation }: Props) {
 
   return (
     <View style={[styles.container, { paddingTop: insets.top, backgroundColor: tier.bg }]}>
+      {stamps.overlay}
       <TierBackground key={tier.label} tierLabel={tier.label as TierLabel} />
 
       {/* ── Header ──────────────────────────────────────────────────────── */}
@@ -974,7 +1073,7 @@ export default function GauntletScreen({ navigation }: Props) {
         <Text style={styles.roundText}>{t('gauntlet.round', { n: round + 1 })}</Text>
         <View style={styles.metaRight}>
           <View style={[styles.typeBadge, { borderColor: typeColor }]}>
-            <Text style={[styles.typeBadgeText, { color: typeColor }]}>{TYPE_LABEL[q.type]}</Text>
+            <Text style={[styles.typeBadgeText, { color: typeColor }]}>{typeLabel(q.type)}</Text>
           </View>
           {goldPopText !== '' && (
             <Animated.Text style={[styles.goldPop, { opacity: goldPopAnim }]}>{goldPopText}</Animated.Text>
@@ -1027,6 +1126,7 @@ export default function GauntletScreen({ navigation }: Props) {
             const optionCountry = q.optionCountries?.[i];
             const answerStyle = [
               styles.answerCard,
+              q.options.length > 4 && styles.answerCardSix,
               { backgroundColor: tier.cardBg, borderColor: tier.btnBorder },
               s === 'correct' && styles.answerCorrect,
               s === 'wrong' && styles.answerWrong,
@@ -1062,6 +1162,7 @@ export default function GauntletScreen({ navigation }: Props) {
             return (
               <AnimatedTouchable
                 key={`answer-${round}-${i}`}
+                ref={(r: any) => { dropZoneRefs.current[i] = r; }}
                 style={answerStyle}
                 onPress={() => handleAnswer(i)}
                 disabled={isAnswered}
@@ -1105,35 +1206,51 @@ export default function GauntletScreen({ navigation }: Props) {
           pointerEvents="none"
           style={[StyleSheet.absoluteFill, styles.tierFlashOverlay, { opacity: tierFlashAnim, backgroundColor: tier.accent + '18' }]}
         >
-          <Animated.View style={[styles.tierFlashCard, { borderColor: tier.accent + '55', transform: [{ scale: tierFlashScale }] }]}>
+          <Animated.View style={[styles.ring, { borderColor: tier.accent, opacity: ringAnim.interpolate({ inputRange: [0, 1], outputRange: [0.9, 0] }), transform: [{ scale: ringAnim.interpolate({ inputRange: [0, 1], outputRange: [0.3, 3] }) }] }]} />
+          <Animated.View renderToHardwareTextureAndroid shouldRasterizeIOS style={[styles.tierFlashCard, { borderColor: tier.accent + '55', transform: [{ scale: tierFlashScale }] }]}>
+            <Image source={TIER_ART[tierFlashLabel]} style={styles.tierFlashArt} resizeMode="contain" />
             <Text style={styles.tierFlashWelcome}>{t('gauntlet.welcomeTo')}</Text>
             <View style={[styles.tierFlashDivider, { backgroundColor: tier.accent + '66' }]} />
             <Text style={[styles.tierFlashText, { color: tier.accent }]}>{tierFlashLabel}</Text>
             {TIER_DESC_KEYS[tierFlashLabel] !== undefined && (
               <Text style={[styles.tierFlashDesc, { color: tier.accent + 'cc' }]}>{getTierDescription(tierFlashLabel)}</Text>
             )}
+            {tierFlashBonus > 0 && (
+              <View style={styles.tierFlashBonus}>
+                <Image source={require('../../assets/avatars/gold_coin.png')} style={{ width: 18, height: 18 }} resizeMode="contain" />
+                <Text style={styles.tierFlashBonusText}>+{tierFlashBonus}</Text>
+              </View>
+            )}
           </Animated.View>
         </Animated.View>
       )}
 
       {milestoneLabel !== null && (
-        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.milestoneOverlay, { opacity: milestoneFlashAnim }]}>
-          <Animated.View style={[styles.milestoneInner, { transform: [{ scale: milestoneScaleAnim }] }]}>
-            <Image source={require('../../assets/avatars/flame.png')} style={{ width: 40, height: 40 }} resizeMode="contain" />
-            <Text style={styles.milestoneScoreText}>{milestoneLabel}</Text>
-            <Text style={styles.milestoneTagline}>{getMilestoneTagline(milestoneScore)}</Text>
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.milestoneOverlay, { opacity: milestoneFlashAnim, backgroundColor: tier.bg + 'e6' }]}>
+          <Animated.View style={[styles.ring, { borderColor: tier.accent, opacity: ringAnim.interpolate({ inputRange: [0, 1], outputRange: [0.9, 0] }), transform: [{ scale: ringAnim.interpolate({ inputRange: [0, 1], outputRange: [0.3, 2.8] }) }] }]} />
+          <Animated.View renderToHardwareTextureAndroid shouldRasterizeIOS style={[styles.milestoneInner, { transform: [{ scale: milestoneScaleAnim }] }]}>
+            <Image source={require('../../assets/avatars/flame.png')} style={{ width: 64, height: 64 }} resizeMode="contain" />
+            <Text style={[styles.milestoneScoreText, { color: tier.accent, textShadowColor: tier.accent, textShadowRadius: 12 }]}>{milestoneLabel}</Text>
+            <Text style={styles.milestoneLabel}>{t('gauntlet.inARow')}</Text>
+            <View style={[styles.tierFlashDivider, { backgroundColor: tier.accent + '88', width: 90 }]} />
+            <Text style={[styles.milestoneTagline, { color: tier.accent }]}>{getMilestoneTagline(milestoneScore)}</Text>
           </Animated.View>
         </Animated.View>
       )}
 
       {showShieldAcquire && (
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.shieldAcquireOverlay, { opacity: shieldAcquireAnim }]}>
-          <Animated.View style={[styles.shieldAcquireInner, { transform: [{ scale: shieldAcquireScale }] }]}>
-            <Image source={require('../../assets/gauntlet/gauntlet_danger.png')} style={{ width: 48, height: 48 }} resizeMode="contain" />
+          <Animated.View renderToHardwareTextureAndroid style={[styles.shieldAcquireInner, { transform: [{ scale: shieldAcquireScale }] }]}>
+            <Image source={require('../../assets/gauntlet/gauntlet_danger.png')} style={{ width: 20, height: 20 }} resizeMode="contain" />
             <Text style={[styles.shieldAcquireText, { color: tier.accent }]}>{t('gauntlet.shieldAcquired')}</Text>
           </Animated.View>
         </Animated.View>
       )}
+
+      {/* Pre-decode the stage art so the first stage popup doesn't hitch */}
+      <View pointerEvents="none" style={{ position: 'absolute', width: 1, height: 1, opacity: 0.01 }}>
+        {Object.values(TIER_ART).map((src, i) => <Image key={i} source={src} style={{ width: 1, height: 1 }} />)}
+      </View>
 
       {/* ── Burst particles ──────────────────────────────────────────────────── */}
       {BURST_ANGLES.map((angle, i) => {
@@ -1163,6 +1280,23 @@ export default function GauntletScreen({ navigation }: Props) {
           />
         );
       })}
+
+      {continueOffer && (
+        <View style={styles.continueOverlay}>
+          <View style={styles.continueCard}>
+            <Image source={require('../../assets/avatars/skull.png')} style={{ width: 48, height: 48 }} resizeMode="contain" />
+            <Text style={styles.continueTitle}>{t('gauntlet.continueTitle')}</Text>
+            <Text style={styles.continueBody}>{t('gauntlet.continueBody', { score })}</Text>
+            <TouchableOpacity style={[styles.readyBtn, { alignSelf: 'stretch', alignItems: 'center' }]} disabled={adBusy} onPress={acceptContinue}>
+              <Text style={styles.readyBtnText}>{adBusy ? t('gauntlet.adLoading') : t('gauntlet.continueBtn')}</Text>
+            </TouchableOpacity>
+            {!!adError && <Text style={styles.adErrorText}>{adError}</Text>}
+            <TouchableOpacity disabled={adBusy} onPress={() => { setContinueOffer(false); void endRun(); }} style={styles.readyBackLink}>
+              <Text style={styles.readyBackLinkText}>{t('gauntlet.endRun')}</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
 
       <QuitConfirmModal
         visible={showQuitModal}
@@ -1238,6 +1372,8 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
 
+  answerCardSix: { minHeight: 84, paddingVertical: 8, marginBottom: 8 },
+
   promptText: {
     width: '100%',
     textAlign: 'center',
@@ -1282,7 +1418,7 @@ const styles = StyleSheet.create({
   answerCorrect:  { backgroundColor: '#0d1f18', borderColor: '#00cc66' },
   answerWrong:    { backgroundColor: '#2e0808', borderColor: '#ff4444' },
   answerDisabled: { backgroundColor: '#0c0c0c', borderColor: '#1a1a1a' },
-  answerText:         { color: '#ddd', fontSize: 14, fontWeight: '600', textAlign: 'center' },
+  answerText:         { color: '#ddd', fontSize: 17, fontWeight: '600', textAlign: 'center' },
   answerTextCorrect:  { color: '#00cc66' },
   answerTextWrong:    { color: '#ff4444' },
   answerTextDisabled: { color: '#333' },
@@ -1302,9 +1438,9 @@ const styles = StyleSheet.create({
   shieldOverlayInner: { alignItems: 'center', gap: 10, backgroundColor: '#001a20ee', paddingHorizontal: 28, paddingVertical: 20, borderRadius: 16, borderWidth: 1, borderColor: '#00ccff55' },
   shieldOverlayText: { color: '#00ccff', fontSize: 18, fontWeight: 'bold', letterSpacing: 2 },
 
-  shieldAcquireOverlay: { justifyContent: 'center', alignItems: 'center' },
-  shieldAcquireInner: { alignItems: 'center', gap: 10, backgroundColor: '#001a20ee', paddingHorizontal: 28, paddingVertical: 20, borderRadius: 16, borderWidth: 1, borderColor: '#00ccff55' },
-  shieldAcquireText: { fontSize: 18, fontWeight: 'bold', letterSpacing: 2 },
+  shieldAcquireOverlay: { justifyContent: 'center', alignItems: 'center' }, // light pill, centered
+  shieldAcquireInner: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#001a20dd', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, borderWidth: 1, borderColor: '#00ccff55' },
+  shieldAcquireText: { fontSize: 12, fontWeight: 'bold', letterSpacing: 1.5 },
 
   tierFlashOverlay: { justifyContent: 'center', alignItems: 'center', backgroundColor: '#000000ee' },
   tierFlashCard: {
@@ -1317,27 +1453,44 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   tierFlashWelcome: { color: '#ffffff88', fontSize: 12, fontWeight: '700', letterSpacing: 5 },
+  tierFlashArt: { width: 96, height: 96 },
+  tierFlashBonus: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6, backgroundColor: '#ffd70018', borderWidth: 1, borderColor: '#ffd70055', borderRadius: 14, paddingHorizontal: 14, paddingVertical: 5 },
+  tierFlashBonusText: { color: '#ffd700', fontSize: 18, fontWeight: 'bold' },
   tierFlashDivider: { width: 60, height: 1, borderRadius: 1 },
   tierFlashText: { fontSize: 40, fontWeight: 'bold', letterSpacing: 6 },
   tierFlashDesc: { fontSize: 14, fontWeight: '600', letterSpacing: 1.5, marginTop: 2 },
 
   milestoneOverlay: { justifyContent: 'center', alignItems: 'center', backgroundColor: '#000000dd' },
-  milestoneInner: { alignItems: 'center', gap: 8, backgroundColor: '#1a0e00ee', paddingHorizontal: 44, paddingVertical: 32, borderRadius: 24, borderWidth: 1, borderColor: '#ffd70055' },
-  milestoneScoreText: { color: '#ffd700', fontSize: 72, fontWeight: 'bold', lineHeight: 76 },
-  milestoneTagline: { color: '#ffd700aa', fontSize: 13, fontWeight: '700', letterSpacing: 3 },
+  ring: { position: 'absolute', width: 220, height: 220, borderRadius: 110, borderWidth: 3 },
+  milestoneInner: { alignItems: 'center', gap: 6 },
+  milestoneLabel: { color: '#ffffffaa', fontSize: 12, fontWeight: '700', letterSpacing: 4 },
+  milestoneScoreText: { color: '#ffd700', fontSize: 96, fontWeight: 'bold', lineHeight: 100 },
+  milestoneTagline: { color: '#ffd700aa', fontSize: 15, fontWeight: '800', letterSpacing: 3, textAlign: 'center' },
 
   // ── Ready screen ──────────────────────────────────────────────────────────
   readyTitle:    { color: '#fff', fontSize: 28, fontWeight: 'bold', letterSpacing: 3, marginBottom: 10 },
   readySubtitle: { color: '#666', fontSize: 14, textAlign: 'center', paddingHorizontal: 36, marginBottom: 40 },
+  readyRules:    { alignSelf: 'stretch', marginHorizontal: 20, marginBottom: 20, gap: 10, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, borderColor: '#1f2a4a', backgroundColor: 'rgba(8,14,32,0.85)' },
+  readyRule:     { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  readyRuleIcon: { width: 26, height: 26 },
+  readyRuleText: { flex: 1, color: '#cfd8ee', fontSize: 13, lineHeight: 18 },
   readyBtn:          { backgroundColor: '#4D96FF', paddingHorizontal: 40, paddingVertical: 15, borderRadius: 14 },
   readyBtnText:      { color: '#fff', fontSize: 16, fontWeight: 'bold', letterSpacing: 1.5 },
   readyBackLink:     { marginTop: 20 },
   readyBackLinkText: { color: '#555', fontSize: 14 },
+  adShieldBtn:       { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 14, paddingHorizontal: 18, paddingVertical: 10, borderRadius: 12, borderWidth: 1, borderColor: '#FFD700' },
+  adShieldBtnDone:   { borderColor: '#00cc88', opacity: 0.85 },
+  adShieldText:      { color: '#FFD700', fontSize: 14, fontWeight: '700' },
+  adErrorText:       { color: '#ff6b6b', fontSize: 12, marginBottom: 10, textAlign: 'center', maxWidth: 280 },
+  continueOverlay:   { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(2,6,16,0.88)', justifyContent: 'center', alignItems: 'center', padding: 24 },
+  continueCard:      { backgroundColor: '#0d1426', borderRadius: 18, borderWidth: 1, borderColor: '#ff4444', padding: 22, alignItems: 'center', gap: 10, width: '100%', maxWidth: 340 },
+  continueTitle:     { color: '#fff', fontSize: 22, fontWeight: '800' },
+  continueBody:      { color: '#bbb', fontSize: 14, textAlign: 'center', marginBottom: 6 },
 
   // ── Pause ─────────────────────────────────────────────────────────────────
   pauseBtn:     { flexDirection: 'row', gap: 3, alignItems: 'center', padding: 6, marginRight: 4 },
   pauseIconBar: { width: 4, height: 14, backgroundColor: '#FFD700', borderRadius: 2 },
-  pauseOverlay: { backgroundColor: '#0a0a1a', justifyContent: 'flex-start', alignItems: 'center', paddingTop: 60, zIndex: 100, gap: 6 },
+  pauseOverlay: { backgroundColor: '#0a0a1a', justifyContent: 'center', alignItems: 'center', zIndex: 100, gap: 6 },
   pauseStopIt:  { width: 140, height: 140, marginBottom: 4 },
   pauseTitle:   { fontSize: 34, fontWeight: 'bold', letterSpacing: 5, marginBottom: 16 },
   resumeBtn:    { borderWidth: 2, paddingHorizontal: 40, paddingVertical: 14, borderRadius: 14 },

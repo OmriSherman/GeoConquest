@@ -17,5 +17,4 @@ export const DEV_UNLOCKED_ITEM_IDS = new Set([
   'upgrade_level_3',
   'upgrade_millionaire_skip',
   'upgrade_nightmare',
-  'upgrade_infinite_maps',
 ]);

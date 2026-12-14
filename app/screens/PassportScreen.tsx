@@ -23,24 +23,28 @@ import { useAlert } from '../context/AlertContext';
 import { useGame } from '../context/GameContext';
 import { fetchCountries } from '../lib/countryData';
 import { supabase } from '../lib/supabase';
-import { Country, LeaderboardEntry } from '../types';
+import { Country } from '../types';
 import { ACHIEVEMENTS_DATA } from '../lib/achievementsData';
-import { CUSTOM_AVATARS } from '../lib/avatarData';
+import { CUSTOM_AVATARS, FLAG_OPTIONS } from '../lib/avatarData';
+import { fetchMyStamps } from '../lib/stamps';
+import { ORDERED_WONDERS, fetchMyWonders } from '../lib/wonders';
 import GoldDisplay from '../components/GoldDisplay';
+import GoldCoinIcon from '../components/GoldCoinIcon';
 import WorldMapView from '../components/WorldMapView';
 import GoldShopScreen from './GoldShopScreen';
 import AvatarDisplay from '../components/AvatarDisplay';
-import ActivityTicker from '../components/ActivityTicker';
+import AchievementsScreen from './AchievementsScreen';
+import CollectionView from '../components/CollectionView';
+import WondersView, { WonderCarousel } from '../components/WondersView';
 import XpRingDisplay from '../components/XpRingDisplay';
-import { XpAmount } from '../components/XpIcon';
+import { compactNumber } from '../lib/weeklyChallenge';
+import { XpAmount, XpIcon } from '../components/XpIcon';
 import { getLevelInfo } from '../lib/xpSystem';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { STORE_URL } from '../lib/storeLinks';
 import { t, setLocale, getLocale, LOCALE_LABELS, SUPPORTED } from '../lib/i18n';
-import { DEV_MODE } from '../lib/devMode';
-let RevenueCatUI: any = null;
-try { RevenueCatUI = require('react-native-purchases-ui').default; } catch {}
+import DailyChallengeCard from '../components/DailyChallengeCard';
 
 const APP_VERSION = '1.2.4';
 
@@ -48,35 +52,25 @@ const WORLD_LAND_AREA = 150_000_000; // km²
 const TOTAL_QUESTS = ACHIEVEMENTS_DATA.length;
 const TOTAL_AVATARS = CUSTOM_AVATARS.length;
 
-export default function HomeScreen({ navigation }: any) {
-  const { profile, signOut, user, shareReferralLink } = useAuth();
-  const { ownedCountries } = useGame();
+type PassportTab = 'main' | 'quests' | 'collection' | 'wonders';
+const PASSPORT_TABS: PassportTab[] = ['main', 'quests', 'collection', 'wonders'];
+
+// One menu row: fixed-size icon slot so every label lines up.
+function MenuRow({ icon, label, value, color = '#fff', onPress }: { icon: React.ReactNode; label: string; value?: React.ReactNode; color?: string; onPress: () => void }) {
+  return (
+    <TouchableOpacity style={styles.menuItem} onPress={onPress} activeOpacity={0.7}>
+      <View style={styles.menuIconSlot}>{icon}</View>
+      <Text style={[styles.menuItemText, { color }]} numberOfLines={1}>{label}</Text>
+      {typeof value === 'string' ? <Text style={styles.menuLanguageValue}>{value}</Text> : value}
+    </TouchableOpacity>
+  );
+}
+
+export default function PassportScreen({ navigation, route }: any) {
+  const { profile, signOut, user, shareReferralLink, unlockedItems } = useAuth();
+  const { ownedCountries, goldBalance } = useGame();
   const { showAlert } = useAlert();
   const mapCaptureRef = useRef<any>(null);
-
-  async function handleDeleteAccount() {
-    setShowUserMenu(false);
-    showAlert({
-      title: t('home.deleteAccount'),
-      message: t('home.deleteBody'),
-      buttons: [
-        {
-          text: t('home.deleteForever'),
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              const { error } = await supabase.rpc('delete_account');
-              if (error) throw error;
-              await signOut();
-            } catch (err: any) {
-              showAlert({ title: t('common.error'), message: err.message ?? 'Failed to delete account.', buttons: [{ text: t('common.ok') }] });
-            }
-          },
-        },
-        { text: t('common.cancel'), style: 'cancel' },
-      ],
-    });
-  }
 
   async function handleShareMap() {
     if (!captureRef || !mapCaptureRef.current) return;
@@ -84,17 +78,18 @@ export default function HomeScreen({ navigation }: any) {
       const uri = await captureRef(mapCaptureRef, { format: 'png', quality: 0.92 });
       const isAvailable = Sharing ? await Sharing.isAvailableAsync() : false;
       if (!isAvailable) {
-        await Share.share({ message: `My GeoConquest empire: ${ownedCountries.length} countries! Can you beat me?` });
+        await Share.share({ message: t('share.empire', { n: ownedCountries.length }) });
         return;
       }
-      await Sharing?.shareAsync(uri, { mimeType: 'image/png', dialogTitle: 'Share Your Empire' });
+      await Sharing?.shareAsync(uri, { mimeType: 'image/png', dialogTitle: t('share.empireDialog') });
     } catch (e) {
       console.warn('Map share failed:', e);
     }
   }
 
   const [allCountries, setAllCountries] = useState<Country[]>([]);
-  const [topPlayers, setTopPlayers] = useState<LeaderboardEntry[]>([]);
+  const [tab, setTab] = useState<PassportTab>('main');
+  const [showAccomplishments, setShowAccomplishments] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [showLanguageMenu, setShowLanguageMenu] = useState(false);
   const [showGoldShop, setShowGoldShop] = useState(false);
@@ -103,6 +98,14 @@ export default function HomeScreen({ navigation }: any) {
   const [showOwnedList, setShowOwnedList] = useState(false);
   const [claimedCount, setClaimedCount] = useState(0);
   const [ownedAvatarCount, setOwnedAvatarCount] = useState(0);
+  const [stampCount, setStampCount] = useState(0);
+  const [wonderCount, setWonderCount] = useState(0);
+  // Refresh the slow counters whenever the Accomplishments popup opens.
+  useEffect(() => {
+    if (!showAccomplishments) return;
+    fetchMyStamps().then((x) => setStampCount(x.size)).catch(() => {});
+    fetchMyWonders().then((x) => setWonderCount(Object.values(x).filter((w) => w.completed).length)).catch(() => {});
+  }, [showAccomplishments]);
 
   const fetchCounts = React.useCallback(async () => {
     if (!user?.id) return;
@@ -207,52 +210,18 @@ export default function HomeScreen({ navigation }: any) {
     fetchCounts();
   }, [fetchCounts]);
 
+  useEffect(() => {
+    const target = ((route?.params?.tab as string) === 'stamps' ? 'collection' : route?.params?.tab) as PassportTab | undefined; // stamps now live in Collection
+    if (!target) return;
+    setTab(target);
+    navigation.setParams({ tab: undefined });
+  }, [route?.params?.tab]);
+
   useFocusEffect(
     React.useCallback(() => {
       fetchCounts();
     }, [fetchCounts])
   );
-
-  // Refresh mini-leaderboard whenever the current user's avatar changes
-  useEffect(() => {
-    loadTopPlayers();
-  }, [profile?.id, profile?.avatar_emoji, profile?.avatar_flag]);
-
-  async function loadTopPlayers() {
-    try {
-      let { data: profiles, error: profileErr } = await supabase
-        .from('profiles')
-        .select('id, username, avatar_emoji, avatar_flag, xp');
-
-      if (profileErr) {
-        const fallback = await supabase.from('profiles').select('id, username');
-        profiles = (fallback.data || []).map((p: any) => ({
-          ...p,
-          avatar_emoji: '🧑',
-          avatar_flag: '🏳️',
-          xp: 0,
-        }));
-      }
-      if (!profiles) return;
-
-      const leaderboard: LeaderboardEntry[] = profiles
-        .map((p) => {
-          return {
-            id: p.id,
-            username: p.username,
-            avatar_emoji: p.avatar_emoji || 'png_explorer_male',
-            avatar_flag: p.avatar_flag || '🏴‍☠️',
-            xp: p.xp ?? 0,
-          };
-        })
-        .sort((a, b) => b.xp - a.xp)
-        .slice(0, 3);
-
-      setTopPlayers(leaderboard);
-    } catch (err) {
-      console.warn('Failed to load leaderboard:', err);
-    }
-  }
 
   const totalArea = allCountries.reduce((sum, c) => sum + (c.area || 0), 0);
   const ownedArea = allCountries
@@ -263,30 +232,56 @@ export default function HomeScreen({ navigation }: any) {
 
   return (
     <View style={styles.container}>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        {/* ── Compact Header ──────────────────────────────────────────────── */}
-        <View style={styles.header}>
-          <TouchableOpacity onPress={() => setShowUserMenu(true)} style={styles.userRow}>
-            {(() => {
-              const { level, xpIntoLevel, xpForNextLevel } = getLevelInfo(profile?.xp ?? 0);
-              return <XpRingDisplay level={level} xpCurrent={xpIntoLevel} xpMax={xpForNextLevel} size={38} isPremium={!!profile?.is_conquerer} />;
-            })()}
-            <Text style={styles.username} numberOfLines={1}>
-              {profile?.username ?? 'Explorer'}
-            </Text>
-            <AvatarDisplay
-              avatarId={profile?.avatar_emoji ?? 'png_explorer_male'}
-              avatarFlag={profile?.avatar_flag ?? undefined}
-              size={32}
-              isConqueror={profile?.is_conquerer}
-            />
-          </TouchableOpacity>
-          <TouchableOpacity onPress={() => setShowGoldShop(true)}>
-            <GoldDisplay />
-          </TouchableOpacity>
-        </View>
+      {/* ── Passport ID header ─────────────────────────────────────────── */}
+      {/* Banner on every tab so the layout doesn't jump; avatar and XP ring share one size. */}
+      <TouchableOpacity onPress={() => setShowUserMenu(true)} activeOpacity={0.9} style={styles.banner}>
+        {(() => {
+          const { level, xpIntoLevel, xpForNextLevel } = getLevelInfo(profile?.xp ?? 0);
+          return (
+            <>
+              <AvatarDisplay
+                avatarId={profile?.avatar_emoji ?? 'png_explorer_male'}
+                avatarFlag={profile?.avatar_flag ?? undefined}
+                size={56}
+                isConqueror={profile?.is_conquerer}
+              />
+              {/* Name gets the whole middle column; level lives in the ring, gold/XP sit under the name. */}
+              <View style={{ flex: 1, gap: 6 }}>
+                <Text style={styles.bannerName} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{profile?.username ?? 'Explorer'}</Text>
+                <View style={styles.bannerPills}>
+                <TouchableOpacity onPress={() => setShowGoldShop(true)}>
+                  <GoldDisplay compact />
+                </TouchableOpacity>
+                <View style={styles.xpPill}>
+                  <View style={styles.xpIconBox}><XpIcon size={13} /></View>
+                  <Text style={styles.xpPillText}>{compactNumber(profile?.xp ?? 0)}</Text>
+                </View>
+                </View>
+              </View>
+              <XpRingDisplay level={level} xpCurrent={xpIntoLevel} xpMax={xpForNextLevel} size={56} isPremium={!!profile?.is_conquerer} />
+            </>
+          );
+        })()}
+      </TouchableOpacity>
 
+      {/* ── Sub-tabs ───────────────────────────────────────────────────── */}
+      <View style={styles.subTabBar}>
+        {PASSPORT_TABS.map((k) => (
+          <TouchableOpacity key={k} style={[styles.subTab, tab === k && styles.subTabActive]} onPress={() => setTab(k)}>
+            <Text style={[styles.subTabText, tab === k && styles.subTabTextActive]} numberOfLines={1} adjustsFontSizeToFit>
+              {t('passport.' + k)}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+
+      {tab === 'quests' && <AchievementsScreen />}
+      {tab === 'wonders' && <WondersView />}
+      {tab === 'collection' && <CollectionView />}
+      {tab === 'main' && (
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         {/* World Map */}
+        <WonderCarousel map={(
         <ViewShot ref={mapCaptureRef} style={styles.mapSection}>
           <View style={styles.mapHeader}>
             <Text style={styles.sectionTitle}>{t('home.empire')}</Text>
@@ -308,97 +303,75 @@ export default function HomeScreen({ navigation }: any) {
           </View>
           <WorldMapView ownedCountries={ownedCountries} height={260} showNames={showMapNames} resetKey={mapResetKey} />
         </ViewShot>
+        )} />
 
-        {/* Progress bar */}
-        <View style={styles.progressSection}>
-          <Text style={styles.progressLabel}>{t('home.worldProgress')}</Text>
-          <View style={styles.progressBar}>
-            <View style={[styles.progressFill, { width: `${progressPct}%` as any }]} />
-          </View>
-          <Text style={styles.progressText}>{t('home.earthArea', { pct: progressPct })}</Text>
-        </View>
+        <DailyChallengeCard />
 
-        {/* Stats row */}
-        <View style={styles.statsRow}>
-          <TouchableOpacity style={styles.statCard} onPress={() => setShowOwnedList(true)}>
-            <Text style={styles.statValueSmall} numberOfLines={1} adjustsFontSizeToFit>
-              {ownedCountries.length} / {allCountries.length}
-            </Text>
-            <Text style={styles.statLabel}>{t('home.countries')}</Text>
-          </TouchableOpacity>
-          <View style={styles.statCard}>
-            <Text style={styles.statValueSmall} numberOfLines={1} adjustsFontSizeToFit>
-              {ownedArea > 0 ? `${(ownedArea / 1e6).toFixed(1)}M` : '0'} / {totalArea > 0 ? `${(totalArea / 1e6).toFixed(1)}M` : '0'}
-            </Text>
-            <Text style={styles.statLabel}>km²</Text>
-          </View>
-        </View>
-
-        {/* Quests + Avatars + Quizzes row */}
-        <View style={styles.statsRow}>
-          <View style={styles.statCard}>
-            <Text style={styles.statValueSmall} numberOfLines={1} adjustsFontSizeToFit>
-              {claimedCount} / {TOTAL_QUESTS}
-            </Text>
-            <Text style={styles.statLabel}>{t('home.questsDone')}</Text>
-          </View>
-          <View style={styles.statCard}>
-            <Text style={styles.statValueSmall} numberOfLines={1} adjustsFontSizeToFit>
-              {ownedAvatarCount} / {TOTAL_AVATARS}
-            </Text>
-            <Text style={styles.statLabel}>{t('home.avatarsOwned')}</Text>
-          </View>
-          <View style={styles.statCard}>
-            <Text style={styles.statValueSmall} numberOfLines={1} adjustsFontSizeToFit>
-              {profile?.quiz_count ?? 0}
-            </Text>
-            <Text style={styles.statLabel}>{t('home.quizzesDone')}</Text>
-          </View>
-        </View>
-
-        {/* Invite Friends */}
-        <TouchableOpacity style={styles.inviteButton} onPress={shareReferralLink}>
-          <Text style={styles.inviteText}>{t('home.invite')}</Text>
+        <TouchableOpacity style={styles.accBtn} onPress={() => setShowAccomplishments(true)}>
+          <Ionicons name="trophy-outline" size={20} color="#FFD700" />
+          <Text style={styles.accText}>{t('home.accomplishments')}</Text>
         </TouchableOpacity>
-
-        {/* Activity Ticker */}
-        <ActivityTicker />
-
-        {/* Mini Leaderboard */}
-        <View style={styles.leaderboardSection}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <Image source={require('../../assets/avatars/trophy.png')} style={{ width: 18, height: 18 }} resizeMode="contain" />
-            <Text style={styles.sectionTitle}>{t('home.topExplorers')}</Text>
-          </View>
-          {topPlayers.length === 0 ? (
-            <Text style={styles.emptyText}>{t('home.loadingRankings')}</Text>
-          ) : (
-            topPlayers.map((entry, index) => {
-              const isMe = entry.id === user?.id;
-              const rankImage = index === 0
-                ? require('../../assets/avatars/gold_medal.png')
-                : index === 1
-                ? require('../../assets/avatars/silver_medal.png')
-                : require('../../assets/avatars/bronze_medal.png');
-              return (
-                <View key={entry.id} style={[styles.leaderRow, isMe && styles.leaderRowMe]}>
-                  <Image source={rankImage} style={[styles.leaderRank, { width: 22, height: 22 }]} resizeMode="contain" />
-                  <AvatarDisplay avatarId={entry.avatar_emoji} avatarFlag={entry.avatar_flag} size={30} />
-                  <Text style={[styles.leaderName, isMe && styles.leaderNameMe]} numberOfLines={1}>
-                    {entry.username}{isMe ? t('home.you') : ''}
-                  </Text>
-                  <XpAmount amount={entry.xp.toLocaleString()} iconSize={13} textStyle={[styles.leaderPct, styles.leaderPctTop]} />
-                </View>
-              );
-            })
-          )}
-        </View>
-
-        <View style={styles.poweredByRow}>
-          <Text style={styles.poweredByText}>Powered by BigBrainGlob</Text>
-          <Image source={require('../../assets/bbg_logo.png')} style={styles.poweredByLogo} resizeMode="contain" />
-        </View>
       </ScrollView>
+      )}
+
+      <Modal visible={showAccomplishments} transparent animationType="fade" onRequestClose={() => setShowAccomplishments(false)}>
+        <TouchableOpacity style={styles.menuOverlay} activeOpacity={1} onPress={() => setShowAccomplishments(false)}>
+          <View style={[styles.menuContent, { gap: 12, padding: 16, maxHeight: '85%' }]}>
+            <Text style={styles.accTitle}>{t('home.accomplishments')}</Text>
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 12 }}>
+              <Text style={styles.accHead}>{t('home.worldProgress')}</Text>
+              <View style={styles.progressSection}>
+                <View style={styles.progressBar}>
+                  <View style={[styles.progressFill, { width: `${progressPct}%` as any }]} />
+                </View>
+                <Text style={styles.progressText}>{t('home.earthArea', { pct: progressPct })}</Text>
+              </View>
+              <View style={styles.statsRow}>
+                <TouchableOpacity style={styles.statCard} onPress={() => setShowOwnedList(true)}>
+                  <Text style={styles.statValueSmall} numberOfLines={1} adjustsFontSizeToFit>{ownedCountries.length} / {allCountries.length}</Text>
+                  <Text style={styles.statLabel}>{t('home.countries')}</Text>
+                </TouchableOpacity>
+                <View style={styles.statCard}>
+                  <Text style={styles.statValueSmall} numberOfLines={1} adjustsFontSizeToFit>
+                    {ownedArea > 0 ? `${(ownedArea / 1e6).toFixed(1)}M` : '0'} / {totalArea > 0 ? `${(totalArea / 1e6).toFixed(1)}M` : '0'}
+                  </Text>
+                  <Text style={styles.statLabel}>km²</Text>
+                </View>
+              </View>
+
+              <Text style={styles.accHead}>{t('home.collections')}</Text>
+              {(() => {
+                const ownsAvatar = (x: (typeof CUSTOM_AVATARS)[number]) => (!x.isPremium && !x.questOnly) || unlockedItems.has(x.key);
+                const shopFlags = FLAG_OPTIONS.filter((f) => !f.questOnly);
+                const ownsFlag = (f: (typeof FLAG_OPTIONS)[number]) => (f.category !== 'country' && !f.isPremium) || unlockedItems.has(f.emoji) || profile?.avatar_flag === f.emoji;
+                const rows: [string, number, number][] = [
+                  [t('home.questsDone'), claimedCount, TOTAL_QUESTS],
+                  [t('home.avatarsOwned'), CUSTOM_AVATARS.filter(ownsAvatar).length, CUSTOM_AVATARS.length],
+                  [t('collection.flags'), shopFlags.filter(ownsFlag).length, shopFlags.length],
+                  [t('passport.stamps'), stampCount, allCountries.length],
+                  [t('passport.wonders'), wonderCount, ORDERED_WONDERS.length],
+                ];
+                return rows.map(([label, a, b]) => {
+                  const pct = b > 0 ? Math.min(100, Math.round((a / b) * 100)) : 0;
+                  return (
+                    <View key={label} style={styles.accRow}>
+                      <View style={styles.accRowTop}>
+                        <Text style={styles.accLabel}>{label}</Text>
+                        <Text style={styles.accVal}>{a} / {b} · {pct}%</Text>
+                      </View>
+                      <View style={styles.progressBar}><View style={[styles.progressFill, { width: `${pct}%` as any }]} /></View>
+                    </View>
+                  );
+                });
+              })()}
+              <View style={styles.accRowTop}>
+                <Text style={styles.accLabel}>{t('home.quizzesDone')}</Text>
+                <Text style={styles.accVal}>{profile?.quiz_count ?? 0}</Text>
+              </View>
+            </ScrollView>
+              </View>
+        </TouchableOpacity>
+      </Modal>
 
       {/* User Menu Modal */}
       <Modal visible={showUserMenu} transparent animationType="fade" onRequestClose={() => setShowUserMenu(false)}>
@@ -408,77 +381,65 @@ export default function HomeScreen({ navigation }: any) {
               <AvatarDisplay
                 avatarId={profile?.avatar_emoji ?? 'png_explorer_male'}
                 avatarFlag={profile?.avatar_flag ?? undefined}
-                size={44}
+                size={48}
               />
-              <Text style={styles.menuUsername}>{profile?.username ?? 'Explorer'}</Text>
-              <Text style={styles.menuEmail}>{user?.email ?? ''}</Text>
-              {(() => {
-                const { level, xpIntoLevel, xpForNextLevel } = getLevelInfo(profile?.xp ?? 0);
-                const pct = Math.min((xpIntoLevel / xpForNextLevel) * 100, 100);
-                return (
-                  <View style={styles.menuXpSection}>
-                    <Text style={styles.menuLevel}>{t('home.level', { n: level })}</Text>
-                    <View style={styles.menuXpBar}>
-                      <View style={[styles.menuXpFill, { width: `${pct}%` as any, backgroundColor: profile?.is_conquerer ? '#a78bfa' : '#FFD700' }]} />
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={styles.menuUsername} numberOfLines={1}>{profile?.username ?? 'Explorer'}</Text>
+                {!!user?.email && <Text style={styles.menuEmail} numberOfLines={1}>{user.email}</Text>}
+                {(() => {
+                  const { level, xpIntoLevel, xpForNextLevel } = getLevelInfo(profile?.xp ?? 0);
+                  const pct = Math.min((xpIntoLevel / xpForNextLevel) * 100, 100);
+                  return (
+                    <>
+                    <View style={styles.menuXpSection}>
+                      <Text style={styles.menuLevel}>{t('home.level', { n: level })}</Text>
+                      <View style={styles.menuXpBar}>
+                        <View style={[styles.menuXpFill, { width: `${pct}%` as any, backgroundColor: profile?.is_conquerer ? '#a78bfa' : '#FFD700' }]} />
+                      </View>
+                      <XpAmount amount={`${xpIntoLevel} / ${xpForNextLevel}`} iconSize={12} textStyle={styles.menuXpText} />
                     </View>
-                    <XpAmount amount={`${xpIntoLevel} / ${xpForNextLevel}`} iconSize={13} textStyle={styles.menuXpText} />
-                  </View>
-                );
-              })()}
+                    <View style={styles.menuStats}>
+                      <View style={styles.menuStat}><GoldCoinIcon size={14} /><Text style={styles.menuStatGold}>{compactNumber(goldBalance)}</Text></View>
+                      <View style={styles.menuStat}><XpIcon size={14} /><Text style={styles.menuStatXp}>{compactNumber(profile?.xp ?? 0)}</Text></View>
+                    </View>
+                    </>
+                  );
+                })()}
+              </View>
             </View>
             <View style={styles.menuDivider} />
-            {!profile?.is_conquerer ? (
-              <>
-                <TouchableOpacity
-                  style={styles.menuItem}
-                  onPress={() => { setShowUserMenu(false); navigation.getParent()?.navigate('Premium'); }}
-                >
-                  <View style={{ width: 72, alignItems: 'center' }}>
-                    <Image source={require('../../assets/avatars/conqueror.png')} style={{ width: 72, height: 72, marginVertical: -27 }} resizeMode="contain" />
-                  </View>
-                  <Text style={[styles.menuItemText, { color: '#9B59B6' }]}>{t('home.becomeConqueror')}</Text>
-                </TouchableOpacity>
-                <View style={styles.menuDivider} />
-              </>
-            ) : (
-              <>
-                <TouchableOpacity
-                  style={styles.menuItem}
-                  onPress={() => {
-                    setShowUserMenu(false);
-                    if (DEV_MODE) navigation.getParent()?.navigate('Premium');
-                    else RevenueCatUI?.presentCustomerCenter?.();
-                  }}
-                >
-                  <View style={{ width: 72, alignItems: 'center' }}>
-                    <Image source={require('../../assets/avatars/settings_wheel.png')} style={{ width: 32, height: 32 }} resizeMode="contain" />
-                  </View>
-                  <Text style={[styles.menuItemText, { color: '#9B59B6' }]}>{t('home.manageSubscription')}</Text>
-                </TouchableOpacity>
-                <View style={styles.menuDivider} />
-              </>
+            {!profile?.is_conquerer && (
+              <MenuRow
+                icon={<Image source={require('../../assets/avatars/conqueror.png')} style={{ width: 40, height: 40 }} resizeMode="contain" />}
+                label={t('home.becomeConqueror')}
+                color="#b57edc"
+                onPress={() => { setShowUserMenu(false); navigation.getParent()?.navigate('Premium'); }}
+              />
             )}
-            <TouchableOpacity style={styles.menuItem} onPress={() => { setShowUserMenu(false); setShowLanguageMenu(true); }}>
-              <View style={{ width: 72, alignItems: 'center' }}>
-                <Image source={require('../../assets/avatars/language_translation.png')} style={{ width: 34, height: 34 }} resizeMode="contain" />
-              </View>
-              <Text style={styles.menuItemText}>{t('menu.language')}</Text>
-              <Text style={styles.menuLanguageValue}>{LOCALE_LABELS[getLocale()]}</Text>
-            </TouchableOpacity>
+            <MenuRow
+              icon={<Ionicons name="person-add-outline" size={22} color="#FFD700" />}
+              label={t('menu.invite')}
+              value={<View style={styles.inviteBonus}><GoldCoinIcon size={13} /><Text style={styles.inviteBonusText}>+1,500</Text></View>}
+              onPress={() => { setShowUserMenu(false); shareReferralLink(); }}
+            />
+            <MenuRow
+              icon={<Image source={require('../../assets/avatars/language_translation.png')} style={{ width: 24, height: 24 }} resizeMode="contain" />}
+              label={t('menu.language')}
+              value={LOCALE_LABELS[getLocale()]}
+              onPress={() => { setShowUserMenu(false); setShowLanguageMenu(true); }}
+            />
+            <MenuRow
+              icon={<Ionicons name="settings-outline" size={22} color="#FFD700" />}
+              label={t('settings.title')}
+              onPress={() => { setShowUserMenu(false); navigation.getParent()?.navigate('Settings'); }}
+            />
             <View style={styles.menuDivider} />
-            <TouchableOpacity style={styles.menuItem} onPress={() => { setShowUserMenu(false); signOut(); }}>
-              <View style={{ width: 72, alignItems: 'center' }}>
-                <Image source={require('../../assets/avatars/eyes.png')} style={{ width: 58, height: 58, marginVertical: -20 }} resizeMode="contain" />
-              </View>
-              <Text style={styles.menuItemText}>{t('menu.signOut')}</Text>
-            </TouchableOpacity>
-            <View style={styles.menuDivider} />
-            <TouchableOpacity style={styles.menuItem} onPress={handleDeleteAccount}>
-              <View style={{ width: 72, alignItems: 'center' }}>
-                <Image source={require('../../assets/avatars/skull.png')} style={{ width: 52, height: 52, marginVertical: -14 }} resizeMode="contain" />
-              </View>
-              <Text style={[styles.menuItemText, { color: '#ff4444' }]}>{t('menu.deleteAccount')}</Text>
-            </TouchableOpacity>
+            <MenuRow
+              icon={<Image source={require('../../assets/avatars/eyes.png')} style={{ width: 34, height: 34 }} resizeMode="contain" />}
+              label={t('menu.signOut')}
+              color="#bbb"
+              onPress={() => { setShowUserMenu(false); signOut(); }}
+            />
           </View>
         </TouchableOpacity>
       </Modal>
@@ -514,7 +475,7 @@ export default function HomeScreen({ navigation }: any) {
           <TouchableOpacity style={styles.closeGoldShop} onPress={() => setShowGoldShop(false)}>
             <Text style={styles.closeGoldShopText}>{t('home.closeGoldShop')}</Text>
           </TouchableOpacity>
-          <GoldShopScreen />
+          <GoldShopScreen onClose={() => setShowGoldShop(false)} />
         </View>
       </Modal>
 
@@ -557,6 +518,20 @@ export default function HomeScreen({ navigation }: any) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#0a0a1a' },
   content: { padding: 12, gap: 14, paddingBottom: 30 },
+  bannerPills: { flexDirection: 'row', gap: 6 },
+  xpPill: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#1a1a2e', borderRadius: 10, borderWidth: 1, borderColor: '#2a2a4e', overflow: 'hidden' },
+  xpIconBox: { width: 32, height: 32, backgroundColor: '#0a0a2a', alignItems: 'center', justifyContent: 'center' },
+  xpPillText: { color: '#fff', fontSize: 13, fontWeight: '700', paddingHorizontal: 10 },
+  banner: { marginTop: 48, marginHorizontal: 12, borderRadius: 18, backgroundColor: '#1a1a2e', borderWidth: 1, borderColor: '#2a2a4e', flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10 },
+  bannerName: { color: '#fff', fontSize: 20, fontWeight: '800', textShadowColor: 'rgba(0,0,0,0.8)', textShadowRadius: 4 },
+  subTabBar: { flexDirection: 'row', gap: 6, paddingHorizontal: 12, paddingTop: 12, paddingBottom: 4 },
+  subTab: { flex: 1, paddingVertical: 8, paddingHorizontal: 4, borderRadius: 10, backgroundColor: '#1a1a2e', borderWidth: 1, borderColor: '#2a2a4e', alignItems: 'center' },
+  subTabActive: { backgroundColor: '#2a2410', borderColor: '#FFD700' },
+  subTabText: { color: '#888', fontSize: 12, fontWeight: '600' },
+  subTabTextActive: { color: '#FFD700' },
+  stub: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8 },
+  stubTitle: { color: '#fff', fontSize: 20, fontWeight: '700' },
+  stubText: { color: '#888', fontSize: 14 },
 
   // Compact header: avatar + name + country on left, gold on right
   header: {
@@ -564,6 +539,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     marginTop: 48,
+    paddingHorizontal: 12,
   },
   userRow: {
     flexDirection: 'row',
@@ -594,6 +570,7 @@ const styles = StyleSheet.create({
   },
   sectionTitle: { color: '#fff', fontSize: 16, fontWeight: '600', paddingHorizontal: 4 },
   mapHeader: {
+    minHeight: 28,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -601,6 +578,14 @@ const styles = StyleSheet.create({
   mapToggleIcon: {
     paddingHorizontal: 4,
   },
+  accBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 12, borderRadius: 14, backgroundColor: '#1a1a2e', borderWidth: 1, borderColor: '#2a2a4e' },
+  accText: { color: '#FFD700', fontSize: 15, fontWeight: '700' },
+  accHead: { textAlign: 'center', color: '#FFD700', fontSize: 13, fontWeight: '800', textTransform: 'uppercase' },
+  accRow: { gap: 4 },
+  accRowTop: { flexDirection: 'row', justifyContent: 'space-between' },
+  accLabel: { color: '#ddd', fontSize: 14, fontWeight: '600' },
+  accVal: { color: '#fff', fontSize: 14, fontWeight: '700' },
+  accTitle: { color: '#fff', fontSize: 18, fontWeight: '800', textAlign: 'center' },
   statsRow: { flexDirection: 'row', gap: 12 },
   statCard: {
     flex: 1,
@@ -652,25 +637,33 @@ const styles = StyleSheet.create({
   menuContent: {
     backgroundColor: '#1a1a2e',
     borderRadius: 16,
-    padding: 20,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
     borderWidth: 1,
     borderColor: '#2a2a4e',
-    gap: 12,
+    gap: 2,
   },
-  menuHeader: { alignItems: 'center', gap: 6 },
+  menuHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingBottom: 10 },
   menuUsername: { color: '#fff', fontSize: 17, fontWeight: 'bold' },
   menuEmail: { color: '#888', fontSize: 12 },
   menuCountry: { color: '#FFD700', fontSize: 12 },
-  menuXpSection: { alignItems: 'center', gap: 4, width: '100%', marginTop: 4 },
+  menuXpSection: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
   menuLevel: { color: '#FFD700', fontSize: 13, fontWeight: '600' },
-  menuXpBar: { height: 4, backgroundColor: '#2a2a4e', borderRadius: 2, overflow: 'hidden', width: '80%' },
+  menuXpBar: { flex: 1, height: 4, backgroundColor: '#2a2a4e', borderRadius: 2, overflow: 'hidden' },
   menuXpFill: { height: '100%', borderRadius: 2 },
   menuXpText: { color: '#888', fontSize: 11 },
-  menuDivider: { height: 1, backgroundColor: '#2a2a4e' },
-  menuItem: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 },
+  menuStats: { flexDirection: 'row', gap: 14, marginTop: 4 },
+  menuStat: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  menuStatGold: { color: '#FFD700', fontSize: 13, fontWeight: '700' },
+  menuStatXp: { color: '#fff', fontSize: 13, fontWeight: '700' },
+  menuDivider: { height: 1, backgroundColor: '#2a2a4e', marginVertical: 6 },
+  menuItem: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 46 },
+  menuIconSlot: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
   menuItemIcon: { fontSize: 18 },
-  menuItemText: { color: '#ff6b6b', fontSize: 15, fontWeight: '500' },
-  menuLanguageValue: { color: '#888', fontSize: 13, marginLeft: 'auto' },
+  menuItemText: { flex: 1, fontSize: 15, fontWeight: '600' },
+  menuLanguageValue: { color: '#888', fontSize: 13 },
+  inviteBonus: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#2a2a10', borderRadius: 8, paddingHorizontal: 7, paddingVertical: 3 },
+  inviteBonusText: { color: '#FFD700', fontSize: 12, fontWeight: '700' },
   languageTitle: { color: '#fff', fontSize: 16, fontWeight: 'bold', textAlign: 'center' },
   languageRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 12, paddingHorizontal: 4 },
   languageRowText: { color: '#ddd', fontSize: 16 },

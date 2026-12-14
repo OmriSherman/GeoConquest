@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import {
   Dimensions,
   Image,
+  Linking,
   ScrollView,
   StyleSheet,
   Text,
@@ -14,6 +15,7 @@ import { useGame } from '../context/GameContext';
 import { t } from '../lib/i18n';
 import { useAuth } from '../context/AuthContext';
 import { useAlert } from '../context/AlertContext';
+import { TERMS_URL, PRIVACY_URL } from '../lib/storeLinks';
 import { ENTITLEMENT_ID, Purchases, restorePurchases } from '../lib/revenueCat';
 
 const { width: SCREEN_W } = Dimensions.get('window');
@@ -56,30 +58,31 @@ function getFeatures() {
 function getCompareRows(): Array<{ label: string; free: string | boolean; pro: string | boolean }> {
   return [
     { label: t('premium.compare1'), free: '1×', pro: '3×' },
-    { label: t('premium.dailyChestLevelUp'), free: '4 days', pro: '2 days' },
+    { label: t('premium.dailyChestsPerDay'), free: '1', pro: '2' }, // Conquerors also get the Conqueror mission's chest
     { label: t('premium.compare2'), free: '1×', pro: '3×' },
     { label: t('premium.compare3'), free: false, pro: true },
     { label: t('premium.compare4'), free: false, pro: true },
     { label: t('premium.compare5'), free: false, pro: true },
     { label: t('premium.compare6'), free: '1×', pro: '2×' },
-    { label: t('premium.compare7'), free: false, pro: true },
+    { label: t('premium.compareDc'), free: t('premium.oncePerWeek'), pro: t('premium.everyDay') },
+    { label: t('quiz.remix'), free: false, pro: true },
     { label: t('premium.compare8'), free: t('premium.flagOnly'), pro: t('premium.allQuizzes') },
   ];
 }
 
 const TESTIMONIALS = [
   {
-    text: 'Went from rank #847 to top 50 in a month. The 2× gold boost is genuinely game-changing.',
+    textKey: 'premium.review1',
     name: 'AtlasHunter_92',
     stars: 5,
   },
   {
-    text: "The double tickets stack up fast. I now own 80+ countries and I'm not stopping.",
+    textKey: 'premium.review2',
     name: 'MapMaster_Pro',
     stars: 5,
   },
   {
-    text: 'Conqueror avatars are incredible. Worth it for the exclusives alone — I get compliments every match.',
+    textKey: 'premium.review3',
     name: 'GeoConqueror',
     stars: 5,
   },
@@ -103,14 +106,14 @@ export default function PremiumScreen({ navigation }: { navigation?: any }) {
   const insets = useSafeAreaInsets();
   const countdown = useCountdown(3 * 3600 + 47 * 60 + 22);
 
-  const [plan, setPlan] = useState<'unlimited' | 'monthly'>('unlimited');
+  const [plan, setPlan] = useState<'yearly' | 'weekly'>('yearly');
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const [purchasing, setPurchasing] = useState(false);
 
   // RevenueCat packages keyed by plan
-  const [rcPackages, setRcPackages] = useState<{ unlimited: any | null; monthly: any | null }>({
-    unlimited: null,
-    monthly: null,
+  const [rcPackages, setRcPackages] = useState<{ yearly: any | null; weekly: any | null }>({
+    yearly: null,
+    weekly: null,
   });
 
   useEffect(() => {
@@ -118,26 +121,25 @@ export default function PremiumScreen({ navigation }: { navigation?: any }) {
       try {
         const offerings = await Purchases.getOfferings();
         const pkgs = offerings.current?.availablePackages ?? [];
-        const lifetime = pkgs.find((p: any) => p.product?.identifier?.includes('lifetime'));
-        const monthly = pkgs.find((p: any) =>
-          p.product?.identifier?.includes('monthly') || p.packageType === 'MONTHLY'
-        );
-        setRcPackages({ unlimited: lifetime ?? null, monthly: monthly ?? null });
+        const id = (p: any) => String(p.product?.identifier ?? '').toLowerCase();
+        const yearly = pkgs.find((p: any) => p.packageType === 'ANNUAL' || /year|annual/.test(id(p)));
+        const weekly = pkgs.find((p: any) => p.packageType === 'WEEKLY' || /week/.test(id(p)));
+        setRcPackages({ yearly: yearly ?? null, weekly: weekly ?? null });
       } catch (err) {
         console.warn('[RevenueCat] Failed to fetch offerings:', err);
       }
     })();
   }, []);
 
-  function planFromProductId(productId: string): 'unlimited' | 'yearly' | 'monthly' {
+  function planFromProductId(productId: string): 'unlimited' | 'monthly' {
     if (productId.includes('lifetime')) return 'unlimited';
-    if (productId.includes('year') || productId.includes('annual')) return 'yearly';
+    // ponytail: every subscription (weekly/yearly) is stored as plan 'monthly' in the DB; only lifetime differs
     return 'monthly';
   }
 
   // Live prices from RevenueCat, fallback to display strings
-  const lifetimePrice = rcPackages.unlimited?.product?.priceString ?? '$39.99';
-  const monthlyPrice = rcPackages.monthly?.product?.priceString ?? '$4.99';
+  const yearlyPrice = rcPackages.yearly?.product?.priceString ?? '$44.99';
+  const weeklyPrice = rcPackages.weekly?.product?.priceString ?? '$1.49';
 
   const countriesOwned = ownedCountries.length;
   const hookStat =
@@ -150,7 +152,7 @@ export default function PremiumScreen({ navigation }: { navigation?: any }) {
   async function handlePurchase() {
     if (purchasing || profile?.is_conquerer) return;
 
-    const pkg = plan === 'unlimited' ? rcPackages.unlimited : rcPackages.monthly;
+    const pkg = plan === 'yearly' ? rcPackages.yearly : rcPackages.weekly;
     if (!pkg) {
       showAlert({
         title: t('premium.plansLoading'),
@@ -192,7 +194,7 @@ export default function PremiumScreen({ navigation }: { navigation?: any }) {
                 <Text style={{ color: '#ddd', fontSize: 16, fontWeight: '600' }}>- 10</Text>
                 <Image source={require('../../assets/avatars/raffle_ticket.png')} style={{ width: 18, height: 18 }} resizeMode="contain" />
               </View>
-              <Text style={{ color: '#ddd', fontSize: 16, fontWeight: '600' }}>- 3 Mythic Chests</Text>
+              <Text style={{ color: '#ddd', fontSize: 16, fontWeight: '600' }}>{t('premium.mythicChestsLine')}</Text>
             </View>
           </View>
         ) : (
@@ -273,9 +275,9 @@ export default function PremiumScreen({ navigation }: { navigation?: any }) {
           <View style={styles.heroOffer}>
             <Image source={require('../../assets/avatars/mythic_closed.png')} style={styles.heroOfferChest} resizeMode="contain" />
             <View style={styles.heroOfferCopy}>
-              <Text style={styles.heroOfferKicker}>{plan === 'unlimited' ? 'THE COMPLETE CONQUEROR PATH' : 'KEEP YOUR MOMENTUM'}</Text>
-              <Text style={styles.heroOfferTitle}>{plan === 'unlimited' ? 'Own the advantage for life' : 'Power up every month'}</Text>
-              <Text style={styles.heroOfferSub}>{plan === 'unlimited' ? '10 tickets + 3 Mythic Chests included.' : '1 Mythic Chest every month, plus every core boost.'}</Text>
+              <Text style={styles.heroOfferKicker}>{plan === 'yearly' ? 'BEST VALUE' : 'KEEP YOUR MOMENTUM'}</Text>
+              <Text style={styles.heroOfferTitle}>{plan === 'yearly' ? 'Save more every year' : 'Power up every week'}</Text>
+              <Text style={styles.heroOfferSub}>{'1 Mythic Chest every month, plus every core boost.'}</Text>
             </View>
             <Ionicons name="sparkles" size={18} color="#f6d365" />
           </View>
@@ -339,52 +341,50 @@ export default function PremiumScreen({ navigation }: { navigation?: any }) {
         {/* ── Pricing ────────────────────────────────────────────────────── */}
         <Text style={styles.sectionTitle}>{t('premium.sectionChoosePlan')}</Text>
         <View style={styles.pricingRow}>
-          {/* Lifetime */}
+          {/* Yearly */}
           <TouchableOpacity
-            style={[styles.priceCard, plan === 'unlimited' && styles.priceCardSelected]}
-            onPress={() => setPlan('unlimited')}
+            style={[styles.priceCard, plan === 'yearly' && styles.priceCardSelected]}
+            onPress={() => setPlan('yearly')}
             activeOpacity={0.85}
           >
             <View style={styles.popularBadge}>
-              <Text style={styles.popularText}>{t('premium.mostPopular')}</Text>
+              <Text style={styles.popularText}>{t('premium.bestDeal')}</Text>
             </View>
-            {plan === 'unlimited' && <View style={styles.selectedMark}><Ionicons name="checkmark" size={12} color="#20112f" /></View>}
-            <Text style={styles.planName}>{t('premium.lifetime')}</Text>
+            {plan === 'yearly' && <View style={styles.selectedMark}><Ionicons name="checkmark" size={12} color="#20112f" /></View>}
+            <Text style={styles.planName}>{t('premium.yearly')}</Text>
             <Text style={styles.planPrice}>
-              {lifetimePrice}<Text style={styles.planPer}> {t('premium.once')}</Text>
+              {yearlyPrice}<Text style={styles.planPer}>{t('premium.yearlyPer')}</Text>
             </Text>
-            <Text style={styles.planBreakdown}>{t('premium.lifetimeBreakdown')} · +3 Mythic Chests</Text>
-            <View style={styles.savingBadge}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                <Text style={styles.savingText}>+10</Text>
-                <Image source={require('../../assets/avatars/raffle_ticket.png')} style={{ width: 14, height: 14 }} resizeMode="contain" />
-                <Text style={styles.savingText}>+3 Mythic</Text>
-              </View>
-            </View>
+            <Text style={styles.planBreakdown}>{t('premium.cancelAnytime')} · 1 Mythic Chest monthly</Text>
           </TouchableOpacity>
 
-          {/* Monthly */}
+          {/* Weekly */}
           <TouchableOpacity
-            style={[styles.priceCard, plan === 'monthly' && styles.priceCardSelected, styles.priceCardMonthly]}
-            onPress={() => setPlan('monthly')}
+            style={[styles.priceCard, plan === 'weekly' && styles.priceCardSelected, styles.priceCardMonthly]}
+            onPress={() => setPlan('weekly')}
             activeOpacity={0.85}
           >
-            {plan === 'monthly' && <View style={styles.selectedMark}><Ionicons name="checkmark" size={12} color="#20112f" /></View>}
-            <Text style={styles.planName}>{t('premium.monthly')}</Text>
+            {plan === 'weekly' && <View style={styles.selectedMark}><Ionicons name="checkmark" size={12} color="#20112f" /></View>}
+            <Text style={styles.planName}>{t('premium.weekly')}</Text>
             <Text style={styles.planPrice}>
-              {monthlyPrice}<Text style={styles.planPer}>{t('premium.monthlyPer')}</Text>
+              {weeklyPrice}<Text style={styles.planPer}>{t('premium.weeklyPer')}</Text>
             </Text>
-            <Text style={styles.planBreakdown}>{t('premium.monthlyIntroOffer')} · {t('premium.cancelAnytime')} · 1 Mythic Chest monthly</Text>
+            <Text style={styles.planBreakdown}>{t('premium.cancelAnytime')} · 1 Mythic Chest monthly</Text>
           </TouchableOpacity>
         </View>
 
         <Text style={styles.trialNote}>{t('premium.securePayment')}</Text>
+        <Text style={styles.trialNote}>{t('premium.renewalNote')}</Text>
+        <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 16, marginBottom: 8 }}>
+          <TouchableOpacity onPress={() => Linking.openURL(TERMS_URL)}><Text style={[styles.trialNote, { textDecorationLine: 'underline' }]}>{t('premium.terms')}</Text></TouchableOpacity>
+          <TouchableOpacity onPress={() => Linking.openURL(PRIVACY_URL)}><Text style={[styles.trialNote, { textDecorationLine: 'underline' }]}>{t('premium.privacy')}</Text></TouchableOpacity>
+        </View>
 
         {/* ── Trust signals ──────────────────────────────────────────────── */}
         <View style={styles.trustRow}>
           {[
             { icon: 'shield-checkmark' as const, label: t('premium.trustSecure') },
-            { icon: 'infinite' as const, label: t('premium.trustLifetime') },
+            { icon: 'infinite' as const, label: t('premium.cancelAnytime') },
             { icon: 'flash' as const, label: t('premium.trustInstant') },
           ].map((item, i) => (
             <View key={i} style={styles.trustItem}>
@@ -402,7 +402,7 @@ export default function PremiumScreen({ navigation }: { navigation?: any }) {
         </View>
         {TESTIMONIALS.map((item, i) => (
           <View key={i} style={styles.testimonialCard}>
-            <Text style={styles.testimonialQuote}>"{item.text}"</Text>
+            <Text style={styles.testimonialQuote}>"{t(item.textKey)}"</Text>
             <View style={styles.testimonialFooter}>
               <Text style={styles.testimonialName}>— {item.name}</Text>
               <Text style={styles.testimonialStars}>{'★'.repeat(item.stars)}</Text>
@@ -454,25 +454,23 @@ export default function PremiumScreen({ navigation }: { navigation?: any }) {
               ? '✓ Conqueror Active'
               : purchasing
               ? 'Processing...'
-              : plan === 'unlimited'
-              ? t('premium.getLifetime')
-              : t('premium.getMonthly')}
+              : plan === 'yearly'
+              ? t('premium.getYearly')
+              : t('premium.getWeekly')}
           </Text>
           <Text style={styles.ctaPlanNote}>
             {profile?.is_conquerer
               ? 'Enjoy your premium status'
-              : plan === 'unlimited'
-              ? `${lifetimePrice} · ${t('premium.lifetime')} · +10 Tickets + 3 Mythic Chests`
-              : `${monthlyPrice}${t('premium.monthlyPer')} · ${t('premium.cancelAnytime')}`}
+              : `${plan === 'yearly' ? yearlyPrice : weeklyPrice}${plan === 'yearly' ? t('premium.yearlyPer') : t('premium.weeklyPer')} · ${t('premium.cancelAnytime')}`}
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={styles.ctaSwitch}
-          onPress={() => setPlan(plan === 'unlimited' ? 'monthly' : 'unlimited')}
+          onPress={() => setPlan(plan === 'yearly' ? 'weekly' : 'yearly')}
           activeOpacity={0.7}
         >
           <Text style={styles.ctaSwitchText}>
-            {plan === 'unlimited' ? `Switch to ${t('premium.monthly')} (${monthlyPrice}${t('premium.monthlyPer')})` : `Switch to ${t('premium.lifetime')} — ${lifetimePrice} ${t('premium.once')}`}
+            {plan === 'yearly' ? t('premium.switchTo', { plan: t('premium.weekly'), price: `${weeklyPrice}${t('premium.weeklyPer')}` }) : t('premium.switchTo', { plan: t('premium.yearly'), price: `${yearlyPrice}${t('premium.yearlyPer')}` })}
           </Text>
         </TouchableOpacity>
       </View>

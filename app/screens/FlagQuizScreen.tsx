@@ -1,34 +1,40 @@
+import { useStampDrop } from '../lib/useStampDrop';
+import ExpeditionPicker from '../components/ExpeditionPicker';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
   Image,
-  Modal,
   StyleSheet,
   Text,
   TouchableOpacity,
   TouchableWithoutFeedback,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { useFocusEffect } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { QuizStackParamList, QuizQuestion, Country, cca2ToFlagEmoji } from '../types';
-import { buildQuizQuestions, fetchCountries, getOfflineFlagCountries, getCca3ToCca2Map } from '../lib/countryData';
+import { buildQuizQuestions, fetchCountries, getOfflineFlagCountries } from '../lib/countryData';
 import { useGame } from '../context/GameContext';
 import AnswerButton from '../components/AnswerButton';
 import EarningsStrip from '../components/EarningsStrip';
-import WorldMapView from '../components/WorldMapView';
+import CountryLearnModal from '../components/CountryLearnModal';
 import { playDingStreak, playWrong } from '../lib/audio';
 import HeatStreakBadge from '../components/HeatStreakBadge';
 import { useAuth } from '../context/AuthContext';
 import AvatarDisplay from '../components/AvatarDisplay';
 import QuitConfirmModal from '../components/QuitConfirmModal';
+import EventStartNote from '../components/EventStartNote';
 import { t } from '../lib/i18n';
+import DifficultyPicker from '../components/DifficultyPicker';
+import { DIFFICULTY_MULTIPLIER, QuizDifficulty, difficultyHooks, loadDifficulty, saveDifficulty } from '../lib/quizDifficulty';
+import { addQuizTabGuard } from '../lib/quizTabGuard';
+import { cfg, serverQuizRewards } from '../lib/gameConfig';
 
-const GOLD_PER_CORRECT = 10;
 const AUTO_ADVANCE_DELAY_MS = 2500;
-const ANSWER_COLORS = ['#4FC3F7', '#F44336', '#FFD700', '#4CAF50'];
+const ANSWER_COLORS = ['#4FC3F7', '#F44336', '#FFD700', '#4CAF50', '#FF9800', '#B388FF'];
 
 type Props = {
   navigation: StackNavigationProp<QuizStackParamList, 'FlagQuiz'>;
@@ -37,6 +43,8 @@ type Props = {
 type AnswerState = 'default' | 'correct' | 'wrong' | 'disabled';
 
 export default function FlagQuizScreen({ navigation }: Props) {
+  const { height: winH } = useWindowDimensions();
+  const sixH = Math.round(winH * 0.1); // six-answer rectangles scale with the screen (0.12 crowded the question area)
   const { addGold } = useGame();
   const { profile, effectiveMaxTurns } = useAuth();
   
@@ -50,7 +58,7 @@ export default function FlagQuizScreen({ navigation }: Props) {
   const [animTrigger, setAnimTrigger] = useState(0);
   const [answeredCount, setAnsweredCount] = useState(0);
   const [buttonStates, setButtonStates] = useState<AnswerState[]>([
-    'default', 'default', 'default', 'default',
+    'default', 'default', 'default', 'default', 'default', 'default',
   ]);
   const [currentCombo, setCurrentCombo] = useState(0);
   const [answered, setAnswered] = useState(false);
@@ -59,6 +67,10 @@ export default function FlagQuizScreen({ navigation }: Props) {
   const [showInfoModal, setShowInfoModal] = useState(false);
   const [infoCountry, setInfoCountry] = useState<Country | null>(null);
   const [ready, setReady] = useState(false);
+  const [difficulty, setDifficultyState] = useState<QuizDifficulty>('medium');
+  const difficultyRef = useRef<QuizDifficulty>('medium');
+  const countriesRef = useRef<Country[]>([]);
+  const [building, setBuilding] = useState(false);
   const [paused, setPaused] = useState(false);
   const readyRef = useRef(false);
   readyRef.current = ready;
@@ -71,9 +83,14 @@ export default function FlagQuizScreen({ navigation }: Props) {
   const scoreRef = useRef(0);
   const goldRef = useRef(0);
   const comboRef = useRef(0);
+  const answersRef = useRef<{ c: string; ok: boolean; t?: number }[]>([]); // per-question log for Daily Quests / Weekly (t = answer time in ms)
+  const qStartRef = useRef(Date.now());
+  useEffect(() => { qStartRef.current = Date.now(); }, [currentIndex, ready]);
+  const comboExtraRef = useRef(0);
   const questionsRef = useRef<QuizQuestion[]>([]);
   const autoAdvanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const quizStartRef = useRef<number>(0);
+  const stamps = useStampDrop((ms) => { quizStartRef.current += ms; }); // stamp moment pauses the elapsed clock
   const elapsedIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const [elapsedSec, setElapsedSec] = useState(0);
   const [flagLoadError, setFlagLoadError] = useState(false);
@@ -82,14 +99,16 @@ export default function FlagQuizScreen({ navigation }: Props) {
     React.useCallback(() => {
       const parent = navigation.getParent();
       if (!parent) return;
-      const unsubscribe = (parent as any).addListener('tabPress', (e: any) => {
+      const unsubscribe = addQuizTabGuard((e) => {
         if (!readyRef.current) return;
         e.preventDefault();
+        const tappedTab = e.tabName; // go there after confirming
         onConfirmQuitRef.current = () => {
           if (autoAdvanceTimer.current) clearTimeout(autoAdvanceTimer.current);
           if (elapsedIntervalRef.current) clearInterval(elapsedIntervalRef.current);
           allowLeaveRef.current = true;
           navigation.popToTop();
+          if (tappedTab && tappedTab !== 'Quizzes') (parent as any).navigate(tappedTab);
         };
         setShowQuitModal(true);
       });
@@ -123,12 +142,11 @@ export default function FlagQuizScreen({ navigation }: Props) {
           countries = getOfflineFlagCountries();
         }
         const withoutAF = countries.filter(c => c.cca2 !== 'AF');
-        const q = buildQuizQuestions(withoutAF, TOTAL_QUESTIONS, { reverseFirst: true });
-        // Prefetch flag images (no-op if flagUrl is empty in offline mode)
-        const flagUrls = q.flatMap(q => [q.country.flagUrl, ...q.options.map(o => o.flagUrl)]).filter(Boolean);
-        await Promise.allSettled(flagUrls.map(url => Image.prefetch(url)));
-        setQuestions(q);
-        questionsRef.current = q;
+        countriesRef.current = withoutAF;
+        const d: QuizDifficulty = await loadDifficulty('flag');
+        difficultyRef.current = d;
+        setDifficultyState(d);
+        await buildFor(d);
       } catch (e: any) {
         setError(e.message ?? 'Failed to load countries');
       } finally {
@@ -142,6 +160,28 @@ export default function FlagQuizScreen({ navigation }: Props) {
     };
   }, []);
 
+  async function buildFor(d: QuizDifficulty) {
+    const q = buildQuizQuestions(countriesRef.current, TOTAL_QUESTIONS, { reverseFirst: true, ...difficultyHooks(d) });
+    // Prefetch flag images (no-op if flagUrl is empty in offline mode)
+    const flagUrls = q.flatMap(q => [q.country.flagUrl, ...q.options.map(o => o.flagUrl)]).filter(Boolean);
+    await Promise.allSettled(flagUrls.map(url => Image.prefetch(url)));
+    setQuestions(q);
+    questionsRef.current = q;
+  }
+
+  async function selectDifficulty(d: QuizDifficulty) {
+    difficultyRef.current = d;
+    setDifficultyState(d);
+    saveDifficulty('flag', d);
+    setBuilding(true);
+    try { await buildFor(d); } finally { setBuilding(false); }
+  }
+  // The Expedition picker on the start screen changed the question count: rebuild at the new length.
+  useEffect(() => {
+    if (!ready && questionsRef.current.length && questionsRef.current.length !== TOTAL_QUESTIONS) void selectDifficulty(difficultyRef.current);
+  }, [TOTAL_QUESTIONS]); // eslint-disable-line react-hooks/exhaustive-deps
+
+
   function handleAnswer(selectedIndex: number) {
     if (answered || paused) return;
     setAnswered(true);
@@ -149,6 +189,8 @@ export default function FlagQuizScreen({ navigation }: Props) {
     const question = questionsRef.current[currentIndexRef.current];
     if (!question) return;
     const isCorrect = selectedIndex === question.correctIndex;
+    answersRef.current.push({ c: question.country.cca2, ok: isCorrect, t: Date.now() - qStartRef.current });
+    if (isCorrect) stamps.onCorrect(question.country.cca2);
 
     const newStates: AnswerState[] = question.options.map((_, i) => {
       if (i === question.correctIndex) return 'correct';
@@ -159,19 +201,20 @@ export default function FlagQuizScreen({ navigation }: Props) {
 
     if (isCorrect) {
       comboRef.current += 1;
+      comboExtraRef.current += comboRef.current - 1;
       setCurrentCombo(comboRef.current);
       playDingStreak(comboRef.current);
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
 
       scoreRef.current += 1;
-      const totalEarned = Math.round(GOLD_PER_CORRECT * (1 + (comboRef.current - 1) * 0.1));
+      const totalEarned = Math.round(cfg('quiz.gold.flag') * DIFFICULTY_MULTIPLIER[difficultyRef.current] * (1 + (comboRef.current - 1) * 0.1));
       
       goldRef.current += totalEarned;
       setScore(scoreRef.current);
       setGoldEarned(goldRef.current);
       setGoldDelta(totalEarned);
       setAnimTrigger(prev => prev + 1);
-      addGold(totalEarned);
+      if (!serverQuizRewards()) addGold(totalEarned); // with server rewards, gold is settled once on the results screen
     } else {
       comboRef.current = 0;
       setCurrentCombo(0);
@@ -182,7 +225,7 @@ export default function FlagQuizScreen({ navigation }: Props) {
     setAnsweredCount(c => c + 1);
 
     // Auto-advance after delay (can be skipped by tapping)
-    autoAdvanceTimer.current = setTimeout(advanceQuestion, AUTO_ADVANCE_DELAY_MS);
+    autoAdvanceTimer.current = setTimeout(() => stamps.afterStamp(advanceQuestion), AUTO_ADVANCE_DELAY_MS);
   }
 
   function skipToNext() {
@@ -192,7 +235,7 @@ export default function FlagQuizScreen({ navigation }: Props) {
       clearTimeout(autoAdvanceTimer.current);
       autoAdvanceTimer.current = null;
     }
-    advanceQuestion();
+    stamps.afterStamp(advanceQuestion, true);
   }
 
   function advanceQuestion() {
@@ -210,6 +253,10 @@ export default function FlagQuizScreen({ navigation }: Props) {
         total: TOTAL_QUESTIONS,
         goldEarned: goldRef.current,
         quizType: 'flag',
+        answers: answersRef.current,
+        rewardMultiplier: DIFFICULTY_MULTIPLIER[difficultyRef.current],
+        comboExtra: comboExtraRef.current,
+        difficulty: difficultyRef.current,
         elapsedSeconds: Math.floor((Date.now() - quizStartRef.current) / 1000),
       });
       return;
@@ -224,7 +271,7 @@ export default function FlagQuizScreen({ navigation }: Props) {
       setCurrentIndex(nextIndex);
       setAnswered(false);
       setFlagLoadError(false);
-      setButtonStates(['default', 'default', 'default', 'default']);
+      setButtonStates(['default', 'default', 'default', 'default', 'default', 'default']);
       Animated.timing(fadeAnim, {
         toValue: 1,
         duration: 200,
@@ -277,8 +324,12 @@ export default function FlagQuizScreen({ navigation }: Props) {
         <Image source={require('../../assets/avatars/flags.png')} style={{ width: 80, height: 80, marginBottom: 20 }} resizeMode="contain" />
         <Text style={styles.readyTitle}>{t('nav.flagQuiz').toUpperCase()}</Text>
         <Text style={styles.readySubtitle}>{t('flagQuiz.subtitle')}</Text>
+        <EventStartNote quiz="flag" />
+        <DifficultyPicker quiz="flag" baseGold={cfg('quiz.gold.flag')} value={difficulty} onChange={selectDifficulty} disabled={building} />
+        <ExpeditionPicker disabled={building} />
         <TouchableOpacity
-          style={styles.readyBtn}
+          style={[styles.readyBtn, building && { opacity: 0.5 }]}
+          disabled={building}
           onPress={() => {
             quizStartRef.current = Date.now();
             elapsedIntervalRef.current = setInterval(() => {
@@ -302,6 +353,7 @@ export default function FlagQuizScreen({ navigation }: Props) {
   return (
     <TouchableWithoutFeedback onPress={skipToNext}>
       <View style={styles.container}>
+        {stamps.overlay}
         {paused && (
           <View style={[StyleSheet.absoluteFill, styles.pauseOverlay]}>
             <Image source={require('../../assets/avatars/stop_it.png')} style={styles.pauseStopIt} resizeMode="contain" />
@@ -349,7 +401,7 @@ export default function FlagQuizScreen({ navigation }: Props) {
             <View style={styles.questionCenter}>
               <Text style={styles.prompt}>
                 {isReverseQuestion
-                  ? t('flagQuiz.whichFlagOf', { country: question.country.name })
+                  ? t('flagQuiz.whichFlagOfShort')
                   : t('flagQuiz.whichCountry')}
               </Text>
 
@@ -378,12 +430,12 @@ export default function FlagQuizScreen({ navigation }: Props) {
               </View>
             </View>
 
-            <View style={styles.answersSection}>
-              <View style={styles.answers}>
+            <View style={[styles.answersSection, { paddingBottom: 2 }]}>
+              <View style={[styles.answers, { height: sixH * 3 + 20 }, question.options.length <= 4 && { alignContent: 'space-around' }]}>
                 {question.options.map((option, i) => {
                   const flagVisual = isReverseQuestion ? (
                     option.flagUrl ? (
-                      <Image source={{ uri: option.flagUrl }} style={styles.answerFlag} resizeMode="contain" />
+                      <Image source={{ uri: option.flagUrl }} style={[styles.answerFlag, question.options.length > 4 && { height: Math.round(sixH * 0.62) }]} resizeMode="contain" />
                     ) : (
                       <Text style={styles.answerFlagEmoji}>{cca2ToFlagEmoji(option.cca2)}</Text>
                     )
@@ -394,7 +446,7 @@ export default function FlagQuizScreen({ navigation }: Props) {
                       label={option.name}
                       showLabel={!isReverseQuestion}
                       visual={flagVisual}
-                      style={[styles.answerGridButton, buttonStates[i] === 'default' && { borderColor: ANSWER_COLORS[i % ANSWER_COLORS.length] }]}
+                      style={[styles.answerGridButton, { minHeight: question.options.length > 4 ? sixH : Math.round(sixH * 1.15), paddingVertical: 6 }, buttonStates[i] === 'default' && { borderColor: ANSWER_COLORS[i % ANSWER_COLORS.length] }]}
                       state={buttonStates[i]}
                       onPress={() => handleAnswer(i)}
                     />
@@ -402,84 +454,13 @@ export default function FlagQuizScreen({ navigation }: Props) {
                 })}
               </View>
 
-              <Text style={[styles.tapHint, { opacity: answered ? 1 : 0 }]}>
+              <Text style={[styles.tapHint, { marginTop: 2 }, { opacity: answered ? 1 : 0 }]}>
                 {t('quizCommon.tapToContinue')}
               </Text>
             </View>
           </Animated.View>
 
-        {/* Country Info Modal — zoomed to country */}
-        <Modal
-          visible={showInfoModal}
-          transparent
-          animationType="slide"
-          onRequestClose={closeInfoAndContinue}
-        >
-          <View style={styles.modalOverlay}>
-            <View style={styles.modalContent}>
-              {infoCountry && (
-                <>
-                  <View style={styles.modalHeader}>
-                    <Image source={{ uri: infoCountry.flagUrl }} style={styles.modalFlag} resizeMode="contain" />
-                    <Text style={styles.modalTitle}>{infoCountry.name}</Text>
-                  </View>
-
-                  {/* Zoomed map — centered on this country */}
-                  <WorldMapView
-                    ownedCountries={[infoCountry.cca2]}
-                    focusCountry={infoCountry.cca2}
-                    height={180}
-                    showNames={false}
-                  />
-
-                  {/* Facts */}
-                  <View style={styles.factsGrid}>
-                    <View style={styles.factItem}>
-                      <Text style={styles.factLabel}>{t('infoModal.capital')}</Text>
-                      <Text style={styles.factValue}>{infoCountry.capital || t('infoModal.na')}</Text>
-                    </View>
-                    <View style={styles.factItem}>
-                      <Text style={styles.factLabel}>{t('infoModal.region')}</Text>
-                      <Text style={styles.factValue}>{infoCountry.region}</Text>
-                    </View>
-                    <View style={styles.factItem}>
-                      <Text style={styles.factLabel}>{t('infoModal.population')}</Text>
-                      <Text style={styles.factValue}>{infoCountry.population.toLocaleString()}</Text>
-                    </View>
-                    <View style={styles.factItem}>
-                      <Text style={styles.factLabel}>{t('infoModal.area')}</Text>
-                      <Text style={styles.factValue}>{infoCountry.area.toLocaleString()} km²</Text>
-                    </View>
-                  </View>
-
-                  {/* Neighbors with flags */}
-                  <View style={styles.neighborsSection}>
-                    <Text style={styles.factLabel}>{t('infoModal.neighbors')}</Text>
-                    {infoCountry.borders.length > 0 ? (
-                      <View style={styles.neighborsRow}>
-                        {infoCountry.borders.map((cca3Code) => {
-                          const cca2 = getCca3ToCca2Map()[cca3Code] || '';
-                          const emoji = cca2 ? cca2ToFlagEmoji(cca2) : '🏳️';
-                          return (
-                            <Text key={cca3Code} style={styles.neighborFlag}>
-                              {emoji}
-                            </Text>
-                          );
-                        })}
-                      </View>
-                    ) : (
-                      <Text style={styles.factValue}>{t('infoModal.islandNation')}</Text>
-                    )}
-                  </View>
-
-                  <TouchableOpacity style={styles.closeButton} onPress={closeInfoAndContinue}>
-                    <Text style={styles.closeButtonText}>{t('infoModal.gotIt')}</Text>
-                  </TouchableOpacity>
-                </>
-              )}
-            </View>
-          </View>
-        </Modal>
+        <CountryLearnModal country={infoCountry} visible={showInfoModal} onClose={closeInfoAndContinue} />
 
         <QuitConfirmModal
           visible={showQuitModal}
@@ -510,7 +491,7 @@ const styles = StyleSheet.create({
   earningsLabel: { color: '#666', fontSize: 13 },
   earningsDivider: { width: 1, height: 16, backgroundColor: '#2a2a4e' },
   quizBody: { flex: 1 },
-  questionCenter: { flex: 1, justifyContent: 'center', paddingHorizontal: 20, paddingTop: 8, paddingBottom: 28 },
+  questionCenter: { flex: 1, justifyContent: 'center', paddingHorizontal: 20, paddingTop: 4, paddingBottom: 4 },
   answersSection: { paddingHorizontal: 20, paddingBottom: 20 },
   centered: {
     flex: 1,
@@ -550,7 +531,7 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '600',
     textAlign: 'center',
-    marginBottom: 16,
+    marginBottom: 8,
     marginTop: 4,
   },
   flagContainer: {
@@ -605,65 +586,11 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: 16,
   },
-  // Modal
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.85)',
-    justifyContent: 'center',
-    padding: 24,
-  },
-  modalContent: {
-    backgroundColor: '#1a1a2e',
-    borderRadius: 20,
-    padding: 24,
-    gap: 14,
-    borderWidth: 1,
-    borderColor: '#2a2a4e',
-  },
-  modalHeader: { alignItems: 'center', gap: 8 },
-  modalFlag: { width: 72, height: 48, borderRadius: 6 },
-  modalTitle: { color: '#fff', fontSize: 20, fontWeight: 'bold' },
-  factsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  factItem: {
-    width: '47%',
-    backgroundColor: '#0a0a1a',
-    borderRadius: 10,
-    padding: 12,
-    gap: 4,
-  },
-  factLabel: { color: '#888', fontSize: 11, textTransform: 'uppercase' },
-  factValue: { color: '#fff', fontSize: 13, fontWeight: '600' },
-  neighborsSection: {
-    backgroundColor: '#0a0a1a',
-    borderRadius: 10,
-    padding: 12,
-    gap: 6,
-  },
-  neighborsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-    marginTop: 4,
-  },
-  neighborFlag: {
-    fontSize: 24,
-  },
-  closeButton: {
-    backgroundColor: '#FFD700',
-    borderRadius: 12,
-    paddingVertical: 14,
-    alignItems: 'center',
-  },
-  closeButtonText: { color: '#0a0a1a', fontWeight: 'bold', fontSize: 16 },
 
   backBtn: { color: '#555', fontSize: 16, fontWeight: 'bold', padding: 4 },
   pauseBtn: { flexDirection: 'row', gap: 3, alignItems: 'center', padding: 6 },
   pauseIconBar: { width: 4, height: 14, backgroundColor: '#FFD700', borderRadius: 2 },
-  pauseOverlay: { backgroundColor: '#0a0a1a', justifyContent: 'flex-start', alignItems: 'center', paddingTop: 100, zIndex: 100 },
+  pauseOverlay: { backgroundColor: '#0a0a1a', justifyContent: 'center', alignItems: 'center', zIndex: 100 },
   pauseTitle: { color: '#FFD700', fontSize: 32, fontWeight: 'bold', letterSpacing: 4, marginBottom: 20, marginTop: 20 },
   resumeBtn: { borderWidth: 2, borderColor: '#FFD700', paddingHorizontal: 36, paddingVertical: 13, borderRadius: 14 },
   resumeBtnText: { color: '#FFD700', fontSize: 16, fontWeight: 'bold', letterSpacing: 1 },
@@ -672,7 +599,7 @@ const styles = StyleSheet.create({
 
   readyContainer: { flex: 1, backgroundColor: '#0a0a1a', justifyContent: 'center', alignItems: 'center', paddingHorizontal: 32 },
   readyTitle: { color: '#FFD700', fontSize: 28, fontWeight: 'bold', letterSpacing: 3, marginBottom: 12 },
-  readySubtitle: { color: '#888', fontSize: 14, textAlign: 'center', lineHeight: 22, marginBottom: 40 },
+  readySubtitle: { color: '#888', fontSize: 14, textAlign: 'center', lineHeight: 22, marginBottom: 24 },
   readyBtn: { backgroundColor: '#FFD700', paddingHorizontal: 40, paddingVertical: 15, borderRadius: 14 },
   readyBtnText: { color: '#0a0a1a', fontSize: 16, fontWeight: 'bold', letterSpacing: 1.5 },
   readyBackLink: { marginTop: 20 },

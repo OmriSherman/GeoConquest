@@ -7,13 +7,16 @@ interface Props {
   goldTotal: number;
   goldDelta: number;
   animTrigger: number;
-  accuracy: number | null;
+  /** null shows "—"; leave it out to hide accuracy (Trail and Compass have their own scoring) */
+  accuracy?: number | null;
   combo?: number;
+  /** inline in a header row: no padding or bottom border */
+  inline?: boolean;
 }
 
 const goldCoin = require('../../assets/avatars/gold_coin.png');
 
-export default function EarningsStrip({ goldTotal, goldDelta, animTrigger, accuracy, combo }: Props) {
+export default function EarningsStrip({ goldTotal, goldDelta, animTrigger, accuracy, combo, inline }: Props) {
   const floatY = useRef(new Animated.Value(0)).current;
   const floatOpacity = useRef(new Animated.Value(0)).current;
 
@@ -31,7 +34,7 @@ export default function EarningsStrip({ goldTotal, goldDelta, animTrigger, accur
   }, [animTrigger]);
 
   return (
-    <View style={styles.strip}>
+    <View style={[styles.strip, inline && styles.inline]}>
       <View style={styles.goldSection}>
         <Image source={goldCoin} style={styles.goldIcon} resizeMode="contain" />
         <Text style={styles.goldTotal}>{goldTotal}</Text>
@@ -42,14 +45,17 @@ export default function EarningsStrip({ goldTotal, goldDelta, animTrigger, accur
         </Animated.Text>
       </View>
 
-      <View style={styles.divider} />
-
-      <View style={styles.accuracySection}>
-        <Text style={styles.accuracyValue}>
-          {accuracy === null ? '—' : `${accuracy}%`}
-        </Text>
-        <Text style={styles.label}> {t('miscUi.accuracy')}</Text>
-      </View>
+      {accuracy !== undefined && (
+        <>
+          <View style={styles.divider} />
+          <View style={styles.accuracySection}>
+            <Text style={styles.accuracyValue}>
+              {accuracy === null ? '—' : `${accuracy}%`}
+            </Text>
+            <Text style={styles.label}> {t('miscUi.accuracy')}</Text>
+          </View>
+        </>
+      )}
 
       {combo !== undefined && combo >= 3 ? (
         <>
@@ -74,6 +80,7 @@ const styles = StyleSheet.create({
     overflow: 'visible',
     zIndex: 10,
   },
+  inline: { paddingHorizontal: 0, paddingVertical: 0, borderBottomWidth: 0, gap: 12 },
   goldSection: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -5,6 +5,8 @@ import * as WebBrowser from 'expo-web-browser';
 import * as AuthSession from 'expo-auth-session';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { supabase } from '../lib/supabase';
+import { cfg, isMissingRpc } from '../lib/gameConfig';
+import { maxQuizTurns } from '../lib/xpSystem';
 import { Profile } from '../types';
 import type { ChestState } from '../lib/dailyChest';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -12,6 +14,8 @@ import { ACHIEVEMENTS_DATA } from '../lib/achievementsData';
 import { STORE_NAME, STORE_URL } from '../lib/storeLinks';
 import { identifyUser as rcIdentifyUser, logoutUser as rcLogoutUser, hasActiveEntitlement } from '../lib/revenueCat';
 import { DEV_MODE, DEV_UNLOCKED_ITEM_IDS } from '../lib/devMode';
+import { claimAdReward, setAdUserId } from '../lib/rewardedAds';
+import { t } from '../lib/i18n';
 
 // ─── Offline cache helpers ────────────────────────────────────────────────────
 
@@ -19,7 +23,7 @@ export const PROFILE_CACHE_KEY = (uid: string) => `@geoquest/profile_cache_${uid
 const MUTATIONS_KEY = (uid: string) => `@geoquest/pending_mutations_${uid}`;
 const NEXT_QUIZ_BOOST_KEY = (uid: string) => `@geoquest/next_quiz_boost_${uid}`;
 const DEV_CONQUEROR_KEY = '@geoquest/dev_conqueror_enabled';
-const DEV_INFINITE_MAPS_KEY = '@geoquest/dev_infinite_maps_enabled';
+const DEV_OWN_ALL_KEY = '@geoquest/dev_own_all_items';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 type PendingMutation =
@@ -190,6 +194,7 @@ interface AuthContextValue {
   claimAchievement: (achievementId: string, rewardGold: number, rewardItems?: { type: 'avatar' | 'flag' | 'item'; itemId: string }[], rewardTickets?: number) => Promise<void>;
   purchaseQuizUpgrade: (newTurns: number, cost: number) => Promise<void>;
   disabledUpgrades: Set<string>;
+  selectExpedition: (turns: 10 | 20 | 30) => Promise<void>;
   toggleUpgrade: (id: string) => Promise<void>;
   effectiveMaxTurns: number;
   dailyRewardAvailable: boolean;
@@ -214,8 +219,8 @@ interface AuthContextValue {
   purchaseConqueror: (plan: 'unlimited' | 'monthly' | 'yearly') => Promise<void>;
   devConquerorEnabled: boolean;
   setDevConquerorEnabled: (enabled: boolean) => Promise<void>;
-  devInfiniteMapsEnabled: boolean;
-  setDevInfiniteMapsEnabled: (enabled: boolean) => Promise<void>;
+  devOwnAllItems: boolean;
+  setDevOwnAllItems: (enabled: boolean) => Promise<void>;
   nextQuizBoostActive: boolean;
   setNextQuizBoostActive: (active: boolean) => Promise<void>;
   consumeNextQuizBoost: () => Promise<boolean>;
@@ -241,7 +246,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [needsUsername, setNeedsUsername] = useState(false);
   const [disabledUpgrades, setDisabledUpgrades] = useState<Set<string>>(new Set());
   const [dailyRewardAvailable, setDailyRewardAvailable] = useState(false);
-  const [unlockedItems, setUnlockedItems] = useState<Set<string>>(new Set());
+  const [unlockedItemsRaw, setUnlockedItems] = useState<Set<string>>(new Set());
   const [pendingAvatarNotification, setPendingAvatarNotification] = useState(false);
   const [nextQuizBoostActive, setNextQuizBoostActiveState] = useState(false);
   const [maps, setMaps] = useState(5);
@@ -249,7 +254,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const ticketAdsRemaining = ticketAdState.date === new Date().toISOString().slice(0, 10) ? ticketAdState.remaining : 3;
   const [mapsNextRefillAt, setMapsNextRefillAt] = useState<Date | null>(null);
   const [devConquerorEnabled, setDevConquerorEnabledState] = useState(true);
-  const [devInfiniteMapsEnabled, setDevInfiniteMapsEnabledState] = useState(false);
+  const [devOwnAllItems, setDevOwnAllItemsState] = useState(true);
+  // DEV: 'own all' unlocks every item; otherwise only real items + upgrades (so every mode stays playable).
+  const unlockedItems = React.useMemo(() => {
+    if (!DEV_MODE) return unlockedItemsRaw;
+    const ids = [...DEV_UNLOCKED_ITEM_IDS].filter(id => (devOwnAllItems || id.startsWith('upgrade_')));
+    return new Set([...unlockedItemsRaw, ...ids]);
+  }, [unlockedItemsRaw, devOwnAllItems]);
 
   // ── Bootstrap ──────────────────────────────────────────────────────────────
   //
@@ -265,8 +276,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       AsyncStorage.getItem(DEV_CONQUEROR_KEY).then(value => {
         if (value !== null) setDevConquerorEnabledState(value === '1');
       });
-      AsyncStorage.getItem(DEV_INFINITE_MAPS_KEY).then(value => {
-        if (value !== null) setDevInfiniteMapsEnabledState(value === '1');
+      AsyncStorage.getItem(DEV_OWN_ALL_KEY).then(value => {
+        if (value !== null) setDevOwnAllItemsState(value === '1');
       });
     }
     AsyncStorage.getItem('@disabled_upgrades').then(val => {
@@ -449,6 +460,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
+      // Server re-checks an existing Conqueror against RevenueCat (refund / missed expiry); the server decides, never the client.
+      if (!DEV_MODE && p.is_conquerer && cfg('feature.rc_verify') === 1) {
+        supabase.functions.invoke('conqueror-verify').then(({ data }) => {
+          if ((data as any)?.revoked) void refreshProfile();
+        }).catch(() => {});
+      }
+
       // Sync RevenueCat entitlement → backend if out of sync
       if (!p.is_conquerer) {
         hasActiveEntitlement().then(async (active) => {
@@ -463,7 +481,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (!res.error && res.data) {
           const unlockedSet = new Set(res.data.map((r: { item_id: string }) => r.item_id));
           const reconciledSet = DEV_MODE ? unlockedSet : await reconcileQuestRewardAvatarOwnership(userId, unlockedSet);
-          setUnlockedItems(DEV_MODE ? new Set([...reconciledSet, ...DEV_UNLOCKED_ITEM_IDS]) : reconciledSet);
+          setUnlockedItems(reconciledSet);
         }
       });
 
@@ -778,10 +796,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   async function claimAchievement(achievementId: string, rewardGold: number, rewardItems?: { type: 'avatar' | 'flag' | 'item'; itemId: string }[], rewardTickets?: number) {
     if (!profile) return;
 
-    const { data, error } = await supabase.rpc('claim_achievement', {
-      p_achievement_id: achievementId,
-      p_reward_amount: rewardGold,
-    });
+    // claim_quest: server decides gold + tickets (from game_config) and verifies the quest. Old DB -> claim_achievement.
+    let serverGrantedTickets = false;
+    let { data, error } = await supabase.rpc('claim_quest', { p_achievement_id: achievementId });
+    if (error && isMissingRpc(error)) {
+      ({ data, error } = await supabase.rpc('claim_achievement', {
+        p_achievement_id: achievementId,
+        p_reward_amount: rewardGold,
+      }));
+    } else if (!error) {
+      serverGrantedTickets = true;
+    }
 
     const alreadyClaimed = !!error?.message?.includes('already claimed');
 
@@ -791,7 +816,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     // Only update gold balance if not already claimed (gold was already granted)
     if (!alreadyClaimed && data && data.length > 0) {
-      setProfile((prev) => prev ? { ...prev, gold_balance: data[0].new_balance } : prev);
+      setProfile((prev) => prev ? { ...prev, gold_balance: data[0].new_balance, ...(data[0].new_tickets != null ? { tickets: data[0].new_tickets } : {}) } : prev);
     }
 
     // Unlock reward items if provided — always attempt, insert is idempotent (23505 = already owned)
@@ -809,7 +834,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (grantedAvatar) setPendingAvatarNotification(true);
 
     // Grant ticket rewards — skip if already claimed (tickets were already granted)
-    if (!alreadyClaimed && rewardTickets && rewardTickets > 0) {
+    if (!alreadyClaimed && !serverGrantedTickets && rewardTickets && rewardTickets > 0) {
       await applyProfileCurrencyDelta(0, rewardTickets);
     }
 
@@ -925,16 +950,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await applyProfileCurrencyDelta(0, amount);
   }
 
-  async function purchaseTickets(amount: number, cost: number) {
+  // Server prices the ticket purchase (purchase_tickets); the client-side `cost` is only a pre-check and the
+  // fallback for databases where the 5b migration has not been run yet.
+  async function purchaseTicketsFromServer(amount: number, cost: number) {
     if (!profile || DEV_MODE) return;
     if ((profile.gold_balance ?? 0) < cost) throw new Error('Not enough gold.');
-    await applyProfileCurrencyDelta(-cost, amount);
+    const { data, error } = await supabase.rpc('purchase_tickets', { p_amount: amount });
+    if (error) {
+      if (isMissingRpc(error)) { await applyProfileCurrencyDelta(-cost, amount); return; }
+      throw new Error(/insufficient gold/i.test(error.message) ? 'Not enough gold.' : error.message);
+    }
+    const row = Array.isArray(data) ? data[0] : data;
+    await syncProfileCurrencyState(profile.id, Number((row as any)?.new_gold ?? 0), Number((row as any)?.new_tickets ?? 0));
+  }
+
+  async function purchaseTickets(amount: number, cost: number) {
+    await purchaseTicketsFromServer(amount, cost);
   }
 
   async function purchaseTicket(cost: number) {
-    if (!profile || DEV_MODE) return;
-    if ((profile.gold_balance ?? 0) < cost) throw new Error('Not enough gold.');
-    await applyProfileCurrencyDelta(-cost, 1);
+    await purchaseTicketsFromServer(1, cost);
   }
 
   async function ticketAdReward(claim = false): Promise<number> {
@@ -946,12 +981,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (claim) setProfile(prev => prev ? { ...prev, tickets: (prev.tickets ?? 0) + 1 } : prev);
       return remaining;
     }
-    const { data, error } = await supabase.rpc('ticket_ad_reward', { p_claim: claim });
-    if (error) throw error;
+    const call = async () => { const r = await supabase.rpc('ticket_ad_reward', { p_claim: claim }); if (r.error) throw r.error; return r; };
+    const { data } = claim ? await claimAdReward(call) : await call();
     setTicketAdState({ remaining: data.remaining, date: data.date });
     if (claim) setProfile(prev => prev ? { ...prev, tickets: data.tickets } : prev);
     return data.remaining;
   }
+
+  useEffect(() => { setAdUserId(profile?.id ?? null); }, [profile?.id]); // SSV user id + preload the first ad
 
   useEffect(() => {
     setTicketAdState({ remaining: 3, date: '' });
@@ -965,14 +1002,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!profile) throw new Error('Not authenticated');
 
     try {
-      // Call RPC to activate subscription
-      const { data, error } = await supabase.rpc('activate_conqueror_subscription', {
-        p_user_id: profile.id,
-        p_plan: plan,
-      });
+      if (cfg('feature.rc_webhook') === 1) {
+        // The RevenueCat webhook grants Conqueror on the server; wait for it (usually a couple of seconds).
+        let active = false;
+        for (let i = 0; i < 10 && !active; i++) {
+          const { data: row } = await supabase.from('profiles').select('is_conquerer').eq('id', profile.id).single();
+          active = !!(row as any)?.is_conquerer;
+          if (!active) await new Promise(resolve => setTimeout(resolve, 1500));
+        }
+        if (!active) throw new Error('Your purchase went through, but activation is taking longer than usual. Reopen the app in a minute and Conqueror will be active.');
+      } else {
+        // Legacy path (until feature.rc_webhook = 1): the client asks the server to activate.
+        const { data, error } = await supabase.rpc('activate_conqueror_subscription', {
+          p_user_id: profile.id,
+          p_plan: plan,
+        });
 
-      if (error) throw error;
-      if (!data?.success) throw new Error(data?.error ?? 'Failed to activate subscription');
+        if (error) throw error;
+        if (!data?.success) throw new Error(data?.error ?? 'Failed to activate subscription');
+      }
 
       const { data: freshProfile } = await supabase
         .from('profiles')
@@ -1009,7 +1057,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!error && data) {
       const unlockedSet = new Set(data.map((r: { item_id: string }) => r.item_id));
       const reconciledSet = DEV_MODE ? unlockedSet : await reconcileQuestRewardAvatarOwnership(profile.id, unlockedSet);
-      setUnlockedItems(DEV_MODE ? new Set([...reconciledSet, ...DEV_UNLOCKED_ITEM_IDS]) : reconciledSet);
+      setUnlockedItems(reconciledSet);
     }
   }
 
@@ -1031,9 +1079,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   function referralPopupMessage(totalGold: number, rewardsCount: number): string {
     if (rewardsCount <= 1) {
-      return `You received ${totalGold.toLocaleString()} gold from a referral reward.`;
+      return t('referralMsg.one', { gold: totalGold.toLocaleString() });
     }
-    return `You received ${totalGold.toLocaleString()} gold from ${rewardsCount} referral rewards.`;
+    return t('referralMsg.many', { gold: totalGold.toLocaleString(), n: rewardsCount });
   }
 
   async function syncReferralBonusGold(userId: string) {
@@ -1072,7 +1120,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await syncReferralBonusGold(userId);
 
     if (showPopup) {
-      Alert.alert('Referral Reward!', referralPopupMessage(totalGold, rewardsCount));
+      Alert.alert(t('results.referralReward'), referralPopupMessage(totalGold, rewardsCount));
     }
   }
 
@@ -1140,10 +1188,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const link = `geoconquest://refer?code=${encodeURIComponent(code)}`;
     try {
       await Share.share({
-        message:
-          `Join me on GeoConquest! Use code ${code} when you sign up — we both get 1500 gold! 🌍\n\n` +
-          `Download on ${STORE_NAME}: ${STORE_URL}\n\n` +
-          `Already installed? ${link}`,
+        message: t('share.invite', { code, store: STORE_NAME, url: STORE_URL, link }),
       });
     } catch {}
   }
@@ -1223,7 +1268,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   async function deductMap(): Promise<boolean> {
     if (!profile) return false;
-    if (profile.is_conquerer || devInfiniteMapsEnabled) return true;
+    if (profile.is_conquerer || unlockedItems.has('upgrade_infinite_maps')) return true; // Conqueror or the Unlimited Maps purchase
     if (DEV_MODE) {
       const count = Math.max(0, maps - 1);
       setMaps(count);
@@ -1241,7 +1286,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   async function refundMap(): Promise<boolean> {
-    if (!profile || devInfiniteMapsEnabled || profile.is_conquerer) return false;
+    if (!profile || profile.is_conquerer || unlockedItems.has('upgrade_infinite_maps')) return false;
     if (DEV_MODE) {
       const count = Math.min(5, maps + 1);
       setMaps(count);
@@ -1260,8 +1305,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   async function grantAdMap() {
     if (!profile || DEV_MODE) return;
-    const { data, error } = await supabase.rpc('grant_ad_map');
-    if (error) throw error;
+    const { data } = await claimAdReward(async () => { const r = await supabase.rpc('grant_ad_map'); if (r.error) throw r.error; return r; });
     const count = Number((data as any).maps ?? maps);
     const refillIso: string | null = (data as any).maps_next_refill_at ?? null;
     const adUsedAt: string | null = (data as any).ad_used_at ?? null;
@@ -1280,6 +1324,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [profile?.maps_ad_used_at, profile?.maps_ad_count]);
 
   // ── Render ─────────────────────────────────────────────────────────────────
+  // Radio-style pick of the active expedition size (owned tiers only take effect via effectiveMaxTurns).
+  async function selectExpedition(turns: 10 | 20 | 30) {
+    const next = new Set(disabledUpgrades);
+    if (turns >= 20) next.delete('upgrade_level_2'); else next.add('upgrade_level_2');
+    if (turns >= 30) next.delete('upgrade_level_3'); else next.add('upgrade_level_3');
+    setDisabledUpgrades(next);
+    await AsyncStorage.setItem('@disabled_upgrades', JSON.stringify([...next]));
+  }
+
   async function toggleUpgrade(id: string) {
     const newSet = new Set(disabledUpgrades);
     if (newSet.has(id)) newSet.delete(id);
@@ -1299,21 +1352,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await AsyncStorage.setItem(DEV_CONQUEROR_KEY, enabled ? '1' : '0');
   }
 
-  async function setDevInfiniteMapsEnabled(enabled: boolean) {
+  async function setDevOwnAllItems(enabled: boolean) {
     if (!DEV_MODE) return;
-    setDevInfiniteMapsEnabledState(enabled);
-    await AsyncStorage.setItem(DEV_INFINITE_MAPS_KEY, enabled ? '1' : '0');
+    setDevOwnAllItemsState(enabled);
+    await AsyncStorage.setItem(DEV_OWN_ALL_KEY, enabled ? '1' : '0');
   }
 
   // Define effectiveMaxTurns
   const effectiveMaxTurns = React.useMemo(() => {
-    let t = 10;
-    if (profile?.max_quiz_turns) {
-      if (!disabledUpgrades.has('upgrade_level_3') && profile.max_quiz_turns >= 30) t = 30;
-      else if (!disabledUpgrades.has('upgrade_level_2') && profile.max_quiz_turns >= 20) t = 20;
-    }
-    return t;
-  }, [profile?.max_quiz_turns, disabledUpgrades]);
+    const max = maxQuizTurns(profile?.xp ?? 0, profile?.max_quiz_turns);
+    if (!disabledUpgrades.has('upgrade_level_3') && max >= 30) return 30;
+    if (!disabledUpgrades.has('upgrade_level_2') && max >= 20) return 20;
+    return 10;
+  }, [profile?.xp, profile?.max_quiz_turns, disabledUpgrades]);
 
   return (
     <AuthContext.Provider
@@ -1335,6 +1386,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         disabledUpgrades,
         toggleUpgrade,
         effectiveMaxTurns,
+        selectExpedition,
         dailyRewardAvailable,
         setDailyRewardAvailable,
         claimDailyReward,
@@ -1357,8 +1409,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         purchaseConqueror,
         devConquerorEnabled,
         setDevConquerorEnabled,
-        devInfiniteMapsEnabled,
-        setDevInfiniteMapsEnabled,
+        devOwnAllItems,
+        setDevOwnAllItems,
         nextQuizBoostActive,
         setNextQuizBoostActive,
         consumeNextQuizBoost,

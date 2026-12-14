@@ -1,3 +1,4 @@
+import { cfg } from './gameConfig';
 import { CUSTOM_AVATARS } from './avatarData';
 
 export interface AchievementRewardItem {
@@ -13,6 +14,7 @@ export interface Achievement {
     icon: string;
     rewardGold: number;
     rewardTickets?: number;              // millionaire tickets awarded on claim
+    rewardGems?: number;                 // Gem Hunt gems (pigments) added to the active wonder on claim
     rewardItem?: AchievementRewardItem;   // single item (legacy / most quests)
     rewardItems?: AchievementRewardItem[]; // multiple items (e.g. World Domination)
     isPremium?: boolean;                 // continent/premium quests
@@ -38,6 +40,7 @@ export interface Achievement {
         dailyFirstPlaceWins?: number;
         perfectAccuracyCount?: number;
         gameMasterCompleted?: boolean;
+        server?: Record<string, number>;   // counters from get_achievement_stats (stamps, wonders, hunts, daily challenge, compass, map maker)
       }) => [number, number];
 }
 
@@ -45,6 +48,12 @@ export interface Achievement {
 const _maxTierAvatarKeys = CUSTOM_AVATARS
     .filter(a => a.collection?.toLowerCase().includes('tier 3'))
     .map(a => a.key);
+
+// Progress for a quest measured by a server counter (get_achievement_stats). Target comes from game_config, the literal is the fallback.
+function serverProgress(stats: { server?: Record<string, number> }, key: string, id: string, def: number): [number, number] {
+    const t = cfg(`quest.${id}.target`, def);
+    return [Math.min(stats.server?.[key] ?? 0, t), t];
+}
 
 export const ACHIEVEMENTS_DATA: Achievement[] = [
 
@@ -56,7 +65,7 @@ export const ACHIEVEMENTS_DATA: Achievement[] = [
         description: 'Reach Level 10.',
         icon: 'png_star',
         rewardGold: 1000,
-        getProgress: (stats) => [Math.min(stats.playerLevel ?? 1, 10), 10],
+        getProgress: (stats) => { const t = cfg(`quest.level_10.target`, 10); return [Math.min(stats.playerLevel ?? 1, t), t]; },
     },
     {
         id: 'level_25',
@@ -65,7 +74,7 @@ export const ACHIEVEMENTS_DATA: Achievement[] = [
         icon: 'png_star2',
         rewardGold: 2500,
         rewardTickets: 1,
-        getProgress: (stats) => [Math.min(stats.playerLevel ?? 1, 25), 25],
+        getProgress: (stats) => { const t = cfg(`quest.level_25.target`, 25); return [Math.min(stats.playerLevel ?? 1, t), t]; },
     },
     {
         id: 'level_30',
@@ -75,7 +84,7 @@ export const ACHIEVEMENTS_DATA: Achievement[] = [
         isPremium: true,
         rewardGold: 5000,
         rewardTickets: 5,
-        getProgress: (stats) => [Math.min(stats.playerLevel ?? 1, 30), 30],
+        getProgress: (stats) => { const t = cfg(`quest.level_30.target`, 30); return [Math.min(stats.playerLevel ?? 1, t), t]; },
     },
     {
         id: 'level_50',
@@ -83,7 +92,7 @@ export const ACHIEVEMENTS_DATA: Achievement[] = [
         description: 'Reach Level 50.',
         icon: 'png_diamond',
         rewardGold: 5000,
-        getProgress: (stats) => [Math.min(stats.playerLevel ?? 1, 50), 50],
+        getProgress: (stats) => { const t = cfg(`quest.level_50.target`, 50); return [Math.min(stats.playerLevel ?? 1, t), t]; },
     },
     {
         id: 'level_80',
@@ -92,7 +101,7 @@ export const ACHIEVEMENTS_DATA: Achievement[] = [
         icon: 'png_commando',
         rewardGold: 8000,
         rewardTickets: 5,
-        getProgress: (stats) => [Math.min(stats.playerLevel ?? 1, 80), 80],
+        getProgress: (stats) => { const t = cfg(`quest.level_80.target`, 80); return [Math.min(stats.playerLevel ?? 1, t), t]; },
     },
     {
         id: 'level_100',
@@ -101,7 +110,7 @@ export const ACHIEVEMENTS_DATA: Achievement[] = [
         icon: 'png_sun',
         rewardGold: 10000,
         rewardTickets: 10,
-        getProgress: (stats) => [Math.min(stats.playerLevel ?? 1, 100), 100],
+        getProgress: (stats) => { const t = cfg(`quest.level_100.target`, 100); return [Math.min(stats.playerLevel ?? 1, t), t]; },
     },
     // ─── Countries ────────────────────────────────────────────────────────────
 
@@ -111,7 +120,7 @@ export const ACHIEVEMENTS_DATA: Achievement[] = [
         description: 'Claim your very first country on the map.',
         icon: 'png_flags',
         rewardGold: 100,
-        getProgress: (stats) => [Math.min(stats.ownedCount, 1), 1],
+        getProgress: (stats) => { const t = cfg(`quest.first_blood.target`, 1); return [Math.min(stats.ownedCount, t), t]; },
     },
     {
         id: 'empire_5',
@@ -119,7 +128,7 @@ export const ACHIEVEMENTS_DATA: Achievement[] = [
         description: 'Claim 5 different countries.',
         icon: 'png_shape',
         rewardGold: 500,
-        getProgress: (stats) => [Math.min(stats.ownedCount, 5), 5],
+        getProgress: (stats) => { const t = cfg(`quest.empire_5.target`, 5); return [Math.min(stats.ownedCount, t), t]; },
     },
     {
         id: 'empire_10',
@@ -128,7 +137,7 @@ export const ACHIEVEMENTS_DATA: Achievement[] = [
         icon: 'png_castle',
         rewardGold: 1000,
         rewardItem: { type: 'avatar', itemId: 'png_rotten_crown', label: 'Rotten Crown' },
-        getProgress: (stats) => [Math.min(stats.ownedCount, 10), 10],
+        getProgress: (stats) => { const t = cfg(`quest.empire_10.target`, 10); return [Math.min(stats.ownedCount, t), t]; },
     },
     {
         id: 'empire_25',
@@ -137,7 +146,7 @@ export const ACHIEVEMENTS_DATA: Achievement[] = [
         icon: 'png_globe',
         rewardGold: 2500,
         rewardTickets: 1,
-        getProgress: (stats) => [Math.min(stats.ownedCount, 25), 25],
+        getProgress: (stats) => { const t = cfg(`quest.empire_25.target`, 25); return [Math.min(stats.ownedCount, t), t]; },
     },
     {
         id: 'empire_50',
@@ -147,7 +156,7 @@ export const ACHIEVEMENTS_DATA: Achievement[] = [
         rewardGold: 1000,
         rewardTickets: 1,
         rewardItem: { type: 'avatar', itemId: 'png_meme_relic_frog', label: 'Chillin' },
-        getProgress: (stats) => [Math.min(stats.ownedCount, 50), 50],
+        getProgress: (stats) => { const t = cfg(`quest.empire_50.target`, 50); return [Math.min(stats.ownedCount, t), t]; },
     },
 
     // ─── Login Streak ─────────────────────────────────────────────────────────
@@ -159,7 +168,7 @@ export const ACHIEVEMENTS_DATA: Achievement[] = [
         icon: 'png_calendar',
         rewardGold: 25000,
         rewardTickets: 2,
-        getProgress: (stats) => [Math.min(stats.loginStreak, 20), 20],
+        getProgress: (stats) => { const t = cfg(`quest.streak_20.target`, 20); return [Math.min(stats.loginStreak, t), t]; },
     },
 
     // ─── Territory ────────────────────────────────────────────────────────────
@@ -170,7 +179,7 @@ export const ACHIEVEMENTS_DATA: Achievement[] = [
         description: 'Control over 1M sq km.',
         icon: 'png_ruler',
         rewardGold: 1500,
-        getProgress: (stats) => [Math.min(stats.areaSqKm, 1_000_000), 1_000_000],
+        getProgress: (stats) => { const t = cfg(`quest.area_1m.target`, 1_000_000); return [Math.min(stats.areaSqKm, t), t]; },
     },
     {
         id: 'area_10m',
@@ -179,7 +188,7 @@ export const ACHIEVEMENTS_DATA: Achievement[] = [
         icon: 'png_mountain',
         rewardGold: 2000,
         rewardTickets: 2,
-        getProgress: (stats) => [Math.min(stats.areaSqKm, 10_000_000), 10_000_000],
+        getProgress: (stats) => { const t = cfg(`quest.area_10m.target`, 10_000_000); return [Math.min(stats.areaSqKm, t), t]; },
     },
     {
         id: 'area_100m',
@@ -188,7 +197,7 @@ export const ACHIEVEMENTS_DATA: Achievement[] = [
         icon: 'png_galaxy',
         rewardGold: 10000,
         rewardTickets: 3,
-        getProgress: (stats) => [Math.min(stats.areaSqKm, 100_000_000), 100_000_000],
+        getProgress: (stats) => { const t = cfg(`quest.area_100m.target`, 100_000_000); return [Math.min(stats.areaSqKm, t), t]; },
     },
 
     // ─── Continent Quests (Premium) ───────────────────────────────────────────
@@ -292,7 +301,7 @@ export const ACHIEVEMENTS_DATA: Achievement[] = [
         icon: 'png_open_scroll',
         rewardGold: 1000,
         rewardTickets: 1,
-        getProgress: (stats) => [Math.min(stats.quizCount ?? 0, 10), 10],
+        getProgress: (stats) => { const t = cfg(`quest.quiz_10.target`, 10); return [Math.min(stats.quizCount ?? 0, t), t]; },
     },
     {
         id: 'quiz_50',
@@ -301,7 +310,7 @@ export const ACHIEVEMENTS_DATA: Achievement[] = [
         icon: 'png_compass',
         rewardGold: 2500,
         rewardTickets: 3,
-        getProgress: (stats) => [Math.min(stats.quizCount ?? 0, 50), 50],
+        getProgress: (stats) => { const t = cfg(`quest.quiz_50.target`, 50); return [Math.min(stats.quizCount ?? 0, t), t]; },
     },
     {
         id: 'excellence_20',
@@ -310,7 +319,7 @@ export const ACHIEVEMENTS_DATA: Achievement[] = [
         icon: 'png_hourglass',
         rewardGold: 5000,
         rewardTickets: 2,
-        getProgress: (stats) => [Math.min(stats.excellentScoreCount ?? 0, 20), 20],
+        getProgress: (stats) => { const t = cfg(`quest.excellence_20.target`, 20); return [Math.min(stats.excellentScoreCount ?? 0, t), t]; },
     },
     {
         id: 'trail_blazer_50',
@@ -319,7 +328,7 @@ export const ACHIEVEMENTS_DATA: Achievement[] = [
         icon: 'png_caravel',
         rewardGold: 3000,
         rewardTickets: 1,
-        getProgress: (stats) => [Math.min(stats.trailBestScore ?? 0, 30), 30],
+        getProgress: (stats) => { const t = cfg(`quest.trail_blazer_50.target`, 30); return [Math.min(stats.trailBestScore ?? 0, t), t]; },
     },
     {
         id: 'gauntlet_ascendant',
@@ -329,7 +338,7 @@ export const ACHIEVEMENTS_DATA: Achievement[] = [
         rewardGold: 10000,
         rewardTickets: 5,
         rewardItem: { type: 'avatar', itemId: 'png_doom_paladin', label: 'Doom Paladin' },
-        getProgress: (stats) => [Math.min(stats.gauntletBestScore ?? 0, 100), 100],
+        getProgress: (stats) => { const t = cfg(`quest.gauntlet_ascendant.target`, 100); return [Math.min(stats.gauntletBestScore ?? 0, t), t]; },
     },
     {
         id: 'perfect_accuracy_15',
@@ -338,7 +347,7 @@ export const ACHIEVEMENTS_DATA: Achievement[] = [
         icon: 'png_sextant',
         rewardGold: 7000,
         rewardTickets: 3,
-        getProgress: (stats) => [Math.min(stats.perfectAccuracyCount ?? 0, 15), 15],
+        getProgress: (stats) => { const t = cfg(`quest.perfect_accuracy_15.target`, 15); return [Math.min(stats.perfectAccuracyCount ?? 0, t), t]; },
     },
     {
         id: 'game_master',
@@ -356,7 +365,130 @@ export const ACHIEVEMENTS_DATA: Achievement[] = [
         rewardGold: 10000,
         rewardTickets: 3,
         rewardItem: { type: 'avatar', itemId: 'png_void_eye', label: 'Void Eye' },
-        getProgress: (stats) => [Math.min(stats.dailyFirstPlaceWins ?? 0, 5), 5],
+        getProgress: (stats) => { const t = cfg(`quest.daily_champion_5.target`, 5); return [Math.min(stats.dailyFirstPlaceWins ?? 0, t), t]; },
+    },
+
+    // ─── Daily Challenge, Compass, Map Maker ──────────────────────────────────
+
+    {
+        id: 'dc_streak_7',
+        title: 'Week Warrior',
+        description: 'Reach a 7-day Daily Challenge streak.',
+        icon: 'png_daily_week_warrior',
+        rewardGold: 5000,
+        rewardTickets: 2,
+        getProgress: (stats) => serverProgress(stats, 'dc_best_streak', 'dc_streak_7', 7),
+    },
+    {
+        id: 'dc_streak_30',
+        title: 'Habit Formed',
+        description: 'Reach a 30-day Daily Challenge streak.',
+        icon: 'png_daily_habit_formed',
+        rewardGold: 25000,
+        rewardTickets: 8,
+        getProgress: (stats) => serverProgress(stats, 'dc_best_streak', 'dc_streak_30', 30),
+    },
+    {
+        id: 'dc_correct_100',
+        title: 'Daily Scholar',
+        description: 'Answer 100 Daily Challenge questions correctly.',
+        icon: 'png_daily_scholar',
+        rewardGold: 15000,
+        rewardTickets: 5,
+        getProgress: (stats) => serverProgress(stats, 'dc_correct', 'dc_correct_100', 100),
+    },
+    {
+        id: 'compass_bull_20',
+        title: 'Sharpshooter',
+        description: 'Hit 20 bullseyes in Compass.',
+        icon: 'png_compass_sharpshooter',
+        rewardGold: 10000,
+        rewardTickets: 3,
+        getProgress: (stats) => serverProgress(stats, 'compass_bulls', 'compass_bull_20', 20),
+    },
+    {
+        id: 'compass_bull_50',
+        title: 'True North',
+        description: 'Hit 50 bullseyes in Compass.',
+        icon: 'png_compass_true_north',
+        rewardGold: 40000,
+        rewardTickets: 10,
+        getProgress: (stats) => serverProgress(stats, 'compass_bulls', 'compass_bull_50', 50),
+    },
+    {
+        id: 'compass_triple',
+        title: 'Perfect Bearing',
+        description: 'Hit 3 bullseyes in a single Compass quiz.',
+        icon: 'png_compass_perfect_bearing',
+        rewardGold: 15000,
+        rewardTickets: 5,
+        getProgress: (stats) => serverProgress(stats, 'compass_best', 'compass_triple', 3),
+    },
+    {
+        id: 'draw_perf_20',
+        title: 'Steady Hand',
+        description: 'Draw 20 Perfect borders in Map Maker.',
+        icon: 'png_mapmaker_steady_hand',
+        rewardGold: 10000,
+        rewardTickets: 3,
+        getProgress: (stats) => serverProgress(stats, 'draw_perfects', 'draw_perf_20', 20),
+    },
+    {
+        id: 'draw_perf_50',
+        title: 'Master Cartographer',
+        description: 'Draw 50 Perfect borders in Map Maker.',
+        icon: 'png_mapmaker_master_cartographer',
+        rewardGold: 40000,
+        rewardTickets: 10,
+        getProgress: (stats) => serverProgress(stats, 'draw_perfects', 'draw_perf_50', 50),
+    },
+    {
+        id: 'draw_plays_50',
+        title: 'Map Maker Regular',
+        description: 'Play 50 Map Maker quizzes.',
+        icon: 'png_mapmaker_regular',
+        rewardGold: 12000,
+        rewardTickets: 4,
+        getProgress: (stats) => serverProgress(stats, 'draw_plays', 'draw_plays_50', 50),
+    },
+
+    // ─── Passport ─────────────────────────────────────────────────────────────
+
+    {
+        id: 'stamp_1',
+        title: 'First Stamp',
+        description: 'Collect 1 Passport stamp.',
+        icon: 'png_passport_first_stamp',
+        rewardGold: 2000,
+        rewardTickets: 1,
+        getProgress: (stats) => serverProgress(stats, 'stamps', 'stamp_1', 1),
+    },
+    {
+        id: 'stamp_5',
+        title: 'Frequent Flyer',
+        description: 'Collect 5 Passport stamps.',
+        icon: 'png_passport_frequent_flyer',
+        rewardGold: 5000,
+        rewardTickets: 2,
+        getProgress: (stats) => serverProgress(stats, 'stamps', 'stamp_5', 5),
+    },
+    {
+        id: 'stamp_15',
+        title: 'Seasoned Traveler',
+        description: 'Collect 15 Passport stamps.',
+        icon: 'png_passport_seasoned_traveler',
+        rewardGold: 15000,
+        rewardTickets: 5,
+        getProgress: (stats) => serverProgress(stats, 'stamps', 'stamp_15', 15),
+    },
+    {
+        id: 'stamp_40',
+        title: 'Passport Full',
+        description: 'Collect 40 Passport stamps.',
+        icon: 'png_passport_full',
+        rewardGold: 50000,
+        rewardTickets: 15,
+        getProgress: (stats) => serverProgress(stats, 'stamps', 'stamp_40', 40),
     },
 
     // ─── Collection ───────────────────────────────────────────────────────────
@@ -368,7 +500,7 @@ export const ACHIEVEMENTS_DATA: Achievement[] = [
         icon: 'png_theater_mask',
         rewardGold: 3000,
         rewardTickets: 1,
-        getProgress: (stats) => [Math.min(stats.ownedAvatarCount ?? 0, 10), 10],
+        getProgress: (stats) => { const t = cfg(`quest.avatar_collector_10.target`, 10); return [Math.min(stats.ownedAvatarCount ?? 0, t), t]; },
     },
     {
         id: 'max_tier_avatar',
@@ -397,7 +529,7 @@ export const ACHIEVEMENTS_DATA: Achievement[] = [
             { type: 'avatar', itemId: 'png_divine_high_king', label: 'Divine High King' },
             { type: 'avatar', itemId: 'png_divine_high_queen', label: 'Divine High Queen' },
         ],
-        getProgress: (stats) => [Math.min(stats.ownedCount, 250), 250],
+        getProgress: (stats) => { const t = cfg(`quest.complete_the_world.target`, 250); return [Math.min(stats.ownedCount, t), t]; },
     },
     {
         // Hidden as ??? until the user owns the Dark Scroll upgrade
@@ -438,6 +570,89 @@ export const ACHIEVEMENTS_DATA: Achievement[] = [
         },
     },
 
+    // ─── Wonders + Gem Hunt (locked until World Domination claimed) ───────────
+
+    {
+        id: 'wonder_1',
+        title: 'Brush of Wonder',
+        description: 'Complete 1 Wonder.',
+        icon: 'png_wonder_brush',
+        prerequisite: 'complete_the_world',
+        rewardGold: 25000,
+        rewardGems: 1,
+        getProgress: (stats) => serverProgress(stats, 'wonders_done', 'wonder_1', 1),
+    },
+    {
+        id: 'wonder_3',
+        title: 'Wonder Painter',
+        description: 'Complete 3 Wonders.',
+        icon: 'png_wonder_painter',
+        prerequisite: 'complete_the_world',
+        rewardGold: 75000,
+        rewardTickets: 10,
+        getProgress: (stats) => serverProgress(stats, 'wonders_done', 'wonder_3', 3),
+    },
+    {
+        id: 'wonder_6',
+        title: 'Wonder Curator',
+        description: 'Complete 6 Wonders.',
+        icon: 'png_wonder_curator',
+        prerequisite: 'complete_the_world',
+        rewardGold: 200000,
+        rewardGems: 1,
+        getProgress: (stats) => serverProgress(stats, 'wonders_done', 'wonder_6', 6),
+    },
+    {
+        id: 'wonder_10',
+        title: 'Wonder Master',
+        description: 'Complete all 10 Wonders.',
+        icon: 'png_wonder_master',
+        prerequisite: 'complete_the_world',
+        rewardGold: 500000,
+        rewardTickets: 40,
+        getProgress: (stats) => serverProgress(stats, 'wonders_done', 'wonder_10', 10),
+    },
+    {
+        id: 'hunt_1',
+        title: 'Gem Hunter',
+        description: 'Win 1 Gem Hunt.',
+        icon: 'png_gem_hunter',
+        prerequisite: 'complete_the_world',
+        rewardGold: 10000,
+        rewardTickets: 3,
+        getProgress: (stats) => serverProgress(stats, 'hunt_wins', 'hunt_1', 1),
+    },
+    {
+        id: 'hunt_5',
+        title: 'Gem Seeker',
+        description: 'Win 5 Gem Hunts.',
+        icon: 'png_gem_seeker',
+        prerequisite: 'complete_the_world',
+        rewardGold: 30000,
+        rewardTickets: 8,
+        getProgress: (stats) => serverProgress(stats, 'hunt_wins', 'hunt_5', 5),
+    },
+    {
+        id: 'hunt_15',
+        title: 'Gem Hoarder',
+        description: 'Win 15 Gem Hunts.',
+        icon: 'png_gem_hoarder',
+        prerequisite: 'complete_the_world',
+        rewardGold: 90000,
+        rewardTickets: 15,
+        getProgress: (stats) => serverProgress(stats, 'hunt_wins', 'hunt_15', 15),
+    },
+    {
+        id: 'hunt_30',
+        title: 'Gem Legend',
+        description: 'Win 30 Gem Hunts.',
+        icon: 'png_gem_legend',
+        prerequisite: 'complete_the_world',
+        rewardGold: 200000,
+        rewardTickets: 30,
+        getProgress: (stats) => serverProgress(stats, 'hunt_wins', 'hunt_30', 30),
+    },
+
     // ─── Transcendent Level Quests (locked until World Domination claimed) ────
 
     {
@@ -449,7 +664,7 @@ export const ACHIEVEMENTS_DATA: Achievement[] = [
         rewardGold: 25000,
         rewardTickets: 15,
         rewardItem: { type: 'avatar', itemId: 'png_void_herald', label: 'Void Herald' },
-        getProgress: (stats) => [Math.min(stats.playerLevel ?? 1, 150), 150],
+        getProgress: (stats) => { const t = cfg(`quest.level_150.target`, 150); return [Math.min(stats.playerLevel ?? 1, t), t]; },
     },
     {
         id: 'level_200',
@@ -460,7 +675,7 @@ export const ACHIEVEMENTS_DATA: Achievement[] = [
         rewardGold: 50000,
         rewardTickets: 20,
         rewardItem: { type: 'avatar', itemId: 'png_atlas_titan', label: 'Atlas Titan' },
-        getProgress: (stats) => [Math.min(stats.playerLevel ?? 1, 200), 200],
+        getProgress: (stats) => { const t = cfg(`quest.level_200.target`, 200); return [Math.min(stats.playerLevel ?? 1, t), t]; },
     },
     {
         id: 'level_250',
@@ -471,7 +686,7 @@ export const ACHIEVEMENTS_DATA: Achievement[] = [
         rewardGold: 100000,
         rewardTickets: 25,
         rewardItem: { type: 'avatar', itemId: 'png_eternal_emperor', label: 'Eternal Emperor' },
-        getProgress: (stats) => [Math.min(stats.playerLevel ?? 1, 250), 250],
+        getProgress: (stats) => { const t = cfg(`quest.level_250.target`, 250); return [Math.min(stats.playerLevel ?? 1, t), t]; },
     },
     {
         id: 'level_300',
@@ -482,6 +697,59 @@ export const ACHIEVEMENTS_DATA: Achievement[] = [
         rewardGold: 250000,
         rewardTickets: 30,
         rewardItem: { type: 'avatar', itemId: 'png_void_ascendant', label: 'Void Ascendant' },
-        getProgress: (stats) => [Math.min(stats.playerLevel ?? 1, 300), 300],
+        getProgress: (stats) => { const t = cfg(`quest.level_300.target`, 300); return [Math.min(stats.playerLevel ?? 1, t), t]; },
+    },
+
+    // ─── Levels 400+ (each unlocks after the previous level quest) ───────────
+
+    {
+        id: 'level_400',
+        title: 'Realm Breaker',
+        description: 'Reach Level 400.',
+        icon: 'png_level_realm_breaker',
+        prerequisite: 'level_300',
+        rewardGold: 0,
+        rewardGems: 1,
+        rewardTickets: 40,
+        getProgress: (stats) => { const t = cfg(`quest.level_400.target`, 400); return [Math.min(stats.playerLevel ?? 1, t), t]; },
+    },
+    {
+        id: 'level_500',
+        title: 'Titan of Knowledge',
+        description: 'Reach Level 500.',
+        icon: 'png_level_titan_of_knowledge',
+        prerequisite: 'level_400',
+        rewardGold: 0,
+        rewardGems: 1,
+        rewardTickets: 50,
+        getProgress: (stats) => { const t = cfg(`quest.level_500.target`, 500); return [Math.min(stats.playerLevel ?? 1, t), t]; },
+    },
+    {
+        id: 'level_600',
+        title: 'The Last Horizon',
+        description: 'Reach Level 600.',
+        icon: 'png_level_last_horizon',
+        prerequisite: 'level_500',
+        rewardGold: 0,
+        rewardGems: 1,
+        rewardTickets: 60,
+        getProgress: (stats) => { const t = cfg(`quest.level_600.target`, 600); return [Math.min(stats.playerLevel ?? 1, t), t]; },
     },
 ];
+
+// Rewards (and numeric targets, above) come from game_config (dashboard); the literals are fallbacks.
+// Descriptions that mention the default target follow the configured one.
+for (const a of ACHIEVEMENTS_DATA) {
+    const gold = a.rewardGold, tickets = a.rewardTickets, desc = a.description;
+    Object.defineProperty(a, 'rewardGold', { get: () => cfg(`quest.${a.id}.gold`, gold), enumerable: true });
+    if (a.rewardGems !== undefined) { const gems = a.rewardGems; Object.defineProperty(a, 'rewardGems', { get: () => cfg(`quest.${a.id}.gems`, gems), enumerable: true }); }
+    if (tickets !== undefined) Object.defineProperty(a, 'rewardTickets', { get: () => cfg(`quest.${a.id}.tickets`, tickets), enumerable: true });
+    const base = (desc.match(/[\d,]+/g) ?? []).map(n => Number(n.replace(/,/g, '')))[0];
+    if (base !== undefined) {
+        const key = `quest.${a.id}.target`;
+        Object.defineProperty(a, 'description', { get: () => {
+            const t = cfg(key, base);
+            return t === base ? desc : desc.replace(base.toLocaleString('en-US'), t.toLocaleString('en-US')).replace(String(base), String(t));
+        }, enumerable: true });
+    }
+}

@@ -13,9 +13,9 @@ interface Props {
 }
 
 const BANNER_HEIGHT = 64;
-const EASE_IN = 1000;
-const VISIBLE = 4000;
-const EASE_OUT = 1000;
+const EASE_IN = 1500;
+const VISIBLE = 6500;
+const EASE_OUT = 1500;
 
 export default function QuestToastBanner({ message, onDismiss, onNavigateToQuests, highlightId }: Props) {
   const insets = useSafeAreaInsets();

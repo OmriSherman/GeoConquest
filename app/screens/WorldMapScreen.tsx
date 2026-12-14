@@ -10,11 +10,13 @@ import {
 import { Country, getCountryPrice } from '../types';
 import { fetchCountries } from '../lib/countryData';
 import { t } from '../lib/i18n';
+import { useAlert } from '../context/AlertContext';
 import { useGame } from '../context/GameContext';
 import CountryTile from '../components/CountryTile';
 import GoldDisplay from '../components/GoldDisplay';
 
 export default function WorldMapScreen() {
+  const { showNotEnoughGoldAlert } = useAlert();
   const { isOwned, canAfford, purchaseCountry, goldBalance } = useGame();
   const [countries, setCountries] = useState<Country[]>([]);
   const [loading, setLoading] = useState(true);
@@ -35,10 +37,7 @@ export default function WorldMapScreen() {
       return;
     }
     if (!canAfford(price)) {
-      Alert.alert(
-        t('worldMap.notEnoughGold'),
-        t('worldMap.notEnoughGoldBody', { cost: price, country: country.name }),
-      );
+      showNotEnoughGoldAlert({ itemName: country.name });
       return;
     }
 

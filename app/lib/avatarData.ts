@@ -1,4 +1,6 @@
+import { cfg } from './gameConfig';
 import { CHEST_AVATARS } from './dailyChest';
+import { getLocale, t } from './i18n';
 // ─── Avatar Characters ────────────────────────────────────────────────────────
 
 export interface AvatarOption {
@@ -194,6 +196,13 @@ export const CUSTOM_AVATARS: CustomAvatarOption[] = [
     { key: 'png_gigachad_cartographer', label: 'Gigachad Cartographer',  culture: 'Internet Legends', price: 7500, isPremium: true, cosmetic: false },
     { key: 'png_surprised_explorer',    label: 'Surprised Explorer',    culture: 'Internet Legends', price: 5500, isPremium: true, cosmetic: false },
     { key: 'png_wojak_wanderer',        label: 'Wojak Wanderer',        culture: 'Internet Legends', price: 5000, isPremium: true, cosmetic: false },
+
+    // ── Mascot collection ───────────────────────────────────────────────────
+    { key: 'png_devil_unimpressed',  label: 'Whatever..',      culture: 'Mascots', price: 50000, isPremium: true, isPremiumSubscription: true, requiresLevel: 60 },
+    { key: 'png_pip',                label: 'Pip',             culture: 'Mascots', price: 3000, isPremium: true },
+    { key: 'png_madame_merchant',    label: 'Madame Merchant', culture: 'Mascots', price: 4500, isPremium: true },
+    { key: 'png_captain_compass',    label: 'Captain Compass', culture: 'Mascots', price: 6000, isPremium: true },
+    { key: 'png_atlas',              label: 'Atlas',           culture: 'Mascots', price: 7500, isPremium: true },
 
 ];
 
@@ -536,6 +545,20 @@ export const FLAG_OPTIONS: FlagOption[] = [
     { emoji: '🇺🇳', label: 'United Nations', category: 'symbol', price: 1500, isPremium: false },
 ];
 
+// Country flags show their name in the player's language: the same names the quizzes use (country-i18n.json),
+// read live so a language switch updates them. Keyed by the flag emoji's two regional-indicator letters.
+const COUNTRY_I18N = require('../assets/data/country-i18n.json') as Record<string, Record<string, { name: string }>>;
+function flagCca2(emoji: string): string | null {
+  const n = Array.from(emoji).map(c => (c.codePointAt(0) ?? 0) - 0x1F1E6);
+  return n.length === 2 && n.every(x => x >= 0 && x < 26) ? String.fromCharCode(65 + n[0], 65 + n[1]) : null;
+}
+for (const f of FLAG_OPTIONS) {
+  const cc = f.category === 'country' ? flagCca2(f.emoji) : null;
+  if (!cc) continue;
+  const en = f.label;
+  Object.defineProperty(f, 'label', { get: () => COUNTRY_I18N[getLocale()]?.[cc]?.name || en, enumerable: true });
+}
+
 // ─── Profanity filter ─────────────────────────────────────────────────────────
 
 const BAD_WORDS = [
@@ -546,6 +569,18 @@ const BAD_WORDS = [
     'testicle', 'wanker', 'twat', 'bollocks', 'arsehole',
 ];
 
+// Prices and level gates come from game_config (dashboard); the literals above are the offline fallbacks.
+for (const a of [...CUSTOM_AVATARS, ...CUSTOM_FLAGS] as { key: string; price: number; requiresLevel?: number }[]) {
+    const price = a.price, level = a.requiresLevel;
+    Object.defineProperty(a, 'price', { get: () => cfg(`avatar.price.${a.key}`, price), enumerable: true });
+    if (level !== undefined) Object.defineProperty(a, 'requiresLevel', { get: () => cfg(`avatar.level.${a.key}`, level), enumerable: true });
+}
+
+for (const f of FLAG_OPTIONS) {
+    const price = f.price;
+    Object.defineProperty(f, 'price', { get: () => cfg(`avatar.price.${f.emoji}`, price), enumerable: true });
+}
+
 export function containsProfanity(text: string): boolean {
     const lower = text.toLowerCase().replace(/[^a-z]/g, '');
     return BAD_WORDS.some(word => lower.includes(word));
@@ -553,9 +588,9 @@ export function containsProfanity(text: string): boolean {
 
 export function isValidUsername(username: string): { valid: boolean; error?: string } {
     const trimmed = username.trim();
-    if (trimmed.length < 3) return { valid: false, error: 'Username must be at least 3 characters' };
-    if (trimmed.length > 20) return { valid: false, error: 'Username must be 20 characters or fewer' };
-    if (!/^[a-zA-Z0-9_]+$/.test(trimmed)) return { valid: false, error: 'Only letters, numbers, and underscores' };
-    if (containsProfanity(trimmed)) return { valid: false, error: "Username contains inappropriate language" };
+    if (trimmed.length < 3) return { valid: false, error: t('username.tooShort') };
+    if (trimmed.length > 20) return { valid: false, error: t('username.tooLong') };
+    if (!/^[a-zA-Z0-9_]+$/.test(trimmed)) return { valid: false, error: t('username.badChars') };
+    if (containsProfanity(trimmed)) return { valid: false, error: t('username.profanity') };
     return { valid: true };
 }

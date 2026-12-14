@@ -15,13 +15,18 @@ import {
   playDevilLaugh,
   playXpGain,
   playPurchase,
+  playGoldLoss,
   playGauntletTier,
   playGauntletFail,
+  playQuestComplete,
 } from '../lib/audio';
 import { recordQuizCompletion } from './AchievementsScreen';
+import { cfg, serverRewardsFor } from '../lib/gameConfig';
 import { useToast } from '../context/ToastContext';
+import { newlyCompletedQuests, questTitle } from '../lib/dailyQuests';
 import { useAuth } from '../context/AuthContext';
-import { useAlert } from '../context/AlertContext';
+import { useAlert, storeButtons } from '../context/AlertContext';
+import StoreUpsellCard from '../components/StoreUpsellCard';
 import { useGame } from '../context/GameContext';
 import { ACHIEVEMENTS_DATA } from '../lib/achievementsData';
 import { calcQuizXP, getLevelInfo } from '../lib/xpSystem';
@@ -29,10 +34,12 @@ import TopFallConfetti from '../components/TopFallConfetti';
 import AvatarDisplayComponent from '../components/AvatarDisplay';
 import AnalogCountdownClock from '../components/AnalogCountdownClock';
 import { XpAmount } from '../components/XpIcon';
-import { showRewardedAd } from '../lib/rewardedAds';
+import { showRewardedAd, adFailureMessage, claimAdReward, logAdEvent } from '../lib/rewardedAds';
+import { isMissingRpc } from '../lib/gameConfig';
+import { MAX_BOOST_ADS_PER_DAY, getBoostAdsUsed, addBoostAdUsed } from '../lib/boostAds';
 import { supabase } from '../lib/supabase';
 import { STORE_NAME, STORE_URL } from '../lib/storeLinks';
-import { t } from '../lib/i18n';
+import { t, fwdArrow } from '../lib/i18n';
 import { DEV_MODE } from '../lib/devMode';
 import { consumePotionPreview, PotionEffect } from '../lib/potionPreview';
 import { REWARD_IMAGES } from '../lib/dailyChest';
@@ -60,10 +67,11 @@ const SHARE_QUIZ_ICON_IMAGES: Record<string, any> = {
   shape: require('../../assets/avatars/shape.png'),
   capitals: require('../../assets/avatars/building.png'),
   borders: require('../../assets/avatars/border.png'),
-  trail: require('../../assets/avatars/compass.png'),
+  trail: require('../../assets/avatars/ancient_map.png'),
   millionaire: require('../../assets/avatars/gold_bag.png'),
   nightmare: require('../../assets/avatars/skull.png'),
-  gauntlet: require('../../assets/avatars/crucible.png'),
+  gauntlet: require('../../assets/avatars/galaxy.png'),
+  compass: require('../../assets/avatars/compass.png'),
 };
 let ViewShot: any = FallbackView;
 let captureRef: ((ref: any, opts?: any) => Promise<string>) | null = null;
@@ -91,28 +99,87 @@ function achIconNode(key: string | undefined, fallbackKey: string) {
 }
 
 export default function QuizResultsScreen({ navigation, route }: Props) {
-  const { score, total, goldEarned, quizType, elapsedSeconds, tierAccent, tierLabel, tierBg, rewardMultiplier = 1, millionairePowerUpsUsed, xpOverride } = route.params;
+  const { score, total, goldEarned, quizType, elapsedSeconds, tierAccent, tierLabel, tierBg, rewardMultiplier = 1, comboExtra = 0, serverExtra, millionairePowerUpsUsed, xpOverride, penaltyPercent, difficulty, repeatWin } = route.params;
   const percentage = Math.round((score / total) * 100);
   const { showToast } = useToast();
-  const { user, addXP, addGold, profile, refreshProfile, incrementQuizCount, nextQuizBoostActive, setNextQuizBoostActive, consumeNextQuizBoost, refundMap, maps, deductMap, mapsNextRefillAt, mapsAdsUsedToday, grantAdMap, unlockedItems, devInfiniteMapsEnabled } = useAuth();
+  const { user, addXP, addGold, profile, refreshProfile, incrementQuizCount, nextQuizBoostActive, setNextQuizBoostActive, consumeNextQuizBoost, maps, deductMap, mapsNextRefillAt, mapsAdsUsedToday, grantAdMap, unlockedItems } = useAuth();
   const { showAlert } = useAlert();
   const { triggerQuestToast } = useGame();
 
   const tickets = profile?.tickets ?? 0;
   const isConqueror = profile?.is_conquerer ?? false;
-  const skipMapCheck = isConqueror || devInfiniteMapsEnabled || (!DEV_MODE && unlockedItems.has('upgrade_infinite_maps'));
+  const skipMapCheck = isConqueror || unlockedItems.has('upgrade_infinite_maps'); // Unlimited Maps purchase
 
   const [xpEarned, setXpEarned] = useState(0);
   const [potionsUsed, setPotionsUsed] = useState<PotionEffect[]>([]);
   const [potionSyncError, setPotionSyncError] = useState<string | null>(null);
   const [xpTier, setXpTier] = useState<1 | 1.5 | 2>(1);
   const [boostApplied, setBoostApplied] = useState(false);
+  const [eventMult, setEventMult] = useState(1);
   const [showConfetti, setShowConfetti] = useState(false);
   const [levelUpTo, setLevelUpTo] = useState<number | null>(null);
   const [levelBonusGold, setLevelBonusGold] = useState(0);
   const [showCoinBurst, setShowCoinBurst] = useState(false);
   const [coinBurstNonce, setCoinBurstNonce] = useState(0);
   const [showMapsModal, setShowMapsModal] = useState(false);
+  useEffect(() => { if (showMapsModal) logAdEvent('map_results', 'offered'); }, [showMapsModal]);
+  const [boostAdsUsed, setBoostAdsUsed] = useState(MAX_BOOST_ADS_PER_DAY); // start "used up" so the button never flashes before the count loads
+  const boostUid = user?.id ?? profile?.id;
+  const [boostAdsMax, setBoostAdsMax] = useState(MAX_BOOST_ADS_PER_DAY);
+  // "Double this quiz's gold" (server, 20261221 migration). null = not known yet, false = migration not run -> old next-quiz boost.
+  const [doubleSupported, setDoubleSupported] = useState<boolean | null>(null);
+  const [doubleBase, setDoubleBase] = useState(0); // this quiz's base gold; set once the reward animation has finished
+  const [doubled, setDoubled] = useState(false);
+  useEffect(() => {
+    if (!boostUid) return;
+    if (DEV_MODE) { setDoubleSupported(false); getBoostAdsUsed(boostUid).then(setBoostAdsUsed); return; }
+    void Promise.resolve(supabase.rpc('ad_double_status')).then(({ data, error }) => {
+      if (!error && data) { setDoubleSupported(true); setBoostAdsUsed(Number(data.used)); setBoostAdsMax(Number(data.max)); return; }
+      setDoubleSupported(isMissingRpc(error) ? false : null);
+      if (isMissingRpc(error)) getBoostAdsUsed(boostUid).then(setBoostAdsUsed);
+    });
+  }, [boostUid]);
+  const canOfferBoost = ['flag', 'shape', 'capitals', 'borders', 'trail'].includes(quizType) && boostAdsUsed < boostAdsMax
+    && (doubleSupported === true ? doubleBase > 0 && !doubled : doubleSupported === false && !nextQuizBoostActive);
+  const doubleOfferLogged = useRef(false);
+  useEffect(() => { if (canOfferBoost && !doubleOfferLogged.current) { doubleOfferLogged.current = true; logAdEvent('double_results', 'offered'); } }, [canOfferBoost]);
+
+  const boostAdBusy = useRef(false); // double-tap guard: one ad at a time
+  async function handleWatchBoostAd() {
+    if (!boostUid || boostAdBusy.current) return;
+    boostAdBusy.current = true;
+    try {
+      const adResult = await showRewardedAd('double_results');
+      if (!adResult.rewarded) {
+        if (adResult.reason === 'closed_without_reward') return;
+        showAlert({ title: t('results.adUnavailableTitle'), message: adFailureMessage(adResult, t('quizMenu.adUnavailableBody')) });
+        return;
+      }
+      if (doubleSupported) {
+        try {
+          const data: any = await claimAdReward(async () => {
+            const r = await supabase.rpc('claim_ad_double', { p_key: route.key });
+            if (r.error) throw r.error;
+            return r.data;
+          });
+          setDoubled(true);
+          setBoostAdsUsed(Number(data.used));
+          showToast({ title: t('results.doubledTitle'), message: t('results.doubledMsg', { gold: Number(data.gold_added).toLocaleString() }) });
+          await animateGoldDelta(Number(data.gold_added));
+          playPurchase();
+          void refreshProfile().catch(() => {});
+        } catch (err: any) {
+          showAlert({ title: t('common.error'), message: String(err?.message ?? err) });
+        }
+        return;
+      }
+      setBoostAdsUsed(await addBoostAdUsed(boostUid));
+      await setNextQuizBoostActive(true);
+      showToast({ title: t('results.boostReady'), message: t('results.boostReadyMsg') });
+    } finally {
+      boostAdBusy.current = false;
+    }
+  }
   const [mapsRemainingSeconds, setMapsRemainingSeconds] = useState(0);
   const [mapsActionLoading, setMapsActionLoading] = useState(false);
 
@@ -151,10 +218,11 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
     millionaire: t('nav.millionaireQuiz'),
     nightmare: t('nav.nightmareMode'),
     gauntlet: t('quiz.gauntlet'),
+    compass: t('compass.title'),
   };
 
   function buildShareMessage() {
-    return `This is how much I scored in the quiz, think you can do better?\nGeoConquest - find us on ${STORE_NAME}\n${STORE_URL}`;
+    return t('share.result', { store: STORE_NAME, url: STORE_URL });
   }
 
   async function handleShare() {
@@ -168,7 +236,7 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
       const uri = await captureRef(shareCaptureRef, { format: 'png', quality: 0.95 });
       const isAvailable = Sharing ? await Sharing.isAvailableAsync() : false;
       if (isAvailable) {
-        await Sharing?.shareAsync(uri, { mimeType: 'image/png', dialogTitle: 'Share Your Result' });
+        await Sharing?.shareAsync(uri, { mimeType: 'image/png', dialogTitle: t('share.resultDialog') });
         return;
       }
       await Share.share({ message: `${shareMessage}\n${uri}` });
@@ -280,7 +348,7 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
     const gainStart = Math.max(0, delta);
     const penaltyTarget = Math.abs(Math.min(0, delta));
 
-    await animateCounterValue(start, target, 1100, (value) => {
+    await animateCounterValue(start, target, 900, (value) => {
       displayGoldRef.current = value;
       setDisplayGoldTotal(value);
       if (delta > 0) {
@@ -301,7 +369,7 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
     onLevelBonusApplied?: () => void,
   ) {
     if (delta <= 0) return;
-    const xpAnimationDurationMs = 1700;
+    const xpAnimationDurationMs = 1300;
     if (isUnmountedRef.current) return;
     const xpTickSound = playXpGain(xpAnimationDurationMs, 10, () => isUnmountedRef.current);
 
@@ -423,41 +491,72 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
         setShowConfetti(true);
       }
 
-      if (percentage === 100 && quizType !== 'millionaire' && !isConqueror) {
-        try {
-          if (await refundMap()) {
-            showToast({ title: t('results.mapReturned'), message: t('results.mapReturnedBody') });
-          }
-        } catch { /* silent — refund is a bonus */ }
-      }
-
-      const xp = xpOverride !== undefined ? xpOverride : Math.round(calcQuizXP(quizType, score, total, newlyCompletedNightmare) * rewardMultiplier);
+      let xp = xpOverride !== undefined ? xpOverride : Math.round(calcQuizXP(quizType, score, total, newlyCompletedNightmare) * rewardMultiplier);
       const isBoostEligibleQuiz = ['flag', 'shape', 'capitals', 'borders', 'trail'].includes(quizType);
       const shouldApplyBoost = isBoostEligibleQuiz && nextQuizBoostActive;
       const conquerorMultiplier = isConqueror ? 2 : 1;
-      const baseEffectiveXp = (shouldApplyBoost ? xp * 2 : xp) * conquerorMultiplier;
+      let baseEffectiveXp = (shouldApplyBoost ? xp * 2 : xp) * conquerorMultiplier;
       let effectiveXp = baseEffectiveXp;
       let potionGoldBonus = 0;
 
       const quizResultUserId = user?.id ?? profile?.id;
-      if (quizResultUserId && DEV_MODE) {
+
+      // Server-settled path (5c): the server computes gold/XP/potions/level-up gold and credits them in one call.
+      let settled: any = null;
+      const useServer = !DEV_MODE && !!quizResultUserId && serverRewardsFor(quizType)
+        && !(quizType === 'nightmare' && penaltyPercent !== undefined); // the Nightmare loss is settled by nightmare_loss()
+      if (useServer) {
+        const res = await supabase.rpc('submit_quiz_result', {
+          p_key: route.key, p_quiz_type: quizType, p_difficulty: difficulty ?? null,
+          p_score: score, p_total: total, p_combo_extra: comboExtra,
+          p_elapsed: Math.max(0, Math.floor(elapsedSeconds ?? 0)), p_boost: shouldApplyBoost, p_extra: serverExtra ?? {},
+        });
+        if (!res.error && res.data) {
+          settled = res.data;
+          xp = Number(settled.xp);
+          baseEffectiveXp = Number(settled.xp_credited);
+          effectiveXp = baseEffectiveXp;
+        } else {
+          const message = t('results.syncFailed');
+          setPotionSyncError(message);
+          showToast({ title: t('results.syncUnavailable'), message });
+          console.warn('[QuizResults] submit_quiz_result failed:', res.error?.code, res.error?.message);
+        }
+      }
+
+      if (settled) {
+        setPotionsUsed((settled.potions_used ?? []) as PotionEffect[]);
+        const potionXp = Number(settled.potion_xp ?? 0);
+        potionGoldBonus = Number(settled.potion_gold ?? 0);
+        effectiveXp += potionXp;
+        if (!settled.duplicate && (potionXp > 0 || potionGoldBonus > 0)) {
+          showToast({ title: t('results.potionBoostApplied'), message: t('results.potionLine', { xp: potionXp, gold: potionGoldBonus }) });
+        }
+      } else if (quizResultUserId && DEV_MODE) {
         const used = await consumePotionPreview(quizResultUserId, route.key, xp, goldEarned);
         setPotionsUsed(used);
         effectiveXp += used.filter(p => p.kind === 'xp_potion').reduce((sum, p) => sum + (p.bonus ?? 0), 0);
         potionGoldBonus = used.filter(p => p.kind === 'gold_potion').reduce((sum, p) => sum + (p.bonus ?? 0), 0);
-      } else if (quizResultUserId) {
+        // Dev builds skip the server payout, but still log the result so Daily Quests can be tested (amounts are only a record; dev gold is local).
+        const devRow = { user_id: quizResultUserId, quiz_type: quizType, score, gold_earned: goldEarned, total_questions: total, xp_earned: baseEffectiveXp, potion_base_xp: xp, client_result_key: route.key };
+        const devSaved = await supabase.from('quiz_results').insert(difficulty ? { ...devRow, difficulty } : devRow);
+        if (devSaved.error && difficulty) await supabase.from('quiz_results').insert(devRow);
+      } else if (quizResultUserId && !useServer) {
         const payload = {
           user_id: quizResultUserId, quiz_type: quizType, score,
           gold_earned: goldEarned, total_questions: total,
           xp_earned: baseEffectiveXp, potion_base_xp: xp,
           client_result_key: route.key,
+          ...(difficulty ? { difficulty } : null),
         };
         // Same key on retry: the database grants potion bonuses only once.
         let saved = await supabase.from('quiz_results').insert(payload)
           .select('potion_xp_bonus,potion_gold_bonus,potions_used').maybeSingle();
         const firstError = saved.error;
         if (saved.error) {
-          saved = await supabase.from('quiz_results').insert(payload)
+          // Retry without the difficulty column in case its migration hasn't been applied yet
+          const { difficulty: _difficulty, ...legacyPayload } = payload as typeof payload & { difficulty?: string };
+          saved = await supabase.from('quiz_results').insert(legacyPayload)
             .select('potion_xp_bonus,potion_gold_bonus,potions_used').maybeSingle();
         }
         if (!saved.data) {
@@ -470,7 +569,7 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
           potionGoldBonus = Number(saved.data.potion_gold_bonus ?? 0);
           effectiveXp += potionXp;
           if (potionXp > 0 || potionGoldBonus > 0) {
-            showToast({ title: t('results.potionBoostApplied'), message: `+${potionXp} XP · +${potionGoldBonus} gold` });
+            showToast({ title: t('results.potionBoostApplied'), message: t('results.potionLine', { xp: potionXp, gold: potionGoldBonus }) });
           }
         } else {
           const failure = firstError ?? saved.error;
@@ -482,26 +581,58 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
         }
       }
 
+      // Daily Quests: remember how long the quiz took (for the speed quest). Harmless if the migration isn't run yet.
+      if (quizResultUserId) {
+        void Promise.resolve(supabase.rpc('record_quiz_stats', { p_key: route.key, p_elapsed: Math.max(0, Math.floor(elapsedSeconds ?? 0)) }))
+          .then(() => (route.params.serverExtra && ['trail', 'draw', 'compass'].includes(quizType) ? supabase.rpc('record_quiz_extra', { p_key: route.key, p_extra: route.params.serverExtra }) : null))
+          .then(() => (route.params.answers?.length ? supabase.rpc('record_quiz_answers', { p_key: route.key, p_answers: route.params.answers }) : null))
+          // Weekly Challenge: Compass average error
+          .then(() => (quizType === 'compass' && typeof route.params.serverExtra?.avgErr === 'number' ? supabase.rpc('record_quiz_error', { p_key: route.key, p_avg: route.params.serverExtra.avgErr }) : null))
+          .then(() => newlyCompletedQuests(isConqueror))
+          .then((done) => {
+            if (!done.length) return;
+            playQuestComplete();
+            showToast({
+              title: t(done.length > 1 ? 'dailyQuests.questsComplete' : 'dailyQuests.questComplete'),
+              message: '',
+              duration: 4500,
+              icon: <Image source={require('../../assets/avatars/calendar.png')} style={{ width: 24, height: 24 }} resizeMode="contain" />,
+              body: (
+                <View>
+                  {done.map((q) => (
+                    <View key={q.slot} style={{ flexDirection: 'row', marginTop: 3 }}>
+                      <Text style={{ color: '#FFD700', fontSize: 13, marginRight: 6 }}>{'\u2022'}</Text>
+                      <Text style={{ color: '#fff', fontSize: 13, flex: 1 }}>{questTitle(q)}</Text>
+                    </View>
+                  ))}
+                  <Text style={{ color: '#9aa', fontSize: 12, marginTop: 4 }}>{t('dailyQuests.questCompleteBody')}</Text>
+                </View>
+              ),
+            });
+          })
+          .catch(() => {});
+      }
+
       let levelUpGoldBonus = 0;
       if (xp > 0) {
         const currentXp = profile?.xp ?? 0;
-        const beforeLevel = getLevelInfo(currentXp).level;
-        const afterLevel = getLevelInfo(currentXp + effectiveXp).level;
+        const beforeLevel = settled ? Number(settled.level_before) : getLevelInfo(currentXp).level;
+        const afterLevel = settled ? Number(settled.level_after) : getLevelInfo(currentXp + effectiveXp).level;
         if (afterLevel > beforeLevel) {
-          levelUpGoldBonus = afterLevel * 20;
-          await addGold(levelUpGoldBonus);
+          levelUpGoldBonus = settled ? Number(settled.level_up_gold) : afterLevel * cfg('xp.levelup_gold_per_level', 20);
+          if (!settled) await addGold(levelUpGoldBonus);
           const LEVEL_QUEST_THRESHOLDS = [10, 25, 30, 50, 80, 100];
           for (const threshold of LEVEL_QUEST_THRESHOLDS) {
             if (beforeLevel < threshold && afterLevel >= threshold) {
               const ach = ACHIEVEMENTS_DATA.find((a) => a.id === `level_${threshold}`);
-              if (ach) triggerQuestToast(`${ach.title} — claim your reward in Quests!`, ach.id);
+              if (ach) triggerQuestToast(t('questToast.claim', { title: t(`questData.${ach.id}.title`, { defaultValue: ach.title }) }), ach.id);
               break;
             }
           }
         }
 
         setXpEarned(effectiveXp);
-        await addXP(baseEffectiveXp); // Potion XP was credited atomically with the result.
+        if (!settled) await addXP(baseEffectiveXp); // Potion XP was credited atomically with the result.
         const accuracy = score / total;
         setXpTier(accuracy === 1 ? 2 : accuracy > 0.85 ? 1.5 : 1);
       }
@@ -509,8 +640,8 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
       let boostGoldBonus = 0;
       if (shouldApplyBoost) {
         if (goldEarned > 0) {
-          await addGold(goldEarned);
-          boostGoldBonus = goldEarned;
+          if (!settled) await addGold(goldEarned);
+          boostGoldBonus = settled ? Number(settled.boost_gold) : goldEarned;
         }
         // XP already doubled via effectiveXp above — no extra addXP needed here
         await consumeNextQuizBoost();
@@ -524,24 +655,26 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
       // Conqueror 2× gold bonus (additive on top of base; boost gold is separate)
       let conquerorGoldBonus = 0;
       if (isConqueror && goldEarned > 0 && quizType !== 'millionaire') {
-        await addGold(goldEarned);
-        conquerorGoldBonus = goldEarned;
+        if (!settled) await addGold(goldEarned);
+        conquerorGoldBonus = settled ? Number(settled.conqueror_gold) : goldEarned;
       }
 
-      const quizGoldDelta = goldEarned + boostGoldBonus + conquerorGoldBonus + potionGoldBonus;
+      const eventGoldBonus = settled ? Number(settled.event_gold ?? 0) : 0; // Feature 10: double-rewards event
+      if (settled && Number(settled.event_mult) > 1) setEventMult(Number(settled.event_mult));
+      const quizGoldDelta = (settled ? Number(settled.gold) : goldEarned) + boostGoldBonus + conquerorGoldBonus + eventGoldBonus + potionGoldBonus;
       const totalGoldDelta = quizGoldDelta + levelUpGoldBonus;
 
-      if (quizType === 'millionaire' && goldEarned > 0) {
+      if (quizType === 'millionaire' && goldEarned > 0 && !settled) {
         await addGold(goldEarned);
       }
 
       setDisplayGoldGain(quizGoldDelta > 0 ? quizGoldDelta : 0);
-      if (!DEV_MODE && (potionGoldBonus > 0 || effectiveXp > baseEffectiveXp)) {
+      if (!DEV_MODE && (settled || potionGoldBonus > 0 || effectiveXp > baseEffectiveXp)) {
         await refreshProfile().catch(() => {});
       }
 
       if (isUnmountedRef.current) return;
-      await playResultSound(millionairePerfectWin);
+      void playResultSound(millionairePerfectWin); // plays alongside the counters, nothing waits for it to end
       if (isUnmountedRef.current) return;
       await animateXpDelta(effectiveXp, levelUpGoldBonus, () => {
         setDisplayGoldGain((prev) => prev + levelUpGoldBonus);
@@ -552,8 +685,10 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
         playPurchase();
       }
 
+      if (totalGoldDelta < 0) void playGoldLoss();
       await animateGoldDelta(totalGoldDelta);
       if (isUnmountedRef.current) return;
+      if (settled && isBoostEligibleQuiz && !shouldApplyBoost) setDoubleBase(Math.max(0, Number(settled.gold))); // offer "double it" now
 
       if (totalGoldDelta > 0) {
         playPurchase();
@@ -561,7 +696,7 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
     });
 
     const isBoostOfferQuiz = ['flag', 'shape', 'capitals', 'borders', 'trail'].includes(quizType);
-    if (isBoostOfferQuiz && !nextQuizBoostActive && Math.random() < 0.07) {
+    if (false as boolean) { // ponytail: replaced by the persistent button (canOfferBoost); popup kept dormant
       showAlert({
         title: t('results.doubleRewardsTitle'),
         message: t('results.doubleRewardsBody'),
@@ -570,9 +705,9 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
             text: t('results.watchAdBtn'),
             style: 'cta',
             onPress: async () => {
-              const adResult = await showRewardedAd();
+              const adResult = await showRewardedAd('double_results');
               if (!adResult.rewarded) {
-                showAlert({ title: t('results.adUnavailableTitle'), message: `Could not load an ad right now. Try again later.\n\n[${adResult.reason ?? 'unknown'}${adResult.errorCode ? ` · ${adResult.errorCode}` : ''}${adResult.errorMessage ? `\n${adResult.errorMessage}` : ''}]` });
+                showAlert({ title: t('results.adUnavailableTitle'), message: `${t('errors.adLoad')}\n\n[${adResult.reason ?? 'unknown'}${adResult.errorCode ? ` · ${adResult.errorCode}` : ''}${adResult.errorMessage ? `\n${adResult.errorMessage}` : ''}]` });
                 return;
               }
               await setNextQuizBoostActive(true);
@@ -625,14 +760,17 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
     else if (quizType === 'nightmare') navigation.replace('NightmareQuiz' as any);
     else if (quizType === 'gauntlet') navigation.replace('Gauntlet' as any);
     else if (quizType === 'draw') navigation.replace('BorderDrawQuiz' as any);
+    else if (quizType === 'compass') navigation.replace('CompassQuiz' as any);
+    else if (quizType === 'remix') navigation.replace('RemixQuiz' as any);
   }
 
   async function handleWatchAdForMap() {
     setMapsActionLoading(true);
     try {
-      const adResult = await showRewardedAd();
+      const adResult = await showRewardedAd('map_results');
       if (!adResult.rewarded) {
-        showAlert({ title: t('results.adUnavailableTitle'), message: `Could not load a rewarded ad right now. Please try again.\n\n[${adResult.reason ?? 'unknown'}${adResult.errorCode ? ` · ${adResult.errorCode}` : ''}${adResult.errorMessage ? `\n${adResult.errorMessage}` : ''}]` });
+        if (adResult.reason === 'closed_without_reward') return; // player skipped: no error popup
+        showAlert({ title: t('results.adUnavailableTitle'), message: adFailureMessage(adResult, t('quizMenu.adUnavailableBody')) });
         return;
       }
       await grantAdMap();
@@ -650,35 +788,36 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
 
   function getRating(): { imageSource: any; label: string } {
     if (quizType === 'nightmare') {
-      if (percentage === 100) return { imageSource: require('../../assets/avatars/demon.png'), label: 'Well played..' };
-      return { imageSource: require('../../assets/avatars/demon_hand.png'), label: 'Pay up and get out' };
+      if (percentage === 100 && repeatWin) return { imageSource: require('../../assets/avatars/devil_unimpressed.png'), label: t('resultRating.whatever') };
+      if (percentage === 100) return { imageSource: require('../../assets/avatars/demon.png'), label: t('resultRating.wellPlayedDark') };
+      return { imageSource: require('../../assets/avatars/demon_hand.png'), label: t('resultRating.payUp') };
     }
 
     if (quizType === 'millionaire') {
-      if (score === total) return { imageSource: require('../../assets/avatars/gold_bag.png'), label: 'Flawless Victory!' };
-      if (score > 5) return { imageSource: require('../../assets/avatars/cringe.png'), label: 'Not good enough' };
-      return { imageSource: require('../../assets/avatars/lmao.png'), label: 'No way you wasted a ticket for this..' };
+      if (score === total) return { imageSource: require('../../assets/avatars/gold_bag.png'), label: t('resultRating.flawless') };
+      if (score > 5) return { imageSource: require('../../assets/avatars/cringe.png'), label: t('resultRating.notGoodEnough') };
+      return { imageSource: require('../../assets/avatars/lmao.png'), label: t('resultRating.wastedTicket') };
     }
 
     if (quizType === 'gauntlet') {
       const GAUNTLET_RATINGS: Record<string, { imageSource: any; label: string }> = {
-        ETERNITY: { imageSource: require('../../assets/gauntlet/gauntlet_eternity.png'), label: 'Eternal Champion!'  },
-        OBLIVION: { imageSource: require('../../assets/gauntlet/gauntlet_oblivion.png'), label: 'Almost out'         },
-        INFERNO:  { imageSource: require('../../assets/gauntlet/gauntlet_inferno.png'),  label: 'Fueled The Inferno' },
-        HELL:     { imageSource: require('../../assets/gauntlet/gauntlet_hell.png'),     label: 'A Fresh Soul..'     },
-        VOID:     { imageSource: require('../../assets/gauntlet/gauntlet_void.png'),     label: 'Void Walker'        },
-        ABYSS:    { imageSource: require('../../assets/gauntlet/gauntlet_abyss.png'),    label: 'Fell Too Deep'      },
-        PERIL:    { imageSource: require('../../assets/gauntlet/gauntlet_peril.png'),    label: 'Feeling the Peril'  },
-        DANGER:   { imageSource: require('../../assets/gauntlet/gauntlet_danger.png'),   label: 'NOT WORTHY'         },
+        ETERNITY: { imageSource: require('../../assets/gauntlet/gauntlet_eternity.png'), label: t('resultRating.eternity')  },
+        OBLIVION: { imageSource: require('../../assets/gauntlet/gauntlet_oblivion.png'), label: t('resultRating.oblivion')         },
+        INFERNO:  { imageSource: require('../../assets/gauntlet/gauntlet_inferno.png'),  label: t('resultRating.inferno') },
+        HELL:     { imageSource: require('../../assets/gauntlet/gauntlet_hell.png'),     label: t('resultRating.hell')     },
+        VOID:     { imageSource: require('../../assets/gauntlet/gauntlet_void.png'),     label: t('resultRating.void')        },
+        ABYSS:    { imageSource: require('../../assets/gauntlet/gauntlet_abyss.png'),    label: t('resultRating.abyss')      },
+        PERIL:    { imageSource: require('../../assets/gauntlet/gauntlet_peril.png'),    label: t('resultRating.peril')  },
+        DANGER:   { imageSource: require('../../assets/gauntlet/gauntlet_danger.png'),   label: t('resultRating.danger')         },
       };
       return GAUNTLET_RATINGS[tierLabel ?? 'DANGER'] ?? GAUNTLET_RATINGS['DANGER'];
     }
 
-    if (percentage === 100) return { imageSource: require('../../assets/avatars/trophy.png'), label: 'Well played!' };
-    if (percentage >= 80) return { imageSource: require('../../assets/avatars/bullseye.png'), label: 'Almost there!' };
-    if (percentage >= 60) return { imageSource: require('../../assets/avatars/eyes.png'), label: 'Gotta pump those numbers up' };
-    if (percentage >= 40) return { imageSource: require('../../assets/avatars/hand_shake.png'), label: 'Solid effort' };
-    return { imageSource: require('../../assets/avatars/lmao.png'), label: 'Oof...' };
+    if (percentage === 100) return { imageSource: require('../../assets/avatars/trophy.png'), label: t('resultRating.wellPlayed') };
+    if (percentage >= 80) return { imageSource: require('../../assets/avatars/bullseye.png'), label: t('resultRating.almostThere') };
+    if (percentage >= 60) return { imageSource: require('../../assets/avatars/eyes.png'), label: t('resultRating.pumpNumbers') };
+    if (percentage >= 40) return { imageSource: require('../../assets/avatars/hand_shake.png'), label: t('resultRating.solidEffort') };
+    return { imageSource: require('../../assets/avatars/lmao.png'), label: t('resultRating.oof') };
   }
 
   const rating = getRating();
@@ -748,7 +887,7 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
             <View style={styles.nightmareGoldHeaderRow}>
               <Image source={require('../../assets/avatars/demon.png')} style={{ width: 16, height: 16 }} resizeMode="contain" />
               <Text style={[styles.nightmareGoldTag, goldEarned < 0 ? styles.nightmareGoldTagPenalty : styles.nightmareGoldTagReward]}>
-                {goldEarned < 0 ? t('results.penalty') : t('results.reward')}
+                {goldEarned < 0 ? t('results.penalty') + (penaltyPercent ? ` · ${penaltyPercent}%` : '') : t('results.reward')}
               </Text>
             </View>
             <Text style={[styles.nightmareGoldAmount, goldEarned < 0 ? styles.nightmareGoldAmountPenalty : styles.nightmareGoldAmountReward]}>
@@ -771,7 +910,7 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
                   <>
                     <Text style={[styles.rowValue, styles.rowValueHighlight]}>{displayGoldTotal.toLocaleString()}</Text>
                     <Image source={require('../../assets/avatars/gold_coin.png')} style={{ width: 16, height: 16 }} resizeMode="contain" />
-                    <Text style={styles.rowValueSmall}>→</Text>
+                    <Text style={styles.rowValueSmall}>{fwdArrow()}</Text>
                     <Text style={[styles.rowValue, styles.rowValueNegative]}>
                       {displayGoldGain.toLocaleString()}
                     </Text>
@@ -781,7 +920,7 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
                     <Text style={[styles.rowValue, displayGoldGain >= 0 ? styles.rowValueHighlight : styles.rowValueNegative]}>
                       {displayGoldGain > 0 ? `+${displayGoldGain.toLocaleString()}` : displayGoldGain.toLocaleString()}
                     </Text>
-                    <Text style={styles.rowValueSmall}>→</Text>
+                    <Text style={styles.rowValueSmall}>{fwdArrow()}</Text>
                     <Text style={[styles.rowValue, styles.rowValueHighlight]}>{displayGoldTotal.toLocaleString()}</Text>
                     <Image source={require('../../assets/avatars/gold_coin.png')} style={{ width: 16, height: 16 }} resizeMode="contain" />
                   </>
@@ -802,6 +941,7 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
           />
         )}
         {boostApplied && <Row label={t('results.boost')} value={t('results.x2Applied')} highlight />}
+        {eventMult > 1 && <Row label={t('events.eventRow')} value={`${eventMult}x`} highlight />}
 
         {!(isNightmare && percentage < 100) && <View style={styles.xpProgressSection}>
           <View style={styles.xpProgressHeader}>
@@ -875,6 +1015,13 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
         </ViewShot>
       </View>
 
+      {canOfferBoost && (
+        <TouchableOpacity style={styles.boostAdButton} onPress={handleWatchBoostAd} activeOpacity={0.85}>
+          <Text style={styles.boostAdText}>{doubleSupported ? t('results.doubleBtn', { gold: doubleBase.toLocaleString() }) : t('results.boostBtn')}</Text>
+          <Text style={styles.boostAdSub}>{t('results.boostBtnLeft', { left: boostAdsMax - boostAdsUsed, max: boostAdsMax })}</Text>
+        </TouchableOpacity>
+      )}
+
       <TouchableOpacity
         style={[styles.playAgainButton, isNightmare && styles.playAgainButtonNightmare, isGauntlet && tierAccent && { backgroundColor: tierAccent }]}
         onPress={async () => {
@@ -884,7 +1031,14 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
                 variant: 'ticket',
                 title: t('maps.noTickets'),
                 message: t('results.noTicketsPlayMsg'),
+                buttons: storeButtons('tickets'),
               });
+              return;
+            }
+
+            // Only nag when tickets are running low; otherwise just start the next run.
+            if (tickets > 3) {
+              navigation.replace('MillionaireQuiz' as any);
               return;
             }
 
@@ -918,7 +1072,7 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
       </TouchableOpacity>
 
       <View style={styles.bottomRow}>
-        <TouchableOpacity style={[styles.menuButton, { flex: 1 }]} onPress={() => navigation.popToTop()}>
+        <TouchableOpacity style={[styles.menuButton, { flex: 1 }]} onPress={() => navigation.reset({ index: 0, routes: [{ name: 'QuizMenu' }] })}>
           <Text style={styles.menuText}>{t('results.backToQuizzes')}</Text>
         </TouchableOpacity>
 
@@ -983,6 +1137,8 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
                 <Text style={styles.mapsModalBadgeText}>{t('results.watch')}</Text>
               </View>
             </TouchableOpacity>
+
+            <StoreUpsellCard kind="maps" onBeforeOpen={() => setShowMapsModal(false)} />
 
             <TouchableOpacity style={styles.mapsModalCancel} onPress={() => setShowMapsModal(false)}>
               <Text style={styles.mapsModalCancelText}>{t('maps.wait')}</Text>
@@ -1335,6 +1491,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#ff6b35',
   },
   playAgainText: { color: '#0a0a1a', fontWeight: 'bold', fontSize: 17 },
+  boostAdButton: { width: '100%', alignItems: 'center', borderRadius: 14, borderWidth: 1.5, borderColor: '#9b59b6', backgroundColor: '#1a0a2e', paddingVertical: 12, marginBottom: 10 },
+  boostAdText: { color: '#d8a8ff', fontWeight: '800', fontSize: 14 },
+  boostAdSub: { color: '#8a6fb0', fontSize: 11, marginTop: 2 },
   bottomRow: {
     flexDirection: 'row',
     width: '100%',

@@ -1,0 +1,243 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Animated, Easing, Image, Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect } from '@react-navigation/native';
+import { useAuth } from '../context/AuthContext';
+import { useAlert } from '../context/AlertContext';
+import { useToast } from '../context/ToastContext';
+import { supabase } from '../lib/supabase';
+import { CHEST_TIERS, ChestState } from '../lib/dailyChest';
+import { DailyQuest, DailyQuestsState, claimDailyQuest, fetchDailyQuests, formatCountdown, questTitle } from '../lib/dailyQuests';
+import { playPurchasedItem } from '../lib/audio';
+import { t, useLocale } from '../lib/i18n';
+import GoldCoinIcon from './GoldCoinIcon';
+import { XpIcon } from './XpIcon';
+import QuestBonusRow from './QuestBonusRow';
+import { TICKET_ICON, questIcon } from '../lib/questIcons';
+
+const TIER_COLOR = { easy: '#6EE7A8', medium: '#6CB6FF', hard: '#FFB45E' } as const;
+const CONQ_COLOR = '#C9A2FF'; // Conqueror quest (slot 4)
+const CONQ_ICON = require('../../assets/avatars/conqueror.png');
+const CALENDAR_ICON = require('../../assets/avatars/calendar.png');
+const MAP_ICON = require('../../assets/avatars/ancient_map.png');
+// reward button icon: recolored copies of gold_bag.png in the Easy / Medium tier colors
+const REWARD_BAG = { easy: require('../../assets/avatars/gold_bag_easy.png'), medium: require('../../assets/avatars/gold_bag_medium.png') } as const;
+
+// Chest button at the end of the Hard / Conqueror mission (same button as the other missions' rewards).
+// When it can be opened it glows, pulses and wobbles to say "ready".
+function QuestChest({ source, color, ready, dim, onPress }: { source: any; color: string; ready: boolean; dim: boolean; onPress: () => void }) {
+  const pulse = useRef(new Animated.Value(0)).current;
+  const wobble = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!ready) { pulse.setValue(0); wobble.setValue(0); return; }
+    const p = Animated.loop(Animated.sequence([
+      Animated.timing(pulse, { toValue: 1, duration: 800, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+      Animated.timing(pulse, { toValue: 0, duration: 800, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+    ]));
+    const w = Animated.loop(Animated.sequence([
+      Animated.timing(wobble, { toValue: 1, duration: 110, useNativeDriver: true }),
+      Animated.timing(wobble, { toValue: -1, duration: 220, useNativeDriver: true }),
+      Animated.timing(wobble, { toValue: 0, duration: 110, useNativeDriver: true }),
+      Animated.delay(1400),
+    ]));
+    p.start(); w.start();
+    return () => { p.stop(); w.stop(); };
+  }, [ready, pulse, wobble]);
+  const rotate = wobble.interpolate({ inputRange: [-1, 1], outputRange: ['-8deg', '8deg'] });
+  const scale = pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.1] });
+  return (
+    <TouchableOpacity onPress={onPress} activeOpacity={0.8} style={[styles.rbtn, { borderColor: color }]}>
+      {ready && <Animated.View pointerEvents="none" style={[styles.glow, { backgroundColor: color, opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.25, 0.7] }), transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1.3] }) }] }]} />}
+      <Animated.Image source={source} style={[styles.chest, dim && { opacity: 0.45 }, ready && { transform: [{ scale }, { rotate }] }]} resizeMode="contain" />
+    </TouchableOpacity>
+  );
+}
+
+export default function DailyQuestsCard({ refreshKey = 0, onOpenChest, onOpenConquerorChest, open = true, onToggle, onUpgrade }: { refreshKey?: number; onOpenChest: () => void; onOpenConquerorChest: (ready: boolean) => void; open?: boolean; onToggle?: () => void; onUpgrade?: () => void }) {
+  useLocale();
+  const { profile, refreshProfile, syncMaps } = useAuth();
+  const { showAlert } = useAlert();
+  const { showToast } = useToast();
+  const [state, setState] = useState<DailyQuestsState | null>(null);
+  const [chest, setChest] = useState<ChestState | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [errMsg, setErrMsg] = useState('');
+  const busy = useRef(false);
+
+  const load = useCallback(async () => {
+    if (!profile?.id) return;
+    try {
+      const [q, c] = await Promise.all([fetchDailyQuests(), supabase.rpc('get_daily_chest')]);
+      setState(q); setFailed(false); setErrMsg('');
+      if (c.data) setChest(c.data as ChestState);
+    } catch (e) { setFailed(true); setErrMsg(e instanceof Error ? e.message : String(e)); }
+  }, [profile?.id]);
+
+  useFocusEffect(useCallback(() => { void load(); }, [load, refreshKey]));
+
+  if (!profile) return null;
+  // A quest disappears once it is finished and collected: Easy/Medium when claimed, Hard once its chest is opened.
+  const isGone = (q: DailyQuest) => (q.slot === 3 ? q.progress >= q.target && !!chest && !chest.available : q.claimed);
+  // the Conqueror quest (slot 4) shows for everyone; non-Conquerors see it locked (same look as Conqueror-only shop items)
+  const visible = state ? state.quests.filter((q) => !isGone(q)) : [];
+  const conqLocked = (q: DailyQuest) => q.slot === 4 && !profile.is_conquerer;
+  const allDone = !!state && state.quests.length > 0 && visible.length === 0;
+  const mult = profile.is_conquerer ? 2 : 1; // display only; the server applies the real multiplier
+  const chestTier = CHEST_TIERS[Math.max(0, Math.min(5, (chest?.tier ?? 1) - 1))];
+  const conqTier = chestTier; // the Conqueror mission gives a chest of the same tier as the Daily Chest
+
+  const claim = async (q: DailyQuest) => {
+    if (busy.current) return;
+    busy.current = true;
+    try {
+      const r = await claimDailyQuest(q.slot);
+      playPurchasedItem();
+      showToast({
+        title: t('dailyQuests.rewardToast'), message: '',
+        body: (
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4, gap: 6 }}>
+            {r.gold > 0 && <><GoldCoinIcon size={16} /><Text style={styles.toastAmt}>{r.gold.toLocaleString()}</Text></>}
+            {r.xp > 0 && <><XpIcon size={14} /><Text style={styles.toastAmt}>{r.xp}</Text></>}
+            {r.maps > 0 && <><Image source={MAP_ICON} style={styles.mapIcon} resizeMode="contain" /><Text style={styles.toastAmt}>{r.maps}</Text></>}
+            {(r.tickets ?? 0) > 0 && <><Image source={TICKET_ICON} style={styles.mapIcon} resizeMode="contain" /><Text style={styles.toastAmt}>{r.tickets}</Text></>}
+          </View>
+        ),
+      });
+      await Promise.all([refreshProfile().catch(() => {}), syncMaps().catch(() => {})]);
+      await load();
+    } catch (e) {
+      showAlert({ title: t('dailyQuests.title'), message: e instanceof Error ? e.message : t('dailyQuests.loadError') });
+    } finally { busy.current = false; }
+  };
+
+  // Easy / Medium: the reward button opens a small pop-up in the mission's tier color showing what it pays
+  const [rewardFor, setRewardFor] = useState<DailyQuest | null>(null);
+
+  // What sits at the end of the progress bar: one round reward button per mission (a gift, or the chest for Hard / Conqueror),
+  // or Claim once an Easy / Medium mission is done.
+  const end = (q: DailyQuest, color: string) => {
+    const done = q.progress >= q.target;
+    if (q.claimed) return <Text style={styles.claimedText}>{t('dailyQuests.claimed')}</Text>;
+    if (conqLocked(q)) return (
+      <View style={[styles.rbtn, styles.conqStamp]}>
+        <Image source={conqTier.closed} style={[styles.chest, { opacity: 0.45 }]} resizeMode="contain" />
+        <View style={styles.lockBadge}><Ionicons name="lock-closed" size={10} color="#1a0d2e" /></View>
+      </View>
+    );
+    if (q.slot === 4) return <QuestChest source={conqTier.closed} color={CONQ_COLOR} ready={done} dim={false} onPress={() => onOpenConquerorChest(done)} />;
+    // The chest can always be tapped: the popup says it is locked until the Hard quest is finished.
+    if (q.slot === 3) return <QuestChest source={chestTier.closed} color={color} ready={done && !!chest?.available} dim={done && !!chest && !chest.available} onPress={onOpenChest} />;
+    if (done) return <TouchableOpacity style={[styles.rbtn, styles.claimBtn, { borderColor: color, backgroundColor: color }]} onPress={() => void claim(q)}><Text style={styles.btnText}>{t('dailyQuests.claim')}</Text></TouchableOpacity>;
+    return (
+      <TouchableOpacity activeOpacity={0.8} style={[styles.rbtn, { borderColor: color }]} onPress={() => setRewardFor(q)}>
+        <Image source={q.tier === 'easy' ? REWARD_BAG.easy : REWARD_BAG.medium} style={styles.bag} resizeMode="contain" />
+      </TouchableOpacity>
+    );
+  };
+
+  return (
+    <View style={styles.card}>
+      {/* the header is the collapse toggle: one title for the section */}
+      <TouchableOpacity activeOpacity={0.8} disabled={!onToggle} onPress={onToggle} style={[styles.header, (allDone || !open) && styles.headerSolo]}>
+        <Image source={CALENDAR_ICON} style={styles.calendar} resizeMode="contain" />
+        <Text style={styles.headerTitle}>{t('dailyQuests.title')}</Text>
+        {allDone && <Text style={styles.headerSub}>{t('dailyQuests.resetsIn', { time: formatCountdown(state!.resets_in) })}</Text>}
+        {onToggle && <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={22} color="#aaa" style={{ marginLeft: 8 }} />}
+      </TouchableOpacity>
+      {!open ? null : failed && !state ? (
+        <TouchableOpacity onPress={() => void load()}><Text style={styles.error}>{t('dailyQuests.loadError')} {t('dailyQuests.retry')}{__DEV__ && errMsg ? `\n${errMsg}` : ''}</Text></TouchableOpacity>
+      ) : !state ? null : visible.map((q, i) => {
+        const pct = Math.min(1, q.progress / q.target);
+        const color = q.slot === 4 ? CONQ_COLOR : TIER_COLOR[q.tier];
+        const title = questTitle(q);
+        return (
+          <TouchableOpacity key={q.slot} activeOpacity={0.85} disabled={!conqLocked(q)} onPress={onUpgrade}
+            style={[styles.block, i > 0 && styles.divider, q.slot === 4 && styles.conqBlock, conqLocked(q) && styles.conqLockedBlock]}>
+            <View style={[styles.head, conqLocked(q) && styles.dimmed]}>
+              <Image source={q.slot === 4 ? CONQ_ICON : questIcon(q)} style={styles.questIcon} resizeMode="contain" />
+              <Text style={[styles.questTitle, title.length > 42 && { fontSize: 12.5 }, title.length > 70 && { fontSize: 11.5 }]}>{title}</Text>
+              <View style={styles.tierCol}>
+                {q.slot !== 4 && <Text style={[styles.tier, { color }]}>{t('dailyQuests.' + q.tier)}</Text>}
+                {q.tier === 'hard' && ((q.bonus_gold ?? 0) > 0 || (q.bonus_tickets ?? 0) > 0) && <QuestBonusRow gold={(q.bonus_gold ?? 0) * mult} xp={(q.bonus_xp ?? 0) * mult} tickets={q.bonus_tickets ?? 0} size={11} />}
+              </View>
+            </View>
+            <View style={styles.barRow}>
+              <View style={[styles.track, conqLocked(q) && styles.dimmed]}>
+                <View style={[styles.fill, { width: `${pct * 100}%`, backgroundColor: color }]}>
+                  {pct > 0 && <View style={styles.shine} />}
+                </View>
+                <Text style={styles.progressText}>{q.progress} / {q.target}</Text>
+              </View>
+              <View style={styles.end}>{end(q, color)}</View>
+            </View>
+          </TouchableOpacity>
+        );
+      })}
+      <Modal visible={!!rewardFor} transparent animationType="fade" onRequestClose={() => setRewardFor(null)} statusBarTranslucent>
+        <TouchableOpacity activeOpacity={1} style={styles.popupOverlay} onPress={() => setRewardFor(null)}>
+          {rewardFor && (() => {
+            const c = TIER_COLOR[rewardFor.tier];
+            const q = rewardFor;
+            return (
+              <View style={[styles.popup, { borderColor: c }]}>
+                <Text style={[styles.popupTier, { color: c }]}>{t('dailyQuests.' + q.tier)}</Text>
+                <Text style={styles.popupTitle}>{t('dailyQuests.rewardToast')}</Text>
+                <View style={[styles.popupRewards, { borderColor: c }]}>
+                  <QuestBonusRow gold={(q.reward_gold + (q.bonus_gold ?? 0)) * mult} xp={(q.reward_xp + (q.bonus_xp ?? 0)) * mult} tickets={q.bonus_tickets ?? 0} size={20} />
+                  {q.reward_maps > 0 && <><Image source={MAP_ICON} style={{ width: 26, height: 26 }} resizeMode="contain" /><Text style={styles.popupAmt}>{q.reward_maps}</Text></>}
+                </View>
+                <TouchableOpacity style={[styles.popupBtn, { backgroundColor: c }]} onPress={() => setRewardFor(null)}><Text style={styles.btnText}>{t('dailyQuests.close')}</Text></TouchableOpacity>
+              </View>
+            );
+          })()}
+        </TouchableOpacity>
+      </Modal>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: { backgroundColor: '#1a1a2e', borderRadius: 18, borderWidth: 2, borderColor: '#2a2a4e', marginBottom: 12, overflow: 'hidden' },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingTop: 12, paddingBottom: 2 },
+  headerSolo: { paddingBottom: 12 },
+  calendar: { width: 24, height: 24, marginRight: 8 },
+  headerTitle: { flex: 1, color: '#fff', fontSize: 16, fontWeight: '900' },
+  headerSub: { color: '#9aa', fontSize: 12, fontWeight: '700' },
+  block: { paddingHorizontal: 14, paddingTop: 12, paddingBottom: 14 },
+  divider: { borderTopWidth: 2, borderTopColor: '#2a2a4e' },
+  head: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 8, gap: 8 },
+  questTitle: { flex: 1, color: '#fff', fontSize: 15, fontWeight: '800' },
+  tier: { fontSize: 11, fontWeight: '900', textTransform: 'uppercase', letterSpacing: 0.5, marginTop: 2 },
+  tierCol: { alignItems: 'flex-end', gap: 3 },
+  questIcon: { width: 26, height: 26 },
+  barRow: { flexDirection: 'row', alignItems: 'center' },
+  track: { flex: 1, height: 34, borderRadius: 17, backgroundColor: '#2c3a4a', overflow: 'hidden', justifyContent: 'center' },
+  fill: { position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: 17 },
+  shine: { position: 'absolute', left: 8, right: 8, top: 5, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.35)' },
+  progressText: { color: '#fff', fontSize: 13, fontWeight: '900', textAlign: 'center', textShadowColor: 'rgba(0,0,0,0.5)', textShadowRadius: 3 },
+  end: { marginLeft: 8, alignItems: 'center', justifyContent: 'center' },
+  // one round button for every mission's reward (gift, chest, Conqueror chest); Claim is the same height
+  rbtn: { width: 52, height: 34, borderRadius: 17, borderWidth: 2, backgroundColor: '#0a0a2a', alignItems: 'center', justifyContent: 'center' },
+  claimBtn: { width: undefined, minWidth: 52, paddingHorizontal: 14 },
+  popupOverlay: { flex: 1, backgroundColor: 'rgba(5,4,14,0.8)', justifyContent: 'center', alignItems: 'center', padding: 24 },
+  popup: { width: '100%', maxWidth: 320, backgroundColor: '#161325', borderWidth: 3, borderRadius: 24, padding: 22, alignItems: 'center', gap: 10 },
+  popupTier: { fontSize: 12, fontWeight: '900', letterSpacing: 2, textTransform: 'uppercase' },
+  popupTitle: { color: '#fff', fontSize: 22, fontWeight: '900' },
+  popupRewards: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#0a0a2a', borderWidth: 2, borderRadius: 18, paddingHorizontal: 18, height: 52, marginVertical: 6 },
+  popupAmt: { color: '#fff', fontSize: 20, fontWeight: '800' },
+  popupBtn: { alignSelf: 'stretch', height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
+  toastAmt: { color: '#fff', fontSize: 14, fontWeight: '800', marginRight: 6 },
+  mapIcon: { width: 16, height: 16 },
+  glow: { position: 'absolute', width: 30, height: 30, borderRadius: 15 },
+  chest: { width: 32, height: 28 },
+  bag: { width: 28, height: 28 },
+  btnText: { color: '#1a1a2e', fontSize: 13, fontWeight: '900' },
+  claimedText: { color: '#6EE7A8', fontSize: 12, fontWeight: '800', paddingLeft: 10 },
+  error: { color: '#ff8a8a', fontSize: 13, padding: 14 },
+  // Conqueror quest: purple like the Conqueror-only shop cards (cardStates premium palette)
+  conqBlock: { backgroundColor: '#1a0d2e', borderTopColor: '#5a3a8a' },
+  conqLockedBlock: { backgroundColor: '#140a24' },
+  dimmed: { opacity: 0.45 },
+  conqStamp: { backgroundColor: '#2a1a4a', borderColor: '#9B59B6' },
+  lockBadge: { position: 'absolute', right: -4, bottom: -4, width: 18, height: 18, borderRadius: 9, backgroundColor: CONQ_COLOR, alignItems: 'center', justifyContent: 'center' },
+});

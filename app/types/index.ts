@@ -1,3 +1,5 @@
+import { cfg } from '../lib/gameConfig';
+
 // ─── User & Auth ─────────────────────────────────────────────────────────────
 
 export interface Profile {
@@ -60,9 +62,9 @@ export function cca2ToFlagEmoji(cca2: string): string {
   return String.fromCodePoint(...codePoints);
 }
 
-/** Price to purchase a country = max(20, ceil(area / 100)) gold */
+/** Price to purchase a country = max(min, ceil(area * factor)) gold; both numbers come from game_config. */
 export function getCountryPrice(area: number): number {
-  return Math.max(20, Math.ceil(area / 100));
+  return Math.max(cfg('shop.country.min'), Math.ceil(area * cfg('shop.country.area_factor')));
 }
 
 export interface OwnedCountry {
@@ -74,7 +76,7 @@ export interface OwnedCountry {
 
 // ─── Quiz ─────────────────────────────────────────────────────────────────────
 
-export type QuizType = 'flag' | 'shape' | 'borders' | 'millionaire' | 'capitals' | 'nightmare' | 'trail' | 'gauntlet' | 'draw';
+export type QuizType = 'flag' | 'shape' | 'borders' | 'millionaire' | 'capitals' | 'nightmare' | 'trail' | 'gauntlet' | 'draw' | 'compass' | 'remix';
 
 export interface QuizResult {
   id: string;
@@ -100,22 +102,6 @@ export interface QuizSession {
   answers: (number | null)[]; // index of selected answer per question
 }
 
-// ─── Leaderboard ──────────────────────────────────────────────────────────────
-
-export interface LeaderboardEntry {
-  id: string;
-  username: string;
-  avatar_emoji: string;
-  avatar_flag: string;
-  xp: number;
-  owned_count?: number;
-  owned_area?: number;   // km²
-  conquest_pct?: number; // % of Earth's land area owned
-  is_conquerer?: boolean;
-  quiz_count?: number;
-  avatar_count?: number;
-}
-
 // ─── Navigation ───────────────────────────────────────────────────────────────
 
 export type RootStackParamList = {
@@ -124,6 +110,8 @@ export type RootStackParamList = {
   Main: undefined;
   Premium: undefined;
   MythicChest: undefined;
+  DailyChallenge: undefined;
+  Settings: undefined;
 };
 
 export type AuthStackParamList = {
@@ -132,11 +120,10 @@ export type AuthStackParamList = {
 };
 
 export type MainTabParamList = {
-  Home: undefined;
+  Passport: { tab?: 'main' | 'stamps' | 'quests' | 'collection' | 'wonders'; highlightId?: string } | undefined;
   Quizzes: undefined;
   Shop: undefined;
   Leaderboard: undefined;
-  Achievements: undefined;
 };
 
 export type QuizStackParamList = {
@@ -148,8 +135,12 @@ export type QuizStackParamList = {
   TrailQuiz: undefined;
   MillionaireQuiz: undefined;
   NightmareQuiz: undefined;
+  DarkScroll: undefined;
   Gauntlet: undefined;
   BorderDrawQuiz: undefined;
+  CompassQuiz: undefined;
+  PigmentHunt: undefined;
+  RemixQuiz: undefined;
   QuizResults: {
     score: number;
     total: number;
@@ -158,11 +149,17 @@ export type QuizStackParamList = {
     quizMode?: 'standard' | 'easy';
     elapsedSeconds?: number;
     rewardMultiplier?: number;
+    serverExtra?: Record<string, number | string>; // mode facts the server needs (trail lives, millionaire outcome, draw ratings, ...)
+    answers?: { c: string; ok: boolean; t?: number }[]; // per-question log (standard modes) for Daily Quests
+    comboExtra?: number; // sum over correct answers of (streak - 1); the server uses it for the combo bonus
     tierAccent?: string;
     tierLabel?: string;
     tierBg?: string;
     millionairePowerUpsUsed?: boolean;
     xpOverride?: number;
+    difficulty?: 'easy' | 'medium' | 'hard';
+    penaltyPercent?: number; // Nightmare loss: % of gold taken (1-10)
+    repeatWin?: boolean; // Nightmare: won again after the first time
   };
 };
 
@@ -202,4 +199,6 @@ export const GOLD_REWARDS: Record<QuizType, number> = {
   nightmare: 50000,
   gauntlet: 0,    // per-round gold is calculated dynamically in GauntletScreen
   draw: 0,        // per-question gold calculated dynamically based on drawing accuracy
+  compass: 50,
+  remix: 16,   // mirror game_config quiz.gold.remix (Conqueror-only Remix quiz)
 };

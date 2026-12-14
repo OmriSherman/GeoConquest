@@ -10,6 +10,9 @@ interface Props {
   xpReward?: string;
   emoji?: string;
   onPress: () => void;
+  onLongPress?: () => void;
+  onPressIn?: () => void;
+  onPressOut?: () => void;
   style?: ViewStyle;
   iconNode?: React.ReactNode;
   isLocked?: boolean;
@@ -17,11 +20,17 @@ interface Props {
   cardState?: PaletteName;
   /** Small cost badge shown inline with rewards */
   costBadge?: React.ReactNode;
+  /** Overrides the badge pill colours (lock badges tint the whole pill) */
+  costBadgeStyle?: ViewStyle;
   /** If true, play single blink animation */
   shouldBlink?: boolean;
+  /** Vertical card for the 2x2 grid */
+  compact?: boolean;
+  /** Feature 10: double-rewards event running for this quiz ("2x" badge + glow) */
+  eventMult?: number;
 }
 
-export default function QuizCard({ title, goldReward, goldRewardParts, xpReward, emoji, onPress, style, iconNode, isLocked, cardState, costBadge, shouldBlink }: Props) {
+export default function QuizCard({ title, goldReward, goldRewardParts, xpReward, emoji, onPress, onLongPress, onPressIn, onPressOut, style, iconNode, isLocked, cardState, costBadge, costBadgeStyle, shouldBlink, compact, eventMult }: Props) {
   const isNightmare = !isLocked && (title === '???' || title.toLowerCase().includes('nightmare'));
   const palette = isLocked ? CARD_PALETTES.unique : cardState && cardState !== 'normal' ? CARD_PALETTES[cardState] : null;
 
@@ -47,7 +56,7 @@ export default function QuizCard({ title, goldReward, goldRewardParts, xpReward,
   }, [shouldBlink, glowOpacity]);
 
   return (
-    <View>
+    <View style={compact ? { width: '48.5%' } : undefined}>
       {shouldBlink && (
         <Animated.View
           style={{
@@ -67,33 +76,35 @@ export default function QuizCard({ title, goldReward, goldRewardParts, xpReward,
       <TouchableOpacity
         style={[
           styles.card,
+          compact && styles.cardCompact,
           isLocked && { opacity: 0.6 },
           palette && { backgroundColor: palette.cardBg, borderColor: palette.cardBorder, borderWidth: 2 },
+          eventMult ? { borderColor: '#00E5FF', borderWidth: 2, shadowColor: '#00E5FF', shadowOpacity: 0.7, shadowRadius: 10, shadowOffset: { width: 0, height: 0 }, elevation: 8 } : null,
           style,
           isLocked && { backgroundColor: CARD_PALETTES.unique.cardBg, borderColor: CARD_PALETTES.unique.cardBorder, borderWidth: 2, shadowOpacity: 0, elevation: 0 },
         ]}
         onPress={onPress}
+        onLongPress={onLongPress}
+        onPressIn={onPressIn}
+        onPressOut={onPressOut}
+        delayLongPress={2500}
         activeOpacity={isLocked ? 1 : 0.85}
       >
-      <View style={[styles.left, isNightmare && { backgroundColor: '#1a0000', borderColor: '#400', borderWidth: 1 }]}>
+      {compact && isLocked && <Image source={require('../../assets/avatars/lock.png')} style={styles.lockCorner} resizeMode="contain" />}
+      {!!eventMult && !isLocked && <View style={styles.eventBadge}><Text style={styles.eventBadgeText}>{`${eventMult}x EVENT`}</Text></View>}
+      <View style={[styles.left, compact && styles.leftCompact, isNightmare && { backgroundColor: '#1a0000', borderColor: '#400', borderWidth: 1 }]}>
         {iconNode ? iconNode : <Text style={styles.emoji}>{emoji}</Text>}
       </View>
-      <View style={styles.body}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
-            <Text style={[styles.title, isNightmare && { color: '#ff3333', textShadowColor: '#ff0000', textShadowRadius: 8, fontSize: 20, letterSpacing: 4 }]}>
+      <View style={[styles.body, compact && styles.bodyCompact]}>
+        <View style={{ flexDirection: compact ? 'column' : 'row', alignItems: compact ? 'flex-start' : 'center', justifyContent: 'space-between', gap: compact ? 3 : 0 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', flex: compact ? 0 : 1 }}>
+            <Text style={[styles.title, compact && { fontSize: 15 }, isNightmare && { color: '#ff3333', textShadowColor: '#ff0000', textShadowRadius: 8, fontSize: 20, letterSpacing: 4 }]}>
               {title}
             </Text>
-            {isLocked && (
-              <Image
-                source={require('../../assets/avatars/lock.png')}
-                style={{ width: 14, height: 14, marginLeft: 6 }}
-                resizeMode="contain"
-              />
-            )}
           </View>
+          {compact && !costBadge && <View style={styles.costBadgeSpacer} />}
           {!!costBadge && (
-            <View style={styles.costBadge}>
+            <View style={[styles.costBadge, costBadgeStyle]}>
               {typeof costBadge === 'string'
                 ? <Text style={styles.costBadgeText}>{costBadge}</Text>
                 : costBadge}
@@ -141,15 +152,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: '#1a1a2e',
     borderRadius: 16,
-    padding: 18,
+    padding: 12,
     marginVertical: 5,
     borderWidth: 1,
     borderColor: '#2a2a4e',
     gap: 14,
   },
+  cardCompact: { padding: 10, gap: 10 },
+  eventBadge: { position: 'absolute', top: -8, right: 8, backgroundColor: '#00E5FF', borderRadius: 8, paddingHorizontal: 7, paddingVertical: 2, zIndex: 3 },
+  eventBadgeText: { color: '#1a1a2e', fontSize: 10, fontWeight: '900', letterSpacing: 0.5 },
+  bodyCompact: { flex: 1 },
+  costBadgeSpacer: { height: 0 },
+  lockCorner: { position: 'absolute', top: 6, right: 6, width: 16, height: 16 },
+  leftCompact: { width: 50, height: 50, borderRadius: 12 },
   left: {
-    width: 62,
-    height: 62,
+    width: 54,
+    height: 54,
     borderRadius: 14,
     backgroundColor: '#0a0a2a',
     alignItems: 'center',

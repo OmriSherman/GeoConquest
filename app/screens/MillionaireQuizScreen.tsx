@@ -1,3 +1,4 @@
+import { useStampDrop } from '../lib/useStampDrop';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -6,6 +7,7 @@ import {
   Modal,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TouchableOpacity,
   View,
@@ -32,7 +34,9 @@ import QuitConfirmModal from '../components/QuitConfirmModal';
 import CountryShapeView from '../components/CountryShapeView';
 import { playDing, playWrong, playTick, playTextToSpeech, playMillionaireSwap } from '../lib/audio';
 import * as Speech from 'expo-speech';
-import { t } from '../lib/i18n';
+import { t, fwdArrow } from '../lib/i18n';
+import { cfg } from '../lib/gameConfig';
+import { addQuizTabGuard } from '../lib/quizTabGuard';
 
 const ANSWER_COLORS = ['#4FC3F7', '#F44336', '#FFD700', '#4CAF50']; // blue, red, yellow, green
 
@@ -121,8 +125,10 @@ function AudienceVoteCircle({ percentage, isCorrect }: { percentage: number; isC
 }
 
 export default function MillionaireQuizScreen({ navigation }: Props) {
-  const { profile, disabledUpgrades, spendTicket } = useAuth();
-  const { showAlert } = useAlert();
+  const ladderScrollRef = useRef<ScrollView>(null);
+  const [ladderWidth, setLadderWidth] = useState(0);
+  const { profile, disabledUpgrades, toggleUpgrade, spendTicket, refreshProfile } = useAuth();
+  const { showAlert, showNotEnoughGoldAlert } = useAlert();
 
   const [allCountries, setAllCountries] = useState<Country[]>([]);
   const [questions, setQuestions] = useState<MillionaireQuestion[]>([]);
@@ -136,7 +142,12 @@ export default function MillionaireQuizScreen({ navigation }: Props) {
   const [fiftyFiftyUsed, setFiftyFiftyUsed] = useState(false);
   const [audienceUsed, setAudienceUsed] = useState(false);
   const [skipUsed, setSkipUsed] = useState(false);
-  const [ownsSkip, setOwnsSkip] = useState(false);
+  const [ownsSkip, setOwnsSkip] = useState(false); // legacy permanent upgrade: free Swap every run
+  const [wantSwap, setWantSwap] = useState(false);  // "Bring a Swap" toggle on the start page (paid per run)
+  const [boughtSwap, setBoughtSwap] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const swapPrice = cfg('millionaire.swap_price', 500);
+  const hasSwap = (ownsSkip && !disabledUpgrades.has('upgrade_millionaire_skip')) || boughtSwap;
   const [hiddenOptions, setHiddenOptions] = useState<Set<number>>(new Set());
   const [audienceVotes, setAudienceVotes] = useState<number[] | null>(null);
 
@@ -165,8 +176,7 @@ export default function MillionaireQuizScreen({ navigation }: Props) {
   const questionsRef = useRef<MillionaireQuestion[]>([]);
   const autoAdvanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const quizStartRef = useRef<number>(0);
-  const ladderScrollRef = useRef<ScrollView>(null);
-  const [ladderWidth, setLadderWidth] = useState(0);
+  const stamps = useStampDrop((ms) => { quizStartRef.current += ms; }); // stamp moment pauses the elapsed clock (answer countdown is already stopped after answering)
   const breathAnim = useRef(new Animated.Value(1)).current;
 
   // Tab navigation guard — intercept bottom-tab presses while quiz is active
@@ -174,15 +184,17 @@ export default function MillionaireQuizScreen({ navigation }: Props) {
     React.useCallback(() => {
       const parent = navigation.getParent();
       if (!parent) return;
-      const unsubscribe = (parent as any).addListener('tabPress', (e: any) => {
+      const unsubscribe = addQuizTabGuard((e) => {
         if (!readyRef.current) return;
         e.preventDefault();
+        const tappedTab = e.tabName; // go there after confirming
         onConfirmQuitRef.current = () => {
           stopTimer();
           Speech.stop();
           if (autoAdvanceTimer.current) clearTimeout(autoAdvanceTimer.current);
           allowLeaveRef.current = true;
           navigation.popToTop();
+          if (tappedTab && tappedTab !== 'Quizzes') (parent as any).navigate(tappedTab);
         };
         setShowQuitModal(true);
       });
@@ -209,7 +221,7 @@ export default function MillionaireQuizScreen({ navigation }: Props) {
   // Auto-center ladder on current question
   useEffect(() => {
     if (ladderWidth === 0) return;
-    const ITEM_W = 44; // minWidth 36 + gap 4 + padding ~4
+    const ITEM_W = 51; // item ~46 + gap 5
     const x = Math.max(0, currentIndex * ITEM_W - ladderWidth / 2 + ITEM_W / 2);
     ladderScrollRef.current?.scrollTo({ x, animated: true });
   }, [currentIndex, ladderWidth]);
@@ -246,6 +258,7 @@ export default function MillionaireQuizScreen({ navigation }: Props) {
     navigation.replace('QuizResults', {
       score: failedIndex, // number of correct answers
       total: 15,
+      serverExtra: { outcome: 'loss' },
       goldEarned: prize,
       quizType: 'millionaire',
       elapsedSeconds: Math.floor((Date.now() - quizStartRef.current) / 1000),
@@ -381,8 +394,7 @@ export default function MillionaireQuizScreen({ navigation }: Props) {
 
   function useSkipLifeline() {
     if (skipUsed || answered) return;
-    const isSkipEnabled = ownsSkip && !disabledUpgrades.has('upgrade_millionaire_skip');
-    if (!isSkipEnabled) return;
+    if (!hasSwap) return;
 
     setSkipUsed(true);
     playMillionaireSwap();
@@ -393,21 +405,7 @@ export default function MillionaireQuizScreen({ navigation }: Props) {
 
   function handleSkipPress() {
     if (skipUsed || answered) return;
-    const isSkipEnabled = ownsSkip && !disabledUpgrades.has('upgrade_millionaire_skip');
-    if (isSkipEnabled) {
-      useSkipLifeline();
-      return;
-    }
-
-    showAlert({
-      variant: 'unique',
-      title: t('millionaireQuiz.powerUpLocked'),
-      message: t('millionaireQuiz.powerUpLockedBody'),
-      buttons: [
-        { text: 'Display in Shop', style: 'cta', onPress: () => navigation.getParent()?.navigate('Shop', { initialTab: 'upgrades' }) },
-        { text: 'Got it', style: 'cancel' },
-      ],
-    });
+    useSkipLifeline();
   }
 
   function swapCurrentQuestionAndContinue() {
@@ -461,6 +459,7 @@ export default function MillionaireQuizScreen({ navigation }: Props) {
     const question = questionsRef.current[currentIndexRef.current];
     if (!question) return;
     const isCorrect = selectedIndex === question.correctIndex;
+    if (isCorrect) stamps.onCorrect(question.subjectCountry.cca2);
 
     setButtonStates(
       question.options.map((_, i) => {
@@ -482,7 +481,7 @@ export default function MillionaireQuizScreen({ navigation }: Props) {
         return;
       }
 
-      autoAdvanceTimer.current = setTimeout(afterCorrectAnswer, AUTO_ADVANCE_DELAY_MS);
+      autoAdvanceTimer.current = setTimeout(() => stamps.afterStamp(afterCorrectAnswer), AUTO_ADVANCE_DELAY_MS);
     } else {
       playWrong();
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -532,7 +531,7 @@ export default function MillionaireQuizScreen({ navigation }: Props) {
 
   function skipToNext() {
     if (!answered || gameOver || showWin || showWalkOrContinue) return;
-    afterCorrectAnswer();
+    stamps.afterStamp(afterCorrectAnswer, true);
   }
 
   // ── Walk-or-continue checkpoint ────────────────────────────────────────────
@@ -543,6 +542,7 @@ export default function MillionaireQuizScreen({ navigation }: Props) {
     navigation.replace('QuizResults', {
       score: currentIndexRef.current + 1,
       total: 15,
+      serverExtra: { outcome: 'walk' },
       goldEarned: prize,
       quizType: 'millionaire',
       elapsedSeconds: Math.floor((Date.now() - quizStartRef.current) / 1000),
@@ -563,6 +563,7 @@ export default function MillionaireQuizScreen({ navigation }: Props) {
     navigation.replace('QuizResults', {
       score: 15,
       total: 15,
+      serverExtra: { outcome: 'win' },
       goldEarned: MILLIONAIRE_GOLD_LADDER[14],
       quizType: 'millionaire',
       elapsedSeconds: Math.floor((Date.now() - quizStartRef.current) / 1000),
@@ -594,12 +595,74 @@ export default function MillionaireQuizScreen({ navigation }: Props) {
   if (!ready) {
     return (
       <View style={styles.readyContainer}>
-        <Image source={require('../../assets/avatars/gold_bag.png')} style={{ width: 80, height: 80, marginBottom: 20 }} resizeMode="contain" />
+        <Image source={require('../../assets/avatars/gold_bag.png')} style={{ width: 64, height: 64, marginBottom: 8 }} resizeMode="contain" />
         <Text style={styles.readyTitle}>{t('nav.millionaireQuiz').toUpperCase()}</Text>
-        <Text style={styles.readySubtitle}>{t('millionaireQuiz.readySubtitle')}</Text>
+        {/* how a run works: climb, timer, one mistake, lifelines, then the exit points (walk away or keep going) */}
+        <View style={styles.readyRules}>
+          {[
+            { icon: require('../../assets/avatars/trophy.png'), text: t('millionaireQuiz.ruleClimb', { n: 15, jackpot: MILLIONAIRE_GOLD_LADDER[14].toLocaleString() }) },
+            { icon: require('../../assets/avatars/hourglass.png'), text: t('millionaireQuiz.ruleTimer', { s: TIMER_SECONDS }) },
+            { icon: require('../../assets/avatars/skull.png'), text: t('millionaireQuiz.ruleOneMistake') },
+            { icon: require('../../assets/avatars/eyes.png'), text: t('millionaireQuiz.ruleLifelines') },
+            { icon: require('../../assets/avatars/treasure_chest.png'), text: t('millionaireQuiz.ruleExits') },
+          ].map((r, i) => (
+            <View key={i} style={styles.readyRule}>
+              <Image source={r.icon} style={styles.readyRuleIcon} resizeMode="contain" />
+              <Text style={styles.readyRuleText}>{r.text}</Text>
+            </View>
+          ))}
+          <View style={styles.readyExits}>
+            {[...WALK_AWAY_CHECKPOINT_INDICES, 15].map(q => (
+              <View key={q} style={[styles.readyExit, q === 15 && styles.readyExitJackpot]}>
+                <Text style={styles.readyExitQ}>{t('millionaireQuiz.exitQ', { n: q })}</Text>
+                <Text style={styles.readyExitGold}>{MILLIONAIRE_GOLD_LADDER[q - 1].toLocaleString()}</Text>
+              </View>
+            ))}
+          </View>
+        </View>
+        {(
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 16, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 12, borderWidth: 1, borderColor: '#2a2a4e', backgroundColor: '#1a1a2e' }}>
+            <Image source={require('../../assets/avatars/swap.png')} style={{ width: 26, height: 26 }} resizeMode="contain" />
+            <Text style={{ color: '#fff', fontSize: 14, fontWeight: '700' }}>{ownsSkip ? t('shop.millionaireSwap') : t('millionaireQuiz.bringSwap')}</Text>
+            {!ownsSkip && (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+                <Image source={require('../../assets/avatars/gold_coin.png')} style={{ width: 14, height: 14 }} resizeMode="contain" />
+                <Text style={{ color: '#FFD700', fontSize: 13, fontWeight: '800' }}>{swapPrice.toLocaleString()}</Text>
+              </View>
+            )}
+            {(() => {
+              const on = ownsSkip ? !disabledUpgrades.has('upgrade_millionaire_skip') : wantSwap;
+              const canAfford = ownsSkip || (profile?.gold_balance ?? 0) >= swapPrice;
+              return (
+                <Switch
+                  value={on}
+                  onValueChange={() => ownsSkip ? void toggleUpgrade('upgrade_millionaire_skip') : !canAfford && !on ? showNotEnoughGoldAlert({}) : setWantSwap(v => !v)}
+                  trackColor={{ false: '#2a2a4e', true: '#FFD700' }}
+                  thumbColor={on ? '#1a1a2e' : '#888'}
+                />
+              );
+            })()}
+          </View>
+        )}
         <TouchableOpacity
-          style={styles.readyBtn}
-          onPress={() => { quizStartRef.current = Date.now(); setReady(true); startTimer(); }}
+          style={[styles.readyBtn, starting && { opacity: 0.6 }]}
+          disabled={starting}
+          onPress={async () => {
+            if (wantSwap && !ownsSkip) {
+              // charge happens on the server when the run starts, never earlier
+              setStarting(true);
+              const { error: swapErr } = await supabase.rpc('buy_millionaire_swap');
+              setStarting(false);
+              if (swapErr) {
+                if (/not enough gold|insufficient gold/i.test(swapErr.message)) { setWantSwap(false); showNotEnoughGoldAlert({}); }
+                else showAlert({ title: t('millionaireQuiz.swapFailed'), message: swapErr.message });
+                return;
+              }
+              setBoughtSwap(true);
+              void refreshProfile();
+            }
+            quizStartRef.current = Date.now(); setReady(true); startTimer();
+          }}
         >
           <Text style={styles.readyBtnText}>{t('quizCommon.letsGo')}</Text>
         </TouchableOpacity>
@@ -618,6 +681,7 @@ export default function MillionaireQuizScreen({ navigation }: Props) {
 
   return (
     <View style={styles.container}>
+      {stamps.overlay}
       {/* Timer bar — stays visible (frozen) after answering */}
       {!gameOver && !showWin && (
         <View style={styles.timerContainer}>
@@ -632,7 +696,7 @@ export default function MillionaireQuizScreen({ navigation }: Props) {
           <Text style={[styles.timerText, { color: timerColor }]}>{timeLeft}s</Text>
         </View>
       )}
-      {/* Prize Ladder Strip */}
+      {/* Prize ladder strip */}
       <ScrollView
         ref={ladderScrollRef}
         horizontal
@@ -644,8 +708,8 @@ export default function MillionaireQuizScreen({ navigation }: Props) {
         {MILLIONAIRE_GOLD_LADDER.map((amount, i) => {
           const isCurrent = i === currentIndex;
           const isPast = i < currentIndex;
-          const isWalkCheckpointQuestion = WALK_AWAY_CHECKPOINT_INDICES.includes(i + 1);
           const isJackpot = i === 14;
+          const isCheckpoint = WALK_AWAY_CHECKPOINT_INDICES.includes(i + 1) || isJackpot;
           return (
             <View
               key={i}
@@ -653,7 +717,7 @@ export default function MillionaireQuizScreen({ navigation }: Props) {
                 styles.ladderItem,
                 isCurrent && styles.ladderItemCurrent,
                 isPast && styles.ladderItemPast,
-                (isWalkCheckpointQuestion || isJackpot) && !isCurrent && styles.ladderItemCheckpoint,
+                isCheckpoint && !isCurrent && styles.ladderItemCheckpoint,
                 isJackpot && styles.ladderItemJackpot,
               ]}
             >
@@ -738,8 +802,8 @@ export default function MillionaireQuizScreen({ navigation }: Props) {
               >
                 <Text style={styles.lifelineBtnText}>50/50</Text>
               </TouchableOpacity>
-              {(() => {
-                const isSkipEnabled = ownsSkip && !disabledUpgrades.has('upgrade_millionaire_skip');
+              {hasSwap && (() => {
+                const isSkipEnabled = true;
                 return (
                   <TouchableOpacity
                     style={[styles.lifelineBtn, (skipUsed || answered || !isSkipEnabled) && styles.lifelineBtnUsed]}
@@ -811,7 +875,6 @@ export default function MillionaireQuizScreen({ navigation }: Props) {
       <Modal visible={showWalkOrContinue} transparent animationType="fade">
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
-            <Image source={require('../../assets/avatars/flame.png')} style={{ width: 48, height: 48 }} resizeMode="contain" />
             <Text style={styles.modalTitle}>{t('millionaireQuiz.walkTitle')}</Text>
             <Text style={styles.modalBody}>{t('millionaireQuiz.checkpointBody')}</Text>
             <View style={styles.prizeCompare}>
@@ -822,7 +885,7 @@ export default function MillionaireQuizScreen({ navigation }: Props) {
                   <Text style={styles.prizeCompareAmount}>{walkOrContinuePrize.toLocaleString()}</Text>
                 </View>
               </View>
-              <Text style={styles.prizeCompareArrow}>→</Text>
+              <Text style={styles.prizeCompareArrow}>{fwdArrow()}</Text>
               <View style={styles.prizeCompareItem}>
                 <Text style={styles.prizeCompareLabel}>{t('millionaireQuiz.prizeNext')}</Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
@@ -842,6 +905,7 @@ export default function MillionaireQuizScreen({ navigation }: Props) {
             <TouchableOpacity style={styles.dimBtn} onPress={walkAwayFromCheckpoint}>
               <Text style={styles.dimBtnText}>{t('millionaireQuiz.takeGold', { amount: walkOrContinuePrize.toLocaleString() })}</Text>
             </TouchableOpacity>
+            <Text style={styles.walkNoXp}>{t('millionaireQuiz.walkNoXp')}</Text>
           </View>
         </View>
       </Modal>
@@ -874,6 +938,7 @@ export default function MillionaireQuizScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
+  walkNoXp: { color: '#FFA500', fontSize: 12, textAlign: 'center', marginTop: 12, lineHeight: 17 },
   container: { flex: 1, backgroundColor: '#0a0a1a' },
   centered: {
     flex: 1,
@@ -941,14 +1006,8 @@ const styles = StyleSheet.create({
   elapsedTimerText: { color: '#aaa', fontSize: 13, fontWeight: '600', textAlign: 'right', paddingHorizontal: 16, paddingBottom: 4 },
 
   // Ladder strip
-  ladderScroll: { direction: 'ltr' },
-  ladderStrip: {
-    direction: 'ltr',
-    paddingHorizontal: 8,
-    paddingVertical: 8,
-    gap: 5,
-    alignItems: 'center',
-  },
+  ladderScroll: { direction: 'ltr', flexGrow: 0 },
+  ladderStrip: { direction: 'ltr', paddingHorizontal: 8, paddingVertical: 10, gap: 5, alignItems: 'center' },
   ladderItem: {
     paddingHorizontal: 10,
     paddingVertical: 7,
@@ -962,6 +1021,11 @@ const styles = StyleSheet.create({
   ladderItemCurrent: {
     backgroundColor: '#2a2000',
     borderColor: '#FFD700',
+    shadowColor: '#FFD700',
+    shadowOpacity: 1,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 0 },
+    elevation: 10,
   },
   ladderItemPast: {
     opacity: 0.4,
@@ -1180,9 +1244,18 @@ const styles = StyleSheet.create({
   dimBtnText: { color: '#ccc', fontSize: 15, fontWeight: '500' },
 
   // Ready screen
-  readyContainer: { flex: 1, backgroundColor: '#0a0a1a', justifyContent: 'center', alignItems: 'center', paddingHorizontal: 32 },
-  readyTitle: { color: '#FFD700', fontSize: 28, fontWeight: 'bold', letterSpacing: 3, marginBottom: 12 },
-  readySubtitle: { color: '#888', fontSize: 14, textAlign: 'center', lineHeight: 22, marginBottom: 40 },
+  readyContainer: { flex: 1, backgroundColor: '#0a0a1a', justifyContent: 'center', alignItems: 'center', paddingHorizontal: 24 },
+  readyTitle: { color: '#FFD700', fontSize: 28, fontWeight: 'bold', letterSpacing: 3, marginBottom: 16 },
+  readySubtitle: { color: '#888', fontSize: 14, textAlign: 'center', lineHeight: 22, marginBottom: 16 },
+  readyRules: { alignSelf: 'stretch', marginBottom: 20, gap: 10, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, borderColor: '#3a3320', backgroundColor: 'rgba(26,22,8,0.85)' },
+  readyRule: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  readyRuleIcon: { width: 26, height: 26 },
+  readyRuleText: { flex: 1, color: '#e6dcc0', fontSize: 13, lineHeight: 18 },
+  readyExits: { flexDirection: 'row', gap: 6, marginTop: 2 },
+  readyExit: { flex: 1, alignItems: 'center', paddingVertical: 6, borderRadius: 10, borderWidth: 1, borderColor: '#5a4a1a', backgroundColor: '#1a1608' },
+  readyExitJackpot: { borderColor: '#FFD700', backgroundColor: '#2a2208' },
+  readyExitQ: { color: '#aaa', fontSize: 11, fontWeight: '700' },
+  readyExitGold: { color: '#FFD700', fontSize: 14, fontWeight: '800' },
   readyBtn: { backgroundColor: '#FFD700', paddingHorizontal: 40, paddingVertical: 15, borderRadius: 14 },
   readyBtnText: { color: '#0a0a1a', fontSize: 16, fontWeight: 'bold', letterSpacing: 1.5 },
   readyBackLink: { marginTop: 20 },

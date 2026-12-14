@@ -2,6 +2,7 @@ import { Country, MillionaireQuestion, MILLIONAIRE_GOLD_LADDER } from '../types'
 import { getCca3ToCca2Map } from './countryData';
 import { isShapeQuizEligibleCountry } from './quizCountryFilters';
 import { isQuizEligibleCca2 } from './countryExclusions';
+import { t } from './i18n';
 
 // ─── Difficulty Tiers ─────────────────────────────────────────────────────────
 
@@ -77,15 +78,16 @@ export function buildFlagQuestion(
   all: Country[],
   difficulty: number,
   goldReward: number,
+  nDistractors = 3,
 ): MillionaireQuestion {
-  const distractors = getSmartDistractors(country, all, difficulty, 3);
+  const distractors = getSmartDistractors(country, all, difficulty, nDistractors);
   const optionCountries = [...distractors, country].sort(() => Math.random() - 0.5);
   const correctIndex = optionCountries.findIndex((o) => o.cca2 === country.cca2);
 
   return {
     type: 'flag',
     difficulty,
-    questionText: 'Which country does this flag belong to?',
+    questionText: t('questionText.whichFlag'),
     subjectCountry: country,
     options: optionCountries.map((c) => c.name),
     optionCountries,
@@ -110,7 +112,7 @@ export function buildCapitalQuestion(
   return {
     type: 'capital',
     difficulty,
-    questionText: `Which country has ${country.capital} as its capital?`,
+    questionText: t('questionText.whichCapital', { capital: country.capital }),
     subjectCountry: country,
     options: optionCountries.map((c) => c.name),
     optionCountries,
@@ -147,7 +149,7 @@ export function buildBorderYesQuestion(
   return {
     type: 'border_yes',
     difficulty,
-    questionText: `Which of these countries shares a border with ${country.name}?`,
+    questionText: t('questionText.sharesBorder', { name: country.name }),
     subjectCountry: country,
     options: optionCountries.map((c) => c.name),
     optionCountries,
@@ -188,7 +190,7 @@ export function buildBorderNoQuestion(
   return {
     type: 'border_no',
     difficulty,
-    questionText: `Which of these countries does NOT share a border with ${country.name}?`,
+    questionText: t('questionText.notSharesBorder', { name: country.name }),
     subjectCountry: country,
     options: optionCountries.map((c) => c.name),
     optionCountries,
@@ -214,7 +216,7 @@ export function buildAreaQuestion(
   return {
     type: 'area_largest',
     difficulty,
-    questionText: 'Which of these countries has the LARGEST area?',
+    questionText: t('questionText.largestArea'),
     subjectCountry: correct,
     options: optionCountries.map((c) => c.name),
     optionCountries,
@@ -241,7 +243,7 @@ export function buildCapitalReverseQuestion(
   return {
     type: 'capital_reverse',
     difficulty,
-    questionText: `What is the capital of ${country.name}?`,
+    questionText: t('questionText.capitalOf', { name: country.name }),
     subjectCountry: country,
     options: optionCountries.map((c) => c.capital!),
     optionCountries,
@@ -264,7 +266,7 @@ export function buildFlagReverseQuestion(
   return {
     type: 'flag_reverse',
     difficulty,
-    questionText: `Which of these is the flag of ${country.name}?`,
+    questionText: t('questionText.flagOf', { name: country.name }),
     subjectCountry: country,
     options: optionCountries.map((c) => c.name),
     optionCountries,
@@ -291,7 +293,7 @@ export function buildShapeReverseQuestion(
   return {
     type: 'shape_reverse',
     difficulty,
-    questionText: `Which of these is the shape of ${country.name}?`,
+    questionText: t('questionText.shapeOf', { name: country.name }),
     subjectCountry: country,
     options: optionCountries.map((c) => c.name),
     optionCountries,
@@ -329,16 +331,17 @@ export function buildShapeQuestion(
   all: Country[],
   difficulty: number,
   goldReward: number,
+  nDistractors = 3,
 ): MillionaireQuestion {
   const validDistractors = all.filter(isShapeQuizEligibleCountry);
-  const distractors = getSmartDistractors(country, validDistractors, difficulty, 3);
+  const distractors = getSmartDistractors(country, validDistractors, difficulty, nDistractors);
   const optionCountries = [...distractors, country].sort(() => Math.random() - 0.5);
   const correctIndex = optionCountries.findIndex((o) => o.cca2 === country.cca2);
 
   return {
     type: 'shape',
     difficulty,
-    questionText: 'Which country has this shape?',
+    questionText: t('questionText.whichShape'),
     subjectCountry: country,
     options: optionCountries.map((c) => c.name),
     optionCountries,
@@ -536,7 +539,7 @@ export function buildNightmareQuestions(all: Country[]): MillionaireQuestion[] {
         const subjectPool = getCandidatesFromBuckets(buckets, diff, 20, usedCca2);
         if (subjectPool.length === 0) continue;
         const subject = subjectPool[Math.floor(Math.random() * subjectPool.length)];
-        question = buildFlagQuestion(subject, all, diff, goldReward);
+        question = buildFlagQuestion(subject, all, diff, goldReward, 5); // Nightmare: 6 options
         usedCca2.add(subject.cca2);
         break;
       }
@@ -549,7 +552,7 @@ export function buildNightmareQuestions(all: Country[]): MillionaireQuestion[] {
           : shapeEligible.filter(c => !usedCca2.has(c.cca2));
         if (pool.length === 0) continue;
         const subject = pool[Math.floor(Math.random() * pool.length)];
-        question = buildShapeQuestion(subject, all, diff, goldReward);
+        question = buildShapeQuestion(subject, all, diff, goldReward, 5);
         usedCca2.add(subject.cca2);
         break;
       }
@@ -564,7 +567,7 @@ export function buildNightmareQuestions(all: Country[]): MillionaireQuestion[] {
     if (!question) {
       const fallbackPool = all.filter((c) => !usedCca2.has(c.cca2));
       const fallback = fallbackPool[Math.floor(Math.random() * fallbackPool.length)] ?? all[i % all.length];
-      question = buildFlagQuestion(fallback, all, diff, goldReward);
+      question = buildFlagQuestion(fallback, all, diff, goldReward, 5);
       usedCca2.add(fallback.cca2);
     }
 

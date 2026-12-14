@@ -1,0 +1,51 @@
+GeoConquest - Ads: where we are and what's next (written 2026-12-14, before release)
+=====================================================================================
+
+DONE (in the app)
+- Rewarded ads only (no interstitials/banners). Helper: app/lib/rewardedAds.ts
+  - Preloads one ad after sign-in and after every ad (instant "Watch ad").
+  - Google UMP consent form before SDK init; personalized ads where consent allows
+    (they were forced non-personalized before = lower eCPM).
+  - "Ad privacy options" row in Settings (only where Google requires it, EEA/UK).
+  - No retry after the player closed an ad early; no error popup on skip; raw SDK errors only in dev builds.
+- Placements (AdPlacement ids, also used by analytics):
+  ticket_menu / ticket_shop   +1 Millionaire ticket, 3/day (server: ticket_ad_reward)
+  map_menu / map_results      +2 maps, 3/day, refused when maps are full (server: grant_ad_map)
+  double_results              "double this quiz's gold", 3/day, 30 min window (server: claim_ad_double)
+                              Replaced the old client-trusted next-quiz boost (boost.multiplier set to 1).
+                              Gold only - XP is no longer doubled (decide later if XP should come back).
+  gauntlet_continue           one second chance per run, from score 5 (client only: score is client-reported anyway)
+  gauntlet_shield             start a run with 1 shield, once per run (client only)
+- AdMob server-side verification (SSV): edge function supabase/functions/admob-ssv (DEPLOYED).
+  Ticket/map/double rewards use up one verified ad view when game_config 'ads.require_ssv' = 1 (ships 0).
+- Ad analytics: public.ad_events + view public.ad_funnel (offered/started/rewarded/closed_early/failed per placement).
+  SELECT * FROM ad_funnel ORDER BY day DESC, placement;
+- Mediation plugin: plugins/withAdMediation.js (AppLovin, Unity, Liftoff, Meta adapters pinned for
+  GMA Android 24.6.0 / iOS 12.11.0) + Google's 50 SKAdNetwork ids in app.json.
+
+STILL TO DO (owner: you)
+1. Run migrations 20261221000000_ads_ssv_and_double.sql and 20261222000000_ad_events.sql (if not yet).
+2. AdMob console -> each rewarded ad unit (Android + iOS) -> Server-side verification callback URL:
+   https://ouuotimrozifispzclxl.supabase.co/functions/v1/admob-ssv
+   When callbacks arrive (check private.ad_views has rows), set game_config ads.require_ssv = 1.
+3. AdMob -> Privacy & messaging: create the GDPR message (and optionally the iOS IDFA explainer).
+4. Native build needed for app.json / plugin changes (consent, ATT text, SKAdNetwork, mediation adapters).
+
+MEDIATION - PICK UP AFTER RELEASE
+- The plugin was NOT verified with a native build yet. First: EAS dev build for Android + iOS, check that the
+  gradle deps and pods resolve, then watch a test ad. If a build breaks, remove "./plugins/withAdMediation"
+  from app.json to unblock and fix the pins.
+- Create accounts: AppLovin, Unity Ads, Liftoff Monetize, Meta Audience Network.
+- AdMob -> Mediation -> new group per rewarded ad unit (Android, iOS) -> add those networks as bidding sources
+  with their ids (AppLovin SDK key, Unity game/placement id, Liftoff app/placement id, Meta placement id).
+- Update the privacy policy to list the ad partners.
+- Later candidates: Mintegral, Pangle (need extra Maven repos; pick adapter versions that forward GDPR consent).
+- When upgrading react-native-google-mobile-ads, re-check every adapter pin against the new GMA SDK version.
+
+REVENUE IDEAS NOT BUILT YET
+- Measure first: after ~1 week of ad_funnel data, compare view_rate per placement and AdMob eCPM before/after mediation.
+- More rewarded moments: double the daily chest, reroll a daily mission, extra Millionaire lifeline,
+  Trail extra life.
+- Interstitials (carefully): e.g. after every 3rd finished quiz, >= 3 min apart, never on day 1,
+  never for Conqueror or any paying player. Start small and A/B test against retention.
+- Skip banners and app-open ads (low eCPM, cheapens the game).

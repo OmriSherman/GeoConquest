@@ -3,8 +3,23 @@
  */
 
 import * as Speech from 'expo-speech';
-import { Audio } from 'expo-av';
+import { Audio, InterruptionModeAndroid, InterruptionModeIOS } from 'expo-av';
 import { getLocale } from './i18n';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+// ── Player sound settings (Settings screen) ─────────────────────────────────
+const SOUND_KEY = '@sound_settings_v1';
+let soundEnabled = true;
+let soundVolume = 1;
+AsyncStorage.getItem(SOUND_KEY).then((raw) => {
+  if (!raw) return;
+  try { const s = JSON.parse(raw); soundEnabled = s.enabled !== false; soundVolume = typeof s.volume === 'number' ? s.volume : 1; } catch {}
+}).catch(() => {});
+export function getSoundSettings() { return { enabled: soundEnabled, volume: soundVolume }; }
+export function setSoundSettings(s: { enabled: boolean; volume: number }) {
+  soundEnabled = s.enabled; soundVolume = s.volume;
+  AsyncStorage.setItem(SOUND_KEY, JSON.stringify(s)).catch(() => {});
+}
 
 // ── Real SFX files (expo-av) ────────────────────────────────────────────────
 
@@ -16,8 +31,9 @@ function delay(ms: number) {
 
 async function playSfx(source: ReturnType<typeof require>): Promise<void> {
   try {
+    if (!soundEnabled) return;
     await initAudio();
-    const { sound } = await Audio.Sound.createAsync(source);
+    const { sound } = await Audio.Sound.createAsync(source, { volume: soundVolume });
     await new Promise<void>((resolve) => {
       let done = false;
       let timeout: ReturnType<typeof setTimeout> | undefined;
@@ -34,7 +50,7 @@ async function playSfx(source: ReturnType<typeof require>): Promise<void> {
         }
       });
       sound.playAsync().catch(finish);
-      timeout = setTimeout(finish, 5000);
+      timeout = setTimeout(finish, 7000); // longest sfx (ritual_forge) is 5.5 s
     });
   } catch (error) {
     console.warn('[audio] SFX playback failed', error);
@@ -94,6 +110,10 @@ export async function initAudio() {
     audioModePromise = Audio.setAudioModeAsync({
       playsInSilentModeIOS: true,
       staysActiveInBackground: false,
+      // Let the player's own music/podcast keep playing under our effects
+      // (the default iOS mode pauses other apps' audio).
+      interruptionModeIOS: InterruptionModeIOS.MixWithOthers,
+      interruptionModeAndroid: InterruptionModeAndroid.DuckOthers, // ponytail: expo-av has no true mix on Android, ducking only lasts as long as an effect
       shouldDuckAndroid: true,
       playThroughEarpieceAndroid: false,
     });
@@ -110,7 +130,17 @@ export function playTextToSpeech(text: string) {
     }, 80);
 }
 
+/** Passport stamp drop: whoosh, heavy thump at ~0.75s, bell shimmer */
+export function playStamp() {
+  return playSfx(require('../assets/sfx/stamp.wav'));
+}
+
 /** Correct answer chime */
+/** Equipping an avatar / flag from the Collection. */
+export function playEquip() {
+  return playSfx(require('../assets/sfx/equip.wav'));
+}
+
 export function playDing() {
   return playSfx(require('../assets/sfx/ding.wav'));
 }
@@ -133,6 +163,21 @@ export function playDingStreak(combo: number) {
   return playSfx(sources[safeCombo - 1]);
 }
 
+/** Compass Quiz: bright rising chime for a bullseye (within 5 deg) */
+export function playCompassBullseye() {
+  return playSfx(require('../assets/sfx/compass_bullseye.wav'));
+}
+
+/** Compass Quiz: exact 0 deg, a longer fanfare than the plain bullseye */
+export function playCompassPerfect() {
+  return playSfx(require('../assets/sfx/compass_perfect.wav'));
+}
+
+/** Compass Quiz: soft single note for a near miss (10-30 deg) */
+export function playCompassClose() {
+  return playSfx(require('../assets/sfx/compass_close.wav'));
+}
+
 /** Wrong answer buzz */
 export function playWrong() {
   return playSfx(require('../assets/sfx/wrong.wav'));
@@ -146,6 +191,11 @@ export function playReject() {
 /** Purchase / cash-in coin jingle (synthesised fallback) */
 export function playPurchase() {
   return playSfx(require('../assets/sfx/purchase.wav'));
+}
+
+/** Gold leaving the player: the purchase jingle played backwards */
+export function playGoldLoss() {
+  return playSfx(require('../assets/sfx/gold_loss.wav'));
 }
 
 /** Victory fanfare (quiz complete, achievement claimed) */
@@ -190,8 +240,8 @@ export async function playXpGain(durationMs: number, ticksPerSecond: number = 10
   let sound: Audio.Sound | undefined;
   try {
     await initAudio();
-    if (shouldStop()) return;
-    ({ sound } = await Audio.Sound.createAsync(require('../assets/sfx/tick.wav')));
+    if (shouldStop() || !soundEnabled) return;
+    ({ sound } = await Audio.Sound.createAsync(require('../assets/sfx/tick.wav'), { volume: soundVolume }));
     while (!shouldStop() && Date.now() < endAt) {
       const tickAt = Date.now();
       // Reuse one loaded player; never queue missed ticks after a JS stall.
@@ -204,3 +254,35 @@ export async function playXpGain(durationMs: number, ticksPerSecond: number = 10
     if (sound) await sound.unloadAsync().catch(() => {});
   }
 }
+
+/** Wonders: using a gem on a painting. A quick glassy sparkle; `step` (0..2) raises the pitch so using several in a row climbs. */
+export function playGemApply(step = 0) {
+  const S = [
+    require('../assets/sfx/gem_apply_0.wav'),
+    require('../assets/sfx/gem_apply_1.wav'),
+    require('../assets/sfx/gem_apply_2.wav'),
+    require('../assets/sfx/gem_apply_3.wav'),
+    require('../assets/sfx/gem_apply_4.wav'),
+    require('../assets/sfx/gem_apply_5.wav'),
+    require('../assets/sfx/gem_apply_6.wav'),
+    require('../assets/sfx/gem_apply_7.wav'),
+    require('../assets/sfx/gem_apply_8.wav'),
+    require('../assets/sfx/gem_apply_9.wav'),
+  ];
+  return playSfx(S[Math.max(0, Math.min(9, step))]);
+}
+
+/** Wonders: buying a gem. Soft thunk and a two-note glass chime. */
+export function playGemBuy() {
+  return playSfx(require('../assets/sfx/gem_buy.wav'));
+}
+
+/** Gem Hunt end screens (1.5–2s): a sparkling major fanfare for a won hunt, a falling minor sigh for a lost one. */
+export function playHuntWin() { return playSfx(require('../assets/sfx/hunt_win.wav')); }
+export function playHuntLose() { return playSfx(require('../assets/sfx/hunt_lose.wav')); }
+/** Dark Scroll assembly ritual: rising tritone drone + heartbeat, then the epic forging of the scroll */
+export function playRitualRise() { return playSfx(require('../assets/sfx/ritual_rise.wav')); }
+export function playRitualForge() { return playSfx(require('../assets/sfx/ritual_forge.wav')); }
+/** Daily Chest opening: rattling build-up while the chest shakes, then the reveal burst (an epic one for Gold tier and up) */
+export function playChestRumble() { return playSfx(require('../assets/sfx/chest_rumble.wav')); }
+export function playChestBurst(epic = false) { return playSfx(epic ? require('../assets/sfx/chest_burst_epic.wav') : require('../assets/sfx/chest_burst.wav')); }

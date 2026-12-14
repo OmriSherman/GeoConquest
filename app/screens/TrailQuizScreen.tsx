@@ -1,4 +1,8 @@
+import { useStampDrop } from '../lib/useStampDrop';
+import ExpeditionPicker from '../components/ExpeditionPicker';
+import QuizLockPanel, { useQuizLock } from '../components/QuizLockPanel';
 import React, { useEffect, useRef, useState } from 'react';
+import { Ionicons } from '@expo/vector-icons';
 import {
   ActivityIndicator,
   Animated,
@@ -23,9 +27,11 @@ import { playDingStreak, playWrong } from '../lib/audio';
 import HeatStreakBadge from '../components/HeatStreakBadge';
 import QuitConfirmModal from '../components/QuitConfirmModal';
 import EarningsStrip from '../components/EarningsStrip';
+import EventStartNote from '../components/EventStartNote';
 import { t } from '../lib/i18n';
+import { addQuizTabGuard } from '../lib/quizTabGuard';
+import { cfg, serverRewardsFor } from '../lib/gameConfig';
 
-const GOLD_PER_CORRECT = 20;
 const ANSWER_COLORS = ['#4FC3F7', '#F44336', '#FFD700', '#4CAF50'];
 const MAX_LIVES = 3;
 const AUTO_ADVANCE_DELAY_MS = 2200;
@@ -143,9 +149,10 @@ function trailRewardMultiplier(lives: number): number {
 }
 
 export default function TrailQuizScreen({ navigation }: Props) {
+  const lock = useQuizLock('TrailQuiz');
   const { addGold } = useGame();
   const { profile, effectiveMaxTurns } = useAuth();
-  const TRAIL_QUESTION_COUNT = useRef(effectiveMaxTurns).current;
+  const TRAIL_QUESTION_COUNT = effectiveMaxTurns; // set on the start screen (Expedition picker), fixed once the run starts
 
   const [loading, setLoading] = useState(true);
   const [ready, setReady] = useState(false);
@@ -184,6 +191,7 @@ export default function TrailQuizScreen({ navigation }: Props) {
   const goldRef = useRef(0);
   const autoAdvanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const quizStartRef = useRef<number>(0);
+  const stamps = useStampDrop((ms) => { quizStartRef.current += ms; });
   const [trailPath, setTrailPath] = useState<string[]>([]);
 
   function setQuestion(question: TrailQuestion) {
@@ -231,13 +239,15 @@ export default function TrailQuizScreen({ navigation }: Props) {
     React.useCallback(() => {
       const parent = navigation.getParent();
       if (!parent) return;
-      const unsubscribe = (parent as any).addListener('tabPress', (e: any) => {
+      const unsubscribe = addQuizTabGuard((e) => {
         if (!readyRef.current) return;
         e.preventDefault();
+        const tappedTab = e.tabName; // go there after confirming
         onConfirmQuitRef.current = () => {
           if (autoAdvanceTimer.current) clearTimeout(autoAdvanceTimer.current);
           allowLeaveRef.current = true;
           navigation.popToTop();
+          if (tappedTab && tappedTab !== 'Quizzes') (parent as any).navigate(tappedTab);
         };
         setShowQuitModal(true);
       });
@@ -322,19 +332,20 @@ export default function TrailQuizScreen({ navigation }: Props) {
     }));
 
     if (isCorrect) {
+      stamps.onCorrect(question.country.cca2);
       comboRef.current += 1;
       setCurrentCombo(comboRef.current);
       playDingStreak(comboRef.current);
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
       scoreRef.current += 1;
-      const earned = GOLD_PER_CORRECT;
+      const earned = cfg('quiz.gold.trail');
       goldRef.current += earned;
       setScore(scoreRef.current);
       setGoldEarned(goldRef.current);
       setGoldDelta(earned);
       setAnimTrigger(prev => prev + 1);
       setLongestTrail(prev => Math.max(prev, comboRef.current));
-      addGold(earned);
+      if (!serverRewardsFor('trail')) addGold(earned);
     } else {
       comboRef.current = 0;
       setCurrentCombo(0);
@@ -348,7 +359,7 @@ export default function TrailQuizScreen({ navigation }: Props) {
       }
     }
 
-    autoAdvanceTimer.current = setTimeout(advanceQuestion, AUTO_ADVANCE_DELAY_MS);
+    autoAdvanceTimer.current = setTimeout(() => stamps.afterStamp(advanceQuestion), AUTO_ADVANCE_DELAY_MS);
   }
 
   function skipToNext() {
@@ -357,7 +368,7 @@ export default function TrailQuizScreen({ navigation }: Props) {
       clearTimeout(autoAdvanceTimer.current);
       autoAdvanceTimer.current = null;
     }
-    advanceQuestion();
+    stamps.afterStamp(advanceQuestion, true);
   }
 
   function advanceQuestion() {
@@ -372,7 +383,7 @@ export default function TrailQuizScreen({ navigation }: Props) {
       const multiplier = trailRewardMultiplier(livesRef.current);
       const baseGold = goldRef.current;
       const bonusGold = Math.round(baseGold * (multiplier - 1));
-      if (bonusGold > 0) addGold(bonusGold);
+      if (bonusGold > 0 && !serverRewardsFor('trail')) addGold(bonusGold);
       allowLeaveRef.current = true;
       navigation.replace('QuizResults', {
         score: scoreRef.current,
@@ -381,6 +392,7 @@ export default function TrailQuizScreen({ navigation }: Props) {
         quizType: 'trail',
         elapsedSeconds: Math.floor((Date.now() - quizStartRef.current) / 1000),
         rewardMultiplier: multiplier,
+        serverExtra: { lives: livesRef.current },
       });
       return;
     }
@@ -447,12 +459,38 @@ export default function TrailQuizScreen({ navigation }: Props) {
   if (!ready) {
     return (
       <View style={[styles.centered, { backgroundColor: '#0a0a1a' }]}>
-        <Image source={require('../../assets/avatars/compass.png')} style={{ width: 80, height: 80, marginBottom: 20 }} resizeMode="contain" />
+        <Image source={require('../../assets/avatars/ancient_map.png')} style={{ width: 80, height: 80, marginBottom: 20 }} resizeMode="contain" />
         <Text style={styles.readyTitle}>{t('nav.trailQuiz').toUpperCase()}</Text>
-        <Text style={styles.readySubtitle}>{t('trailQuiz.subtitle')}{'\n'}{t('drawQuiz.round', { current: 1, total: TRAIL_QUESTION_COUNT })}</Text>
+        <EventStartNote quiz="trail" />
+        {/* How it works: trail, question mix, lives + the reward bonus for lives left */}
+        <View style={styles.rulesCard}>
+          {[
+            { icon: 'footsteps-outline', text: t('trailQuiz.ruleTrail') },
+            { icon: 'shuffle-outline', text: t('trailQuiz.ruleMix') },
+            { icon: 'heart-outline', text: t('trailQuiz.ruleLives') },
+          ].map((r) => (
+            <View key={r.icon} style={styles.ruleRow}>
+              <Ionicons name={r.icon as any} size={18} color="#4d96ff" />
+              <Text style={styles.ruleText}>{r.text}</Text>
+            </View>
+          ))}
+          <View style={styles.bonusRow}>
+            {[3, 2, 1].map((n) => (
+              <View key={n} style={styles.bonusCell}>
+                <View style={{ flexDirection: 'row' }}>
+                  {Array.from({ length: n }, (_, i) => <Image key={i} source={require('../../assets/avatars/red_heart.png')} style={styles.bonusHeart} resizeMode="contain" />)}
+                </View>
+                <Text style={styles.bonusMult}>×{trailRewardMultiplier(n)}</Text>
+              </View>
+            ))}
+          </View>
+        </View>
+        {!lock.locked && <ExpeditionPicker />}
+        {lock.locked ? <QuizLockPanel lock={lock} /> : (
         <TouchableOpacity style={styles.readyBtn} onPress={() => { quizStartRef.current = Date.now(); setReady(true); }}>
           <Text style={styles.readyBtnText}>{t('quizCommon.letsGo')}</Text>
         </TouchableOpacity>
+        )}
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.readyBackLink}>
           <Text style={styles.readyBackLinkText}>{t('quizCommon.goBack')}</Text>
         </TouchableOpacity>
@@ -463,6 +501,7 @@ export default function TrailQuizScreen({ navigation }: Props) {
   return (
     <TouchableWithoutFeedback onPress={skipToNext}>
       <View style={styles.container}>
+        {stamps.overlay}
         {/* Pause overlay */}
         {paused && (
           <View style={[StyleSheet.absoluteFill, styles.pauseOverlay]}>
@@ -496,17 +535,13 @@ export default function TrailQuizScreen({ navigation }: Props) {
               <Image source={require('../../assets/avatars/footprint_trail.png')} style={styles.trailIcon} resizeMode="contain" />
               <Text style={styles.longestTrailText}>{questionNumber}/{TRAIL_QUESTION_COUNT}</Text>
             </View>
+            {/* gold sits in the top row; no accuracy here, lives already tell the story */}
+            <EarningsStrip inline goldTotal={goldEarned} goldDelta={goldDelta} animTrigger={animTrigger} />
             <TouchableOpacity onPress={() => !answered && setPaused(p => !p)} style={styles.pauseBtn}>
               <View style={styles.pauseIconBar} />
               <View style={styles.pauseIconBar} />
             </TouchableOpacity>
           </View>
-          <EarningsStrip
-            goldTotal={goldEarned}
-            goldDelta={goldDelta}
-            animTrigger={animTrigger}
-            accuracy={null}
-          />
 
           <View style={styles.questionArea}>
             <View style={styles.shapeContainer}>
@@ -615,6 +650,13 @@ const styles = StyleSheet.create({
   progress: { color: '#aaa', fontSize: 14, fontWeight: '600' },
   livesRow: { flexDirection: 'row', gap: 4, alignItems: 'center' },
   heartIcon: { width: 24, height: 24 },
+  rulesCard: { marginHorizontal: 24, marginBottom: 18, padding: 14, gap: 10, borderRadius: 14, backgroundColor: '#14142b', borderWidth: 1, borderColor: '#2a2a4e', alignSelf: 'stretch' },
+  ruleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  ruleText: { flex: 1, color: '#ccc', fontSize: 13, lineHeight: 18 },
+  bonusRow: { flexDirection: 'row', justifyContent: 'space-around', marginTop: 4 },
+  bonusCell: { alignItems: 'center', gap: 3 },
+  bonusHeart: { width: 14, height: 14 },
+  bonusMult: { color: '#FFD700', fontSize: 14, fontWeight: '800' },
   heartDead: { opacity: 0.2 },
   longestTrailBadge: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 },
   trailIcon: { width: 18, height: 18 },
@@ -684,8 +726,8 @@ const styles = StyleSheet.create({
   },
 
   // ── Ready screen ──────────────────────────────────────────────────────────
-  readyTitle: { color: '#fff', fontSize: 26, fontWeight: 'bold', letterSpacing: 2, marginBottom: 8 },
-  readySubtitle: { color: '#888', fontSize: 14, textAlign: 'center', paddingHorizontal: 32, marginBottom: 36 },
+  readyTitle: { color: '#FFD700', fontSize: 26, fontWeight: 'bold', letterSpacing: 2, marginBottom: 8 },
+  readySubtitle: { color: '#888', fontSize: 14, textAlign: 'center', paddingHorizontal: 32, marginBottom: 24 },
   readyBtn: { backgroundColor: '#4d96ff', paddingHorizontal: 36, paddingVertical: 14, borderRadius: 14 },
   readyBtnText: { color: '#fff', fontSize: 16, fontWeight: 'bold', letterSpacing: 1 },
   readyBackLink: { marginTop: 20 },
@@ -694,7 +736,7 @@ const styles = StyleSheet.create({
   // ── Pause ─────────────────────────────────────────────────────────────────
   pauseBtn: { flexDirection: 'row', gap: 3, alignItems: 'center', padding: 6 },
   pauseIconBar: { width: 4, height: 14, backgroundColor: '#FFD700', borderRadius: 2 },
-  pauseOverlay: { backgroundColor: '#0a0a1a', justifyContent: 'flex-start', alignItems: 'center', paddingTop: 60, zIndex: 100 },
+  pauseOverlay: { backgroundColor: '#0a0a1a', justifyContent: 'center', alignItems: 'center', zIndex: 100 },
   pauseStopIt: { width: 140, height: 140, marginBottom: 12 },
   pauseTitle: { color: '#fff', fontSize: 32, fontWeight: 'bold', letterSpacing: 4, marginBottom: 32 },
   resumeBtn: { borderWidth: 2, borderColor: '#4d96ff', paddingHorizontal: 36, paddingVertical: 13, borderRadius: 14, marginBottom: 8 },

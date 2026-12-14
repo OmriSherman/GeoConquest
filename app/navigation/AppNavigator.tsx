@@ -19,7 +19,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CommonActions, createNavigationContainerRef, NavigationContainer } from '@react-navigation/native';
 import { createStackNavigator } from '@react-navigation/stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { useEvents } from '../lib/events';
 import { useAuth } from '../context/AuthContext';
+import { runQuizTabGuard } from '../lib/quizTabGuard';
 import {
   RootStackParamList,
   AuthStackParamList,
@@ -32,7 +34,7 @@ import {
 import LoginScreen from '../screens/LoginScreen';
 import SignUpScreen from '../screens/SignUpScreen';
 import OnboardingScreen from '../screens/OnboardingScreen';
-import HomeScreen from '../screens/HomeScreen';
+import PassportScreen from '../screens/PassportScreen';
 import QuizMenuScreen from '../screens/QuizMenuScreen';
 import FlagQuizScreen from '../screens/FlagQuizScreen';
 import ShapeQuizScreen from '../screens/ShapeQuizScreen';
@@ -41,18 +43,26 @@ import CapitalsQuizScreen from '../screens/CapitalsQuizScreen';
 import TrailQuizScreen from '../screens/TrailQuizScreen';
 import MillionaireQuizScreen from '../screens/MillionaireQuizScreen';
 import NightmareQuizScreen from '../screens/NightmareQuizScreen';
+import DarkScrollScreen from '../screens/DarkScrollScreen';
 import GauntletScreen from '../screens/GauntletScreen';
 import BorderDrawQuizScreen from '../screens/BorderDrawQuizScreen';
+import CompassQuizScreen from '../screens/CompassQuizScreen';
+import RemixQuizScreen from '../screens/RemixQuizScreen';
+import DailyChallengeScreen from '../screens/DailyChallengeScreen';
+import PigmentHuntScreen from '../screens/PigmentHuntScreen';
 import QuizResultsScreen from '../screens/QuizResultsScreen';
 import ShopScreen from '../screens/ShopScreen';
 import GoldShopScreen from '../screens/GoldShopScreen';
+import StoreHost from '../components/StoreHost';
 import LeaderboardScreen from '../screens/LeaderboardScreen';
-import AchievementsScreen from '../screens/AchievementsScreen';
 import PremiumScreen from '../screens/PremiumScreen';
 import MythicChestScreen from '../screens/MythicChestScreen';
 import QuestToastBanner from '../components/QuestToastBanner';
+import { WeeklyWinnersGate } from '../components/WeeklyWinnersModal';
+import { useWeeklyAnnouncement } from '../lib/weeklyChallenge';
 import { useGame } from '../context/GameContext';
 import { t } from '../lib/i18n';
+import SettingsScreen from '../screens/SettingsScreen';
 
 // ─── Stack / Tab creators ─────────────────────────────────────────────────────
 
@@ -132,6 +142,11 @@ function QuizNavigator() {
         options={{ title: t('nav.nightmareMode') }}
       />
       <QuizStack.Screen
+        name="DarkScroll"
+        component={DarkScrollScreen}
+        options={{ title: t('nav.darkScroll') }}
+      />
+      <QuizStack.Screen
         name="Gauntlet"
         component={GauntletScreen}
         options={{ headerShown: false }}
@@ -140,6 +155,21 @@ function QuizNavigator() {
         name="BorderDrawQuiz"
         component={BorderDrawQuizScreen}
         options={{ title: t('nav.drawBorder') }}
+      />
+      <QuizStack.Screen
+        name="CompassQuiz"
+        component={CompassQuizScreen}
+        options={{ title: t('compass.title') }}
+      />
+      <QuizStack.Screen
+        name="RemixQuiz"
+        component={RemixQuizScreen}
+        options={{ title: t('quiz.remix') }}
+      />
+      <QuizStack.Screen
+        name="PigmentHunt"
+        component={PigmentHuntScreen}
+        options={{ headerShown: false }}
       />
       <QuizStack.Screen
         name="QuizResults"
@@ -155,28 +185,31 @@ function QuizNavigator() {
 function MainNavigator() {
   const insets = useSafeAreaInsets();
   const bottomPadding = Math.max(insets.bottom, 20);
-
+  const tabBarStyle = {
+    backgroundColor: '#0a0a1a',
+    borderTopColor: '#1a1a2e',
+    height: 64 + bottomPadding,
+    paddingBottom: bottomPadding,
+    paddingTop: 6,
+  };
+  const saleDot = useEvents().some(e => e.kind === 'sale');   // Feature 10: a shop sale is on
+  const weeklyDot = !!useWeeklyAnnouncement();   // unseen Weekly Challenge results: red dot on the Leaderboard tab
   return (
     <MainTab.Navigator
+      screenListeners={({ route }) => ({ tabPress: (e) => runQuizTabGuard(e, route.name) })}
       screenOptions={{
         headerShown: false,
-        tabBarStyle: {
-          backgroundColor: '#0a0a1a',
-          borderTopColor: '#1a1a2e',
-          height: 64 + bottomPadding,
-          paddingBottom: bottomPadding,
-          paddingTop: 6,
-        },
+        tabBarStyle,
         tabBarActiveTintColor: '#FFD700',
         tabBarInactiveTintColor: '#555',
         tabBarLabelStyle: { fontSize: 12 },
       }}
     >
       <MainTab.Screen
-        name="Home"
-        component={HomeScreen}
+        name="Passport"
+        component={PassportScreen}
         options={{
-          tabBarLabel: t('tabs.home'),
+          tabBarLabel: t('tabs.passport'),
           tabBarIcon: ({ focused }) => <TabIcon source={require('../../assets/avatars/castle.png')} focused={focused} />,
         }}
       />
@@ -193,23 +226,25 @@ function MainNavigator() {
         component={ShopScreen}
         options={{
           tabBarLabel: t('tabs.shop'),
-          tabBarIcon: ({ focused }) => <TabIcon source={require('../../assets/avatars/cart.png')} focused={focused} />,
+          tabBarIcon: ({ focused }) => (
+            <View>
+              <TabIcon source={require('../../assets/avatars/cart.png')} focused={focused} />
+              {saleDot && <View style={{ position: 'absolute', top: -2, right: -5, width: 11, height: 11, borderRadius: 6, backgroundColor: '#ff3b30', borderWidth: 1.5, borderColor: '#0a0a1a' }} />}
+            </View>
+          ),
         }}
       />
       <MainTab.Screen
         name="Leaderboard"
         component={LeaderboardScreen}
         options={{
-          tabBarLabel: t('tabs.leaderboard'),
-          tabBarIcon: ({ focused }) => <TabIcon source={require('../../assets/avatars/trophy.png')} focused={focused} />,
-        }}
-      />
-      <MainTab.Screen
-        name="Achievements"
-        component={AchievementsScreen}
-        options={{
-          tabBarLabel: t('tabs.quests'),
-          tabBarIcon: ({ focused }) => <TabIcon source={require('../../assets/avatars/war_medal.png')} focused={focused} />,
+          tabBarLabel: t('tabs.challenges'),
+          tabBarIcon: ({ focused }) => (
+            <View>
+              <TabIcon source={require('../../assets/avatars/trophy.png')} focused={focused} />
+              {weeklyDot && <View style={{ position: 'absolute', top: -2, right: -5, width: 11, height: 11, borderRadius: 6, backgroundColor: '#ff3b30', borderWidth: 1.5, borderColor: '#0a0a1a' }} />}
+            </View>
+          ),
         }}
       />
     </MainTab.Navigator>
@@ -230,17 +265,28 @@ export default function AppNavigator() {
   useEffect(() => {
     async function handleUrl(url: string) {
       if (url.includes('reset-password')) {
+        // The reset link must become a real session before updateUser can work
+        // (detectSessionInUrl is off), so only open the modal once it has.
+        let sessionError: { message?: string } | null = null;
         const codeMatch = url.match(/[?&]code=([^&]+)/);
+        const hashParams = new URLSearchParams(url.split('#')[1] ?? '');
+        const accessToken = hashParams.get('access_token');
+        const refreshToken = hashParams.get('refresh_token');
         if (codeMatch?.[1]) {
-          try { await supabase.auth.exchangeCodeForSession(decodeURIComponent(codeMatch[1])); } catch {}
-          setShowResetModal(true);
+          ({ error: sessionError } = await supabase.auth.exchangeCodeForSession(decodeURIComponent(codeMatch[1])));
+        } else if (accessToken && refreshToken) {
+          ({ error: sessionError } = await supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken }));
+        } else if (hashParams.get('error_description')) {
+          sessionError = { message: hashParams.get('error_description')!.replace(/\+/g, ' ') };
+        } else {
           return;
         }
-        const typeMatch = url.match(/[#&]type=([^&]+)/);
-        if (typeMatch?.[1] === 'recovery') {
-          setShowResetModal(true);
+        if (sessionError) {
+          Alert.alert(t('common.error'), sessionError.message ?? t('nav.passwordFailed'));
           return;
         }
+        setShowResetModal(true);
+        return;
       }
       const match = url.match(/[?&]code=([^&]+)/);
       if (match?.[1]) {
@@ -296,10 +342,16 @@ export default function AppNavigator() {
             ) : (
               <>
                 <RootStack.Screen name="Main" component={MainNavigator} />
+                <RootStack.Screen name="Settings" component={SettingsScreen} />
                 <RootStack.Screen
                   name="Premium"
                   component={PremiumScreen}
                   options={{ presentation: 'modal', headerShown: false }}
+                />
+                <RootStack.Screen
+                  name="DailyChallenge"
+                  component={DailyChallengeScreen}
+                  options={{ headerShown: false }}
                 />
                 <RootStack.Screen
                   name="MythicChest"
@@ -318,14 +370,18 @@ export default function AppNavigator() {
                 if (navigationRef.isReady()) {
                   navigationRef.dispatch(
                     CommonActions.navigate({
-                      name: 'Achievements',
-                      params: hid ? { highlightId: hid } : {},
+                      name: 'Passport',
+                      params: hid ? { tab: 'quests', highlightId: hid } : { tab: 'quests' },
                     })
                   );
                 }
               }}
             />
           )}
+          {session && !needsUsername && (
+            <WeeklyWinnersGate />
+          )}
+          {session && !needsUsername && <StoreHost />}
         </View>
       </NavigationContainer>
 

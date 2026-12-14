@@ -4,6 +4,12 @@ import { I18n } from 'i18n-js';
 import { getLocales } from 'expo-localization';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { translations } from './locales/strings';
+import './locales/questStrings'; // adds the dailyQuests section to the catalog before the I18n instance reads it
+import './locales/dailyChallengeStrings';
+import './locales/weeklyStrings';
+import './locales/questMoreStrings'; // new daily quest titles (Passport, Gem Hunt, Daily Challenge)
+import './locales/questDataMoreStrings'; // titles + descriptions of the new big Quests (Passport > Quests)
+import './locales/settingsStrings';
 
 export const SUPPORTED = ['en', 'es', 'fr', 'hi', 'zh-Hans', 'he', 'ar'] as const;
 export type AppLocale = (typeof SUPPORTED)[number];
@@ -25,6 +31,12 @@ function applyRTL(locale: string) {
 export function isRTL(): boolean {
   return I18nManager.isRTL;
 }
+
+/** Icons don't mirror on their own: add this style to a directional icon (chevron, arrow) so it points the reading way in RTL. */
+export const rtlFlip = () => (I18nManager.isRTL ? { transform: [{ scaleX: -1 }] } : undefined);
+/** Text glyphs for "forward" (› →), mirrored in RTL. */
+export const fwdChevron = () => (I18nManager.isRTL ? '‹' : '›');
+export const fwdArrow = () => (I18nManager.isRTL ? '←' : '→');
 
 // Native names for the language picker.
 export const LOCALE_LABELS: Record<AppLocale, string> = {

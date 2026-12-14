@@ -19,7 +19,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import TopFallConfetti from '../components/TopFallConfetti';
-import { showRewardedAd } from '../lib/rewardedAds';
+import { showRewardedAd, adFailureMessage, logAdEvent } from '../lib/rewardedAds';
 import { Country, getCountryPrice } from '../types';
 import { fetchCountries } from '../lib/countryData';
 import { playDing, playPurchasedItem, playReject } from '../lib/audio';
@@ -32,16 +32,20 @@ import { ACHIEVEMENTS_DATA } from '../lib/achievementsData';
 import { CARD_PALETTES, resolveCardState } from '../lib/cardStates';
 import { useToast } from '../context/ToastContext';
 import { useAlert } from '../context/AlertContext';
-import { t } from '../lib/i18n';
+import { t, rtlFlip, fwdChevron } from '../lib/i18n';
+import { cfg, useGameConfig } from '../lib/gameConfig';
 import { getDisplayFlagEmoji } from '../lib/flagDisplay';
+import { GemShop } from '../components/GemShop';
 import { DEV_MODE, DEV_UNLOCKED_ITEM_IDS } from '../lib/devMode';
 import { purchasePotionPreview } from '../lib/potionPreview';
 import { PotionKind, REWARD_IMAGES } from '../lib/dailyChest';
 import { getRegularPotionPrice } from '../lib/potionPricing';
+import { salePrice, saleFor, useEvents } from '../lib/events';
 
 import GoldDisplay from '../components/GoldDisplay';
 import AvatarDisplay from '../components/AvatarDisplay';
 import GoldShopScreen from './GoldShopScreen';
+import StoreUpsellCard from '../components/StoreUpsellCard';
 
 function MythicChestPromoCard({ onPress }: { onPress: () => void }) {
   const pulse = useRef(new Animated.Value(0.55)).current;
@@ -67,15 +71,15 @@ function MythicChestPromoCard({ onPress }: { onPress: () => void }) {
       <Image source={require('../../assets/avatars/mythic_closed.png')} style={styles.mythicChestImage} resizeMode="contain" />
       <View style={styles.mythicChestInfo}>
         <Text style={styles.mythicChestEyebrow}>{t('shop.premiumTreasure')}</Text>
-        <Text style={styles.mythicChestTitle}>Mythic Chest</Text>
+        <Text style={styles.mythicChestTitle}>{t('store.mythicTitle')}</Text>
         <Text style={styles.mythicChestSubtitle}>{t('shop.mythicChestSubtitle')}</Text>
       </View>
-      <Text style={styles.mythicChestArrow}>›</Text>
+      <Text style={styles.mythicChestArrow}>{fwdChevron()}</Text>
     </TouchableOpacity>
   );
 }
 
-type ShopTab = 'countries' | 'avatars' | 'flags' | 'upgrades';
+type ShopTab = 'countries' | 'avatars' | 'flags';
 type SortMode = 'name' | 'price-asc' | 'price-desc';
 type AvatarPreview = { id: string; label: string; mythicBonus?: 'gold' | 'xp' };
 
@@ -99,8 +103,8 @@ const SHOP_FLAGS: Array<{ id: string; label: string; price: number; isPremium: b
     .filter(f => !f.questOnly)
     .map(f => ({
       id: f.emoji,
-      label: f.label,
-      price: f.category === 'country' ? 1000 : f.price,
+      get label() { return f.label; }, // live: country names follow the language
+      price: cfg(`avatar.price.${f.emoji}`, f.category === 'country' ? 1000 : f.price),
       isPremium: f.category === 'country' ? true : f.isPremium,
       isSvg: false,
       category: f.category,
@@ -128,7 +132,13 @@ const SHOP_LOCAL_FLAG_SOURCES: Record<string, ImageSourcePropType> = {
 };
 
 export default function ShopScreen() {
-  const { refreshProfile } = useAuth();
+  const { refreshProfile, devOwnAllItems, effectiveMaxTurns, selectExpedition } = useAuth();
+  useGameConfig();
+  const events = useEvents();
+  // Feature 10: sale price for an item (the server applies the same discount when it takes the gold)
+  const sp = (price: number, ...targets: string[]) => salePrice(price, saleFor(events, ...targets));
+  const onSale = (...targets: string[]) => !!saleFor(events, ...targets);   // daily 50% item sale: target 'avatar:<id>' (avatars + flags) or 'country:<cca2>'
+  const cp = (c: Country) => sp(getCountryPrice(c.area), 'country:' + c.cca2);
   const { ticketAdsRemaining, ticketAdReward } = useAuth();
   const { isOwned, canAfford, purchaseCountry, bulkPurchaseCountries, goldBalance, ownedCountries } = useGame();
   const { profile, setUsername, purchaseAvatarItem, purchaseQuizUpgrade, disabledUpgrades, toggleUpgrade, purchaseTicket, purchaseTickets, refreshQuestStatus, pendingAvatarNotification, clearAvatarNotification } = useAuth();
@@ -143,7 +153,6 @@ export default function ShopScreen() {
     const tab = route.params?.initialTab as ShopTab | undefined;
     if (tab) {
       setActiveTab(tab);
-      setSubTab('buy');
       navigation.setParams({ initialTab: undefined });
     }
 
@@ -164,12 +173,19 @@ export default function ShopScreen() {
   const [sortMode, setSortMode] = useState<SortMode>('name');
   const [showGoldShop, setShowGoldShop] = useState(false);
   const [showTicketModal, setShowTicketModal] = useState(false);
+  useEffect(() => { if (showTicketModal && ticketAdsRemaining > 0) logAdEvent('ticket_shop', 'offered'); }, [showTicketModal]);
   const [purchasingCca2, setPurchasingCca2] = useState<string | null>(null);
 
   // ── Avatar/Flag tab state ──────────────────────────────────────────────────
-  const [subTab, setSubTab] = useState<'buy' | 'owned'>('buy');
+  const subTab = 'buy' as 'buy' | 'owned'; // the Owned page moved to Passport > Collection
   const [newItemBadge, setNewItemBadge] = useState<'avatar' | 'flag' | null>(null);
-  const [unlockedItems, setUnlockedItems] = useState<Set<string>>(new Set());
+  const [unlockedItemsRaw, setUnlockedItems] = useState<Set<string>>(new Set());
+  // DEV: follow the 'own all avatars' toggle (upgrades always unlocked so modes stay playable)
+  const unlockedItems = useMemo(() => {
+    if (!DEV_MODE) return unlockedItemsRaw;
+    const ids = devOwnAllItems ? DEV_UNLOCKED_ITEM_IDS : [...DEV_UNLOCKED_ITEM_IDS].filter(id => id.startsWith('upgrade_'));
+    return new Set([...unlockedItemsRaw, ...ids]);
+  }, [unlockedItemsRaw, devOwnAllItems]);
   const [loadingUnlocks, setLoadingUnlocks] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
   const [showConfetti, setShowConfetti] = useState(false);
@@ -191,11 +207,8 @@ export default function ShopScreen() {
     AsyncStorage.getItem('easter_egg_claimed').then(val => { if (val) setEasterEggClaimed(true); });
   }, []);
 
-  useEffect(() => {
-    if (!loadingCountries && countries.length > 0 && ownedCountries.length >= countries.length && activeTab === 'countries') {
-      setActiveTab('avatars');
-    }
-  }, [ownedCountries.length, countries.length, loadingCountries]);
+  // Every country owned: the Countries tab becomes the Gem Shop (dev builds: also with the 'own all' toggle, to test it)
+  const allOwned = (DEV_MODE && devOwnAllItems) || (!loadingCountries && countries.length > 0 && ownedCountries.length >= countries.length);
 
   useEffect(() => {
     let result = countries.filter((c) =>
@@ -203,24 +216,25 @@ export default function ShopScreen() {
     );
     switch (sortMode) {
       case 'price-asc':
-        result = [...result].sort((a, b) => getCountryPrice(a.area) - getCountryPrice(b.area));
+        result = [...result].sort((a, b) => cp(a) - cp(b));
         break;
       case 'price-desc':
-        result = [...result].sort((a, b) => getCountryPrice(b.area) - getCountryPrice(a.area));
+        result = [...result].sort((a, b) => cp(b) - cp(a));
         break;
       default:
         result = [...result].sort((a, b) => a.name.localeCompare(b.name));
     }
     if (hideOwned) {
       result = result.filter(c => !isOwned(c.cca2));
-      setFilteredCountries(result);
+      setFilteredCountries([...result.filter(c => onSale('country:' + c.cca2)), ...result.filter(c => !onSale('country:' + c.cca2))]);
     } else {
       // Float owned countries to the top, preserving current sort within each group
       const ownedGroup = result.filter(c => isOwned(c.cca2));
       const unownedGroup = result.filter(c => !isOwned(c.cca2));
-      setFilteredCountries([...ownedGroup, ...unownedGroup]);
+      const isSale = (c: Country) => onSale('country:' + c.cca2);
+      setFilteredCountries([...unownedGroup.filter(isSale), ...ownedGroup, ...unownedGroup.filter(c => !isSale(c))]);
     }
-  }, [search, sortMode, countries, isOwned, hideOwned]);
+  }, [search, sortMode, countries, isOwned, hideOwned, events]);
 
   // ── Bulk buy preview ──────────────────────────────────────────────────────
   const bulkBuyPreview = useMemo(() => {
@@ -230,17 +244,17 @@ export default function ShopScreen() {
     const toBuy: Country[] = [];
     const sorted = [...countries]
       .filter(c => !isOwned(c.cca2))
-      .sort((a, b) => getCountryPrice(a.area) - getCountryPrice(b.area));
+      .sort((a, b) => cp(a) - cp(b));
     for (const c of sorted) {
-      const price = getCountryPrice(c.area);
+      const price = cp(c);
       if (remaining < price) break;
       toBuy.push(c);
       remaining -= price;
     }
     if (toBuy.length === 0) return null;
-    const totalCost = toBuy.reduce((sum, c) => sum + getCountryPrice(c.area), 0);
+    const totalCost = toBuy.reduce((sum, c) => sum + cp(c), 0);
     return { count: toBuy.length, totalCost, goldLeft: gold - totalCost };
-  }, [countries, isOwned, profile?.gold_balance]);
+  }, [countries, isOwned, profile?.gold_balance, events]);
 
   const handleBulkBuy = useCallback(async () => {
     if (!bulkBuyPreview) return;
@@ -260,7 +274,8 @@ export default function ShopScreen() {
               showToast({ title: t('shop.conqueredTitle'), message: t('shop.countriesAdded', { n: count }) });
             } catch (e: any) {
               playReject();
-              showToast({ title: t('shop.purchaseFailed'), message: e?.message ?? t('shop.purchaseFailedBody') });
+              if (/not enough gold|insufficient gold/i.test(e?.message ?? '')) showNotEnoughGold(0);
+              else showToast({ title: t('shop.purchaseFailed'), message: e?.message ?? t('shop.purchaseFailedBody') });
             } finally {
               setBulkBuying(false);
             }
@@ -324,7 +339,7 @@ export default function ShopScreen() {
         chains.push(chain);
       }
     }
-    return { avatarTierChains: chains, standaloneCustomAvatars: items.filter(i => !inChain.has(i.key) && !i.cosmetic) };
+    return { avatarTierChains: chains, standaloneCustomAvatars: items.filter(i => !inChain.has(i.key)) }; // cosmetic (chest) avatars stay in: Owned shows them, Buy hides them
   }, []);
 
 
@@ -371,7 +386,7 @@ export default function ShopScreen() {
         invalidRewardAvatars.forEach((itemId) => set.delete(itemId));
       }
 
-      setUnlockedItems(DEV_MODE ? new Set([...set, ...DEV_UNLOCKED_ITEM_IDS]) : set);
+      setUnlockedItems(set);
     } catch (err) {
       console.warn('Failed to load unlocks:', err);
     } finally {
@@ -382,8 +397,6 @@ export default function ShopScreen() {
   // ── Not enough gold popup ───────────────────────────────────────────────────
 
   function showNotEnoughGold(price: number, previewIcon?: React.ReactNode, itemName?: string) {
-    playReject();
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
     showNotEnoughGoldAlert({
       itemNode: previewIcon ?? <Image source={require('../../assets/avatars/gold_coin.png')} style={{ width: 40, height: 40 }} resizeMode="contain" />,
       itemName,
@@ -391,10 +404,16 @@ export default function ShopScreen() {
     });
   }
 
+  // Server refused: a short balance gets the Buy Gold popup, anything else the plain error
+  function purchaseFailed(message: string) {
+    if (/not enough gold|insufficient gold/i.test(message)) showNotEnoughGold(0);
+    else showAlert({ title: t('shop.purchaseFailed'), message });
+  }
+
   // ── Country purchase ───────────────────────────────────────────────────────
 
   async function handleBuyCountry(country: Country) {
-    const price = getCountryPrice(country.area);
+    const price = cp(country);
     if (isOwned(country.cca2)) return;
     if (purchasingCca2) return;
     if (!canAfford(price)) {
@@ -428,10 +447,14 @@ export default function ShopScreen() {
       setNewItemBadge(itemType);
       showAlert({
         title: itemType === 'avatar' ? t('shop.avatarUnlockedTitle') : t('shop.flagUnlockedTitle'),
-        message: t('shop.switchToOwned'),
+        message: t('shop.equipInCollection'),
+        buttons: [
+          { text: t('shop.goToCollection'), style: 'cta', onPress: () => navigation.navigate('Passport', { tab: 'collection' }) },
+          { text: t('infoModal.gotIt'), style: 'cancel' },
+        ],
       });
     } catch (err: any) {
-      showAlert({ title: t('shop.purchaseFailed'), message: err.message });
+      purchaseFailed(err.message);
     } finally {
       setActionLoading(false);
     }
@@ -446,6 +469,7 @@ export default function ShopScreen() {
     isQuestOnly = false
   ) {
     if (!profile) return;
+    price = sp(price, 'avatars', 'avatar:' + itemId);
     const isUnlocked = (!isPremium && !isQuestOnly) || unlockedItems.has(itemId);
     const isEquipped =
       itemType === 'avatar'
@@ -515,14 +539,14 @@ export default function ShopScreen() {
         title: t('shop.capitalsQuizUpgrade'),
         message: t('shop.speedDetectiveQuest'),
         buttons: [
-          { text: t('infoModal.gotIt'), style: 'cta', onPress: () => navigation.navigate('Achievements', { highlightId: 'flag_mastery_30s' }) },
+          { text: t('infoModal.gotIt'), style: 'cta', onPress: () => navigation.navigate('Passport', { tab: 'quests', highlightId: 'flag_mastery_30s' }) },
           { text: t('common.cancel'), style: 'cancel' },
         ],
       });
       return;
     }
 
-    const cost = 2000;
+    const cost = sp(cfg('shop.upgrade.capitals'), 'upgrades');
     if (goldBalance < cost) {
       showNotEnoughGold(cost);
       return;
@@ -535,7 +559,7 @@ export default function ShopScreen() {
       playPurchasedItem();
       setUnlockedItems(prev => new Set(prev).add('upgrade_capitals'));
     } catch (err: any) {
-      showAlert({ title: t('shop.purchaseFailed'), message: err.message });
+      purchaseFailed(err.message);
     } finally {
       setActionLoading(false);
     }
@@ -553,14 +577,14 @@ export default function ShopScreen() {
         title: t('shop.bordersQuizUpgrade'),
         message: t('shop.groundInvasionQuest'),
         buttons: [
-          { text: t('infoModal.gotIt'), style: 'cta', onPress: () => navigation.navigate('Achievements', { highlightId: 'ground_invasion' }) },
+          { text: t('infoModal.gotIt'), style: 'cta', onPress: () => navigation.navigate('Passport', { tab: 'quests', highlightId: 'ground_invasion' }) },
           { text: t('common.cancel'), style: 'cancel' },
         ],
       });
       return;
     }
 
-    const cost = 2000;
+    const cost = sp(cfg('shop.upgrade.borders'), 'upgrades');
     if (goldBalance < cost) {
       showNotEnoughGold(cost);
       return;
@@ -573,92 +597,37 @@ export default function ShopScreen() {
       playPurchasedItem();
       setUnlockedItems(prev => new Set(prev).add('upgrade_borders'));
     } catch (err: any) {
-      showAlert({ title: t('shop.purchaseFailed'), message: err.message });
+      purchaseFailed(err.message);
     } finally {
       setActionLoading(false);
     }
   }
 
-  async function handleBuyUpgrade(turns: number, cost: number) {
-    if (!profile) return;
-    if ((profile.max_quiz_turns || 10) >= turns) return;
+  const TICKET_COST = sp(cfg('shop.ticket.price'), 'tickets');
 
-    if (goldBalance < cost) {
-      showNotEnoughGold(cost);
+  async function handleBuyTicketPack40() {
+    if (!profile) return;
+    const COST = sp(cfg('shop.ticket_pack40.price'), 'tickets');
+    if (goldBalance < COST) {
+      showNotEnoughGold(COST, undefined, t('tickets.pack40Title'));
       return;
     }
-    
     setActionLoading(true);
     try {
-      await purchaseQuizUpgrade(turns, cost);
+      await purchaseTickets(40, COST);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       playPurchasedItem();
-      setShowConfetti(true);
-      setTimeout(() => setShowConfetti(false), 3000);
+      showToast({ title: t('shop.ticketPackAddedTitle'), message: t('shop.ticketsAddedBody') });
     } catch (err: any) {
-      showAlert({ title: t('shop.purchaseFailed'), message: err.message });
+      purchaseFailed(err.message);
     } finally {
       setActionLoading(false);
     }
   }
-
-  async function handleBuyNightmare() {
-    if (!profile) return;
-    if (unlockedItems.has('upgrade_nightmare')) return;
-
-    const cost = 66666;
-    if (goldBalance < cost) {
-      showNotEnoughGold(cost);
-      return;
-    }
-
-    setActionLoading(true);
-    try {
-      // We store the unlock in user_unlocked_items using item_type='flag' as a workaround
-      await purchaseAvatarItem('flag', 'upgrade_nightmare', cost);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      playPurchasedItem();
-      setUnlockedItems(prev => new Set(prev).add('upgrade_nightmare'));
-      setShowConfetti(true);
-      setTimeout(() => setShowConfetti(false), 3000);
-    } catch (err: any) {
-      showAlert({ title: t('shop.purchaseFailed'), message: err.message });
-    } finally {
-      setActionLoading(false);
-    }
-  }
-
-  async function handleBuyInfiniteMaps() {
-    if (!profile) return;
-    if (profile.is_conquerer || playerLevel < 100) return;
-    if (unlockedItems.has('upgrade_infinite_maps')) return;
-
-    const cost = 50000;
-    if (goldBalance < cost) {
-      showNotEnoughGold(cost, <Image source={require('../../assets/avatars/ancient_map.png')} style={{ width: 40, height: 40 }} resizeMode="contain" />, t('shop.infiniteMaps'));
-      return;
-    }
-
-    setActionLoading(true);
-    try {
-      await purchaseAvatarItem('flag', 'upgrade_infinite_maps', cost);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      playPurchasedItem();
-      setUnlockedItems(prev => new Set(prev).add('upgrade_infinite_maps'));
-      setShowConfetti(true);
-      setTimeout(() => setShowConfetti(false), 3000);
-    } catch (err: any) {
-      showAlert({ title: t('shop.purchaseFailed'), message: err.message });
-    } finally {
-      setActionLoading(false);
-    }
-  }
-
-  const TICKET_COST = 500;
 
   async function handleBuyTicketPack() {
     if (!profile) return;
-    const PACK_COST = 2200;
+    const PACK_COST = sp(cfg('shop.ticket_pack.price'), 'tickets');
     if (goldBalance < PACK_COST) {
       showNotEnoughGold(PACK_COST, undefined, t('shop.ticketPack'));
       return;
@@ -670,7 +639,7 @@ export default function ShopScreen() {
       playPurchasedItem();
       showToast({ title: t('shop.ticketPackAddedTitle'), message: t('shop.ticketsAddedBody') });
     } catch (err: any) {
-      showAlert({ title: t('shop.purchaseFailed'), message: err.message });
+      purchaseFailed(err.message);
     } finally {
       setActionLoading(false);
     }
@@ -689,7 +658,7 @@ export default function ShopScreen() {
       playPurchasedItem();
       showToast({ title: t('shop.ticketAddedTitle'), message: t('shop.ticketAddedBody') });
     } catch (err: any) {
-      showAlert({ title: t('shop.purchaseFailed'), message: err.message });
+      purchaseFailed(err.message);
     } finally {
       setActionLoading(false);
     }
@@ -703,9 +672,10 @@ export default function ShopScreen() {
         showAlert({ title: t('quizMenu.dailyLimitReached'), message: t('shop.adTicketLimitBody') });
         return;
       }
-      const adResult = await showRewardedAd();
+      const adResult = await showRewardedAd('ticket_shop');
       if (!adResult.rewarded) {
-        showAlert({ title: t('shop.adUnavailable'), message: `Could not load a rewarded ad right now. Please try again.\n\n[${adResult.reason ?? 'unknown'}${adResult.errorCode ? ` · ${adResult.errorCode}` : ''}${adResult.errorMessage ? `\n${adResult.errorMessage}` : ''}]` });
+        if (adResult.reason === 'closed_without_reward') return; // player skipped: no error popup
+        showAlert({ title: t('shop.adUnavailable'), message: adFailureMessage(adResult, t('quizMenu.adUnavailableBody')) });
         return;
       }
       await ticketAdReward(true);
@@ -740,7 +710,7 @@ export default function ShopScreen() {
     if (!profile) return;
     if (unlockedItems.has('upgrade_millionaire_skip')) return;
 
-    const cost = 30000;
+    const cost = sp(cfg('shop.upgrade.millionaire_skip'), 'upgrades');
     if (goldBalance < cost) {
       showNotEnoughGold(cost);
       return;
@@ -755,49 +725,10 @@ export default function ShopScreen() {
       setShowConfetti(true);
       setTimeout(() => setShowConfetti(false), 3000);
     } catch (err: any) {
-      showAlert({ title: t('shop.purchaseFailed'), message: err.message });
+      purchaseFailed(err.message);
     } finally {
       setActionLoading(false);
     }
-  }
-
-  async function handleBuyBorderDraw() {
-    if (!profile || actionLoading || unlockedItems.has('upgrade_border_draw')) return;
-    if (goldBalance < 50000) {
-      showNotEnoughGold(50000, undefined, t('quiz.draw'));
-      return;
-    }
-    setActionLoading(true);
-    try {
-      await purchaseAvatarItem('flag', 'upgrade_border_draw', 50000);
-      setUnlockedItems(prev => new Set(prev).add('upgrade_border_draw'));
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      playPurchasedItem();
-      showToast({ title: t('shop.drawUnlockedTitle'), message: t('shop.drawUnlockedBody') });
-    } catch (err: any) {
-      showAlert({ title: t('shop.purchaseFailed'), message: err.message });
-    } finally {
-      setActionLoading(false);
-    }
-  }
-
-  async function handleBuyPotion(kind: PotionKind) {
-    if (!profile || actionLoading) return;
-    const price = getRegularPotionPrice(kind, profile.xp ?? 0);
-    if (goldBalance < price) { showNotEnoughGold(price); return; }
-    setActionLoading(true);
-    try {
-      if (DEV_MODE) await purchasePotionPreview(profile.id, kind);
-      else {
-        const { error } = await supabase.rpc('purchase_regular_potion', { p_kind: kind });
-        if (error) throw error;
-        await refreshProfile();
-      }
-      playPurchasedItem();
-      showToast({ title: DEV_MODE ? t('shop.potionAddedPreview') : t('shop.potionPurchased'), message: t('shop.potionPurchaseBody') });
-    } catch (error: any) {
-      showAlert({ title: t('shop.purchaseFailed'), message: error.message });
-    } finally { setActionLoading(false); }
   }
 
   function handleTicketShopPress() {
@@ -853,19 +784,17 @@ export default function ShopScreen() {
 
       {/* Tab Bar */}
       {(() => {
-        const allOwned = !loadingCountries && countries.length > 0 && ownedCountries.length >= countries.length;
-        const visibleTabs = (['countries', 'avatars', 'flags', 'upgrades'] as ShopTab[])
-          .filter(t => t !== 'countries' || !allOwned);
+        const visibleTabs = ['countries', 'avatars', 'flags'] as ShopTab[];
         return (
           <View style={styles.tabBar}>
             {visibleTabs.map((tab) => (
               <TouchableOpacity
                 key={tab}
                 style={[styles.tab, activeTab === tab && styles.tabActive]}
-                onPress={() => { setActiveTab(tab); setSubTab('buy'); }}
+                onPress={() => { setActiveTab(tab); }}
               >
                 <Text style={[styles.tabText, activeTab === tab && styles.tabTextActive]}>
-                  {tab === 'countries' ? t('shop.countries') : tab === 'avatars' ? t('shop.avatars') : tab === 'flags' ? t('shop.flags') : t('shop.upgrades')}
+                  {tab === 'countries' ? (allOwned ? t('shop.gems') : t('shop.countries')) : tab === 'avatars' ? t('shop.avatars') : tab === 'flags' ? t('shop.flags') : t('shop.upgrades')}
                 </Text>
               </TouchableOpacity>
             ))}
@@ -876,7 +805,8 @@ export default function ShopScreen() {
 
 
       {/* ── Countries Tab ──────────────────────────────────────────────────── */}
-      {activeTab === 'countries' && (
+      {activeTab === 'countries' && allOwned && <GemShop />}
+      {activeTab === 'countries' && !allOwned && (
         <>
           {loadingCountries ? (
             <View style={styles.centered}>
@@ -935,15 +865,12 @@ export default function ShopScreen() {
                   activeOpacity={0.85}
                 >
                   <View style={styles.bulkBuyLeft}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 2 }}>
-                      <Image source={require('../../assets/avatars/diamond.png')} style={{ width: 13, height: 13 }} resizeMode="contain" />
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                      <Image source={require('../../assets/avatars/diamond.png')} style={{ width: 11, height: 11 }} resizeMode="contain" />
                       <Text style={styles.bulkBuyTitle}>{t('shop.bulkBuy')}</Text>
                     </View>
-                    <Text style={styles.bulkBuyDesc}>
+                    <Text style={styles.bulkBuyDesc} numberOfLines={1}>
                       {t('shop.bulkBuyDesc', { count: bulkBuyPreview.count, cost: bulkBuyPreview.totalCost.toLocaleString() })}
-                    </Text>
-                    <Text style={styles.bulkBuyRemaining}>
-                      {t('shop.goldRemaining', { n: bulkBuyPreview.goldLeft.toLocaleString() })}
                     </Text>
                   </View>
                   <View style={styles.bulkBuyBtn}>
@@ -961,14 +888,14 @@ export default function ShopScreen() {
                 showsVerticalScrollIndicator={false}
                 contentContainerStyle={styles.list}
                 renderItem={({ item }) => {
-                  const price = getCountryPrice(item.area);
+                  const price = cp(item);
                   const owned = isOwned(item.cca2);
                   const affordable = canAfford(price);
                   const isPurchasing = purchasingCca2 === item.cca2;
                   const flagSource = SHOP_LOCAL_FLAG_SOURCES[item.cca2] ?? { uri: item.flagUrl };
                   return (
                     <TouchableOpacity
-                      style={[styles.countryCard, owned && styles.countryCardOwned]}
+                      style={[styles.countryCard, owned && styles.countryCardOwned, !owned && onSale('country:' + item.cca2) && styles.itemCardSale]}
                       onPress={() => handleBuyCountry(item)}
                       activeOpacity={0.8}
                       disabled={!!purchasingCca2}
@@ -994,7 +921,8 @@ export default function ShopScreen() {
                                 style={[styles.goldCoinTiny, !affordable && { opacity: 0.45 }]}
                                 resizeMode="contain"
                               />
-                              <Text style={[styles.priceText, !affordable && styles.priceTextDim]}>{price}</Text>
+                              {onSale('country:' + item.cca2) && <Text style={styles.oldPriceText}>{getCountryPrice(item.area)}</Text>}
+                              <Text style={[styles.priceText, !affordable && styles.priceTextDim, onSale('country:' + item.cca2) && styles.salePriceText]}>{price}</Text>
                             </View>
                           </View>
                         )}
@@ -1011,27 +939,6 @@ export default function ShopScreen() {
       {/* ── Avatars Tab ────────────────────────────────────────────────────── */}
       {activeTab === 'avatars' && (
         <>
-          <View style={styles.subTabBar}>
-            {(['buy', 'owned'] as const).map(tab => (
-              <TouchableOpacity
-                key={tab}
-                style={[styles.subTab, subTab === tab && styles.subTabActive]}
-                onPress={() => { setSubTab(tab); if (tab === 'owned') { setNewItemBadge(null); clearAvatarNotification(); } }}
-              >
-                <View style={{ position: 'relative' }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                    {tab === 'owned' && <Image source={require('../../assets/avatars/crown.png')} style={{ width: 12, height: 12 }} resizeMode="contain" />}
-                    <Text style={[styles.subTabText, subTab === tab && styles.subTabTextActive]}>
-                      {tab === 'buy' ? t('shop.buy') : t('shop.owned')}
-                    </Text>
-                  </View>
-                  {tab === 'owned' && (newItemBadge === 'avatar' || pendingAvatarNotification) && (
-                    <View style={{ position: 'absolute', top: -3, right: -8, width: 8, height: 8, borderRadius: 4, backgroundColor: '#e74c3c' }} />
-                  )}
-                </View>
-              </TouchableOpacity>
-            ))}
-          </View>
 
           {/* ── Avatar of the Day ───────────────────────────────────────── */}
           {subTab === 'buy' && featuredAvatar && !unlockedItems.has(featuredAvatar.emoji) && (
@@ -1076,13 +983,16 @@ export default function ShopScreen() {
                 price: a.price,
                 isPremium: a.isPremium,
                 questOnly: a.questOnly,
+                cosmetic: a.cosmetic,
                 isPremiumSubscription: a.isPremiumSubscription,
                 requiresLevel: a.requiresLevel,
               }))] as any[]).filter((a: any) => {
                 const isOwned = (!a.isPremium && !a.questOnly) || unlockedItems.has(a.emoji);
                 if (subTab === 'owned') return isOwned;
-                return !isOwned && !a.questOnly;
+                return !isOwned && !a.questOnly && !a.cosmetic;
               }).sort((a: any, b: any) => {
+                const sa = onSale('avatar:' + a.emoji), sb = onSale('avatar:' + b.emoji);
+                if (sa !== sb) return sa ? -1 : 1;
                 const pa = a.price ?? 0;
                 const pb = b.price ?? 0;
                 if (pa !== pb) return pa - pb;
@@ -1090,7 +1000,7 @@ export default function ShopScreen() {
               })}
               ListHeaderComponent={(
                 <>
-                  {subTab === 'owned' && (
+                  {subTab === 'owned' && MYTHIC_AVATAR_OPTIONS.some(a => unlockedItems.has(a.key)) && (
                     <View style={styles.mythicAvatarSection}>
                       <View style={styles.mythicAvatarHeader}>
                         <View>
@@ -1099,12 +1009,7 @@ export default function ShopScreen() {
                         </View>
                         <Text style={styles.mythicAvatarCount}>{MYTHIC_AVATAR_OPTIONS.filter(a => unlockedItems.has(a.key)).length} / {MYTHIC_AVATAR_OPTIONS.length}</Text>
                       </View>
-                      {MYTHIC_AVATAR_OPTIONS.filter(a => unlockedItems.has(a.key)).length === 0 ? (
-                        <View style={styles.mythicAvatarEmpty}>
-                          <Text style={styles.mythicAvatarQuestion}>?</Text>
-                          <Text style={styles.mythicAvatarEmptyText}>{t('shop.mythicAvatarEmpty')}</Text>
-                        </View>
-                      ) : (
+                      {(
                         <View style={styles.mythicAvatarGrid}>
                           {MYTHIC_AVATAR_OPTIONS.filter(a => unlockedItems.has(a.key)).map(avatar => (
                             <TouchableOpacity
@@ -1112,7 +1017,7 @@ export default function ShopScreen() {
                               style={[styles.mythicAvatarCard, profile?.avatar_emoji === avatar.key && styles.mythicAvatarEquipped]}
                               onPress={() => setPreviewAvatar({ id: avatar.key, label: avatar.label, mythicBonus: avatar.mythicBonus })}
                               accessibilityRole="button"
-                              accessibilityLabel={`${avatar.label}. Tap to view unique bonus.`}
+                              accessibilityLabel={t('a11y.tapForBonus', { name: avatar.label })}
                             >
                               <View style={styles.mythicAvatarStar}><Text style={styles.mythicAvatarStarText}>★</Text></View>
                               <AvatarDisplay avatarId={avatar.key} size={58} />
@@ -1197,20 +1102,20 @@ export default function ShopScreen() {
                                       <View style={styles.statusBadgeTierLocked}>
                                         <View style={styles.goldRow}>
                                           <Image source={require('../../assets/avatars/gold_coin.png')} style={[styles.goldCoinTiny, { opacity: 0.6 }]} resizeMode="contain" />
-                                          <Text style={styles.statusTextTierLocked}>{a.price}</Text>
+                                          <Text style={styles.statusTextTierLocked}>{sp(a.price ?? 0, 'avatars', 'avatar:' + id)}</Text>
                                         </View>
                                       </View>
                                     ) : (
                                       <View style={styles.itemPriceBadge}>
                                         <View style={styles.goldRow}>
                                           <Image source={require('../../assets/avatars/gold_coin.png')} style={styles.goldCoinTiny} resizeMode="contain" />
-                                          <Text style={styles.itemPriceText}>{a.price}</Text>
+                                          {onSale('avatar:' + id) && <Text style={styles.oldPriceText}>{a.price}</Text>}<Text style={[styles.itemPriceText, onSale('avatar:' + id) && styles.salePriceText]}>{sp(a.price ?? 0, 'avatars', 'avatar:' + id)}</Text>
                                         </View>
                                       </View>
                                     )}
                                   </TouchableOpacity>
                                   {i < chain.length - 1 && (
-                                    <Ionicons name="arrow-forward" size={18} color="#FFD700" style={{ alignSelf: 'center', marginHorizontal: 2 }} />
+                                    <Ionicons name="arrow-forward" size={18} color="#FFD700" style={[{ alignSelf: 'center', marginHorizontal: 2 }, rtlFlip()]} />
                                   )}
                                 </React.Fragment>
                               );
@@ -1248,6 +1153,7 @@ export default function ShopScreen() {
                           ? { backgroundColor: cp.cardBg, borderColor: cp.cardBorder }
                           : undefined,
                       (!isUnlocked && cs.states.length === 0) && styles.itemCardLocked,
+                      (!isUnlocked && onSale('avatar:' + id)) && styles.itemCardSale,
                     ]}
                     onPress={() => {
                       if (cs.isSubscriptionLocked) {
@@ -1292,7 +1198,7 @@ export default function ShopScreen() {
                       <View style={styles.itemPriceBadge}>
                         <View style={styles.goldRow}>
                           <Image source={require('../../assets/avatars/gold_coin.png')} style={styles.goldCoinTiny} resizeMode="contain" />
-                          <Text style={styles.itemPriceText}>{item.price}</Text>
+                          {onSale('avatar:' + id) && <Text style={styles.oldPriceText}>{item.price}</Text>}<Text style={[styles.itemPriceText, onSale('avatar:' + id) && styles.salePriceText]}>{sp(item.price, 'avatars', 'avatar:' + id)}</Text>
                         </View>
                       </View>
                     )}
@@ -1307,27 +1213,6 @@ export default function ShopScreen() {
       {/* ── Flags Tab ──────────────────────────────────────────────────────── */}
       {activeTab === 'flags' && (
         <>
-          <View style={styles.subTabBar}>
-            {(['buy', 'owned'] as const).map(tab => (
-              <TouchableOpacity
-                key={tab}
-                style={[styles.subTab, subTab === tab && styles.subTabActive]}
-                onPress={() => { setSubTab(tab); if (tab === 'owned') setNewItemBadge(null); }}
-              >
-                <View style={{ position: 'relative' }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                    {tab === 'owned' && <Image source={require('../../assets/avatars/crown.png')} style={{ width: 12, height: 12 }} resizeMode="contain" />}
-                    <Text style={[styles.subTabText, subTab === tab && styles.subTabTextActive]}>
-                      {tab === 'buy' ? t('shop.buy') : t('shop.owned')}
-                    </Text>
-                  </View>
-                  {tab === 'owned' && newItemBadge === 'flag' && (
-                    <View style={{ position: 'absolute', top: -3, right: -8, width: 8, height: 8, borderRadius: 4, backgroundColor: '#e74c3c' }} />
-                  )}
-                </View>
-              </TouchableOpacity>
-            ))}
-          </View>
           {loadingUnlocks ? (
             <View style={styles.centered}>
               <ActivityIndicator size="large" color="#FFD700" />
@@ -1343,6 +1228,8 @@ export default function ShopScreen() {
                   ? QUEST_FLAGS.filter(item => unlockedItems.has(item.id) || profile?.avatar_flag === item.id)
                   : []),
               ].sort((a, b) => {
+                const fa = onSale('avatar:' + a.id), fb = onSale('avatar:' + b.id);
+                if (fa !== fb) return fa ? -1 : 1;
                 const aIsCountry = a.category === 'country';
                 const bIsCountry = b.category === 'country';
                 if (aIsCountry !== bIsCountry) return aIsCountry ? 1 : -1;
@@ -1381,6 +1268,7 @@ export default function ShopScreen() {
                       styles.itemCard,
                       isEquipped && styles.itemCardEquipped,
                       !isUnlocked && styles.itemCardLocked,
+                      (!isUnlocked && onSale('avatar:' + item.id)) && styles.itemCardSale,
                     ]}
                     onPress={() => handleItemPress('flag', item.id, item.price, item.isPremium)}
                     disabled={actionLoading}
@@ -1397,7 +1285,7 @@ export default function ShopScreen() {
                       <View style={styles.itemPriceBadge}>
                         <View style={styles.goldRow}>
                           <Image source={require('../../assets/avatars/gold_coin.png')} style={styles.goldCoinTiny} resizeMode="contain" />
-                          <Text style={styles.itemPriceText}>{item.price}</Text>
+                          {onSale('avatar:' + item.id) && <Text style={styles.oldPriceText}>{item.price}</Text>}<Text style={[styles.itemPriceText, onSale('avatar:' + item.id) && styles.salePriceText]}>{sp(item.price, 'avatars', 'avatar:' + item.id)}</Text>
                         </View>
                       </View>
                     )}
@@ -1407,347 +1295,6 @@ export default function ShopScreen() {
             />
           )}
         </>
-      )}
-
-      {/* ── Upgrades Tab ──────────────────────────────────────────────────────── */}
-      {activeTab === 'upgrades' && (
-        <ScrollView contentContainerStyle={styles.upgradesContainer}>
-          <Text style={styles.upgradesSubtitle}>{t('shop.upgradesSubtitle')}</Text>
-          {(['gold_potion', 'xp_potion'] as const).map(kind => {
-            const price = getRegularPotionPrice(kind, profile?.xp ?? 0);
-            const name = kind === 'gold_potion' ? t('shop.goldPotion') : t('shop.xpPotion');
-            return <TouchableOpacity key={kind} accessibilityRole="button" style={styles.upgradeCard} disabled={actionLoading} onPress={() => showAlert({
-              title: name, message: t('shop.potionShopBody', { price: price.toLocaleString() }),
-              buttons: [{ text: t('shop.buyGoldPrice', { price: price.toLocaleString() }), style: 'cta', onPress: () => void handleBuyPotion(kind) }, { text: t('common.cancel'), style: 'cancel' }],
-            })}>
-              <Image source={REWARD_IMAGES[kind]} style={styles.upgradeCardImage} resizeMode="contain" />
-              <View style={styles.upgradeInfo}><Text style={styles.upgradeTitle}>{name} ⓘ</Text><Text style={styles.upgradeDesc}>{t('shop.potionCardDesc')}</Text></View>
-              <View style={styles.goldBadge}><View style={styles.goldRow}><Image source={require('../../assets/avatars/gold_coin.png')} style={styles.goldCoinSmall} resizeMode="contain" /><Text style={styles.goldText}>{price.toLocaleString()}</Text></View></View>
-            </TouchableOpacity>;
-          })}
-
-          <TouchableOpacity
-            accessibilityRole="button"
-            style={[styles.upgradeCard, unlockedItems.has('upgrade_border_draw') && styles.upgradeCardOwned]}
-            disabled={actionLoading}
-            onPress={() => showAlert({
-              title: t('quiz.draw'),
-              message: unlockedItems.has('upgrade_border_draw')
-                ? t('shop.borderDrawOwnedBody')
-                : t('shop.borderDrawBuyBody'),
-              buttons: unlockedItems.has('upgrade_border_draw') ? undefined : [
-                { text: t('shop.borderDrawUnlockButton'), style: 'cta', onPress: handleBuyBorderDraw },
-                { text: t('common.cancel'), style: 'cancel' },
-              ],
-            })}
-          >
-            <Image source={require('../../assets/avatars/border_drawing_quiz.png')} style={styles.upgradeCardImage} resizeMode="contain" />
-            <View style={styles.upgradeInfo}>
-              <Text style={styles.upgradeTitle}>{t('quiz.draw')} ⓘ</Text>
-              <Text style={styles.upgradeDesc}>{t('shop.permanentQuizUnlock')}</Text>
-            </View>
-            {unlockedItems.has('upgrade_border_draw') ? <View style={styles.uniqueOwnedBadge}><Text style={styles.uniqueOwnedBadgeText}>{t('shop.ownedMinus')}</Text></View> :
-              <View style={styles.goldBadge}><View style={styles.goldRow}><Image source={require('../../assets/avatars/gold_coin.png')} style={styles.goldCoinSmall} resizeMode="contain" /><Text style={styles.goldText}>50,000</Text></View></View>}
-          </TouchableOpacity>
-
-          {/* Capitals Quiz Unlock (complete Speed Detective quest) */}
-          {(() => {
-            const isOwned = unlockedItems.has('upgrade_capitals');
-            const isQuestUnlocked = claimedAchievementIds.has('flag_mastery_30s');
-            const cs = resolveCardState({ isUnlocked: isOwned, isUniqueUnlock: !isOwned });
-            const cp = CARD_PALETTES[cs.primaryState];
-            const bp = CARD_PALETTES[cs.badgeState];
-            return (
-              <TouchableOpacity
-                style={[styles.upgradeCard, isOwned ? { backgroundColor: cp.cardBg, borderColor: cp.cardBorder } : { backgroundColor: cp.cardBg, borderColor: cp.cardBorder, opacity: 0.8 }]}
-                onPress={handleBuyCapitalsQuiz}
-                disabled={actionLoading || isOwned}
-                activeOpacity={0.8}
-              >
-                <Image source={require('../../assets/avatars/building.png')} style={styles.upgradeCardImage} resizeMode="contain" />
-                <View style={styles.upgradeInfo}>
-                  <Text style={styles.upgradeTitle}>{t('shop.capitalsQuizUpgrade')}</Text>
-                  {!isQuestUnlocked && !isOwned && <Text style={{ fontSize: 12, color: '#aaa', marginTop: 4 }}>{t('shop.speedDetectiveQuest')}</Text>}
-                </View>
-                {isOwned ? (
-                  <View style={styles.uniqueOwnedBadge}>
-                    <Text style={styles.uniqueOwnedBadgeText}>{t('shop.ownedMinus')}</Text>
-                  </View>
-                ) : isQuestUnlocked ? (
-                  <View style={styles.goldBadge}>
-                    <View style={styles.goldRow}>
-                      <Image source={require('../../assets/avatars/gold_coin.png')} style={styles.goldCoinSmall} resizeMode="contain" />
-                      <Text style={styles.goldText}>2000</Text>
-                    </View>
-                  </View>
-                ) : (
-                  <View style={[styles.upgradeBadge, { backgroundColor: bp.badgeBg, borderColor: bp.badgeBorder, flexDirection: 'row', alignItems: 'center', gap: 5 }]}>
-                    <Image source={require('../../assets/avatars/lock.png')} style={{ width: 12, height: 12 }} resizeMode="contain" />
-                    <Text style={[styles.upgradeBadgeText, { color: bp.badgeColor }]}>{t('shop.locked')}</Text>
-                  </View>
-                )}
-              </TouchableOpacity>
-            );
-          })()}
-
-          {/* Borders Quiz Unlock (complete Ground Invasion quest) */}
-          {(() => {
-            const isOwned = unlockedItems.has('upgrade_borders');
-            const isQuestUnlocked = claimedAchievementIds.has('ground_invasion');
-            const cs = resolveCardState({ isUnlocked: isOwned, isUniqueUnlock: !isOwned });
-            const cp = CARD_PALETTES[cs.primaryState];
-            const bp = CARD_PALETTES[cs.badgeState];
-            return (
-              <TouchableOpacity
-                style={[styles.upgradeCard, isOwned ? { backgroundColor: cp.cardBg, borderColor: cp.cardBorder } : { backgroundColor: cp.cardBg, borderColor: cp.cardBorder, opacity: 0.8 }]}
-                onPress={handleBuyBordersQuiz}
-                disabled={actionLoading || isOwned}
-                activeOpacity={0.8}
-              >
-                <Image source={require('../../assets/avatars/border.png')} style={styles.upgradeCardImage} resizeMode="contain" />
-                <View style={styles.upgradeInfo}>
-                  <Text style={styles.upgradeTitle}>{t('shop.bordersQuizUpgrade')}</Text>
-                  {!isQuestUnlocked && !isOwned && <Text style={{ fontSize: 12, color: '#aaa', marginTop: 4 }}>{t('shop.groundInvasionQuest')}</Text>}
-                </View>
-                {isOwned ? (
-                  <View style={styles.uniqueOwnedBadge}>
-                    <Text style={styles.uniqueOwnedBadgeText}>{t('shop.ownedMinus')}</Text>
-                  </View>
-                ) : isQuestUnlocked ? (
-                  <View style={styles.goldBadge}>
-                    <View style={styles.goldRow}>
-                      <Image source={require('../../assets/avatars/gold_coin.png')} style={styles.goldCoinSmall} resizeMode="contain" />
-                      <Text style={styles.goldText}>2000</Text>
-                    </View>
-                  </View>
-                ) : (
-                  <View style={[styles.upgradeBadge, { backgroundColor: bp.badgeBg, borderColor: bp.badgeBorder, flexDirection: 'row', alignItems: 'center', gap: 5 }]}>
-                    <Image source={require('../../assets/avatars/lock.png')} style={{ width: 12, height: 12 }} resizeMode="contain" />
-                    <Text style={[styles.upgradeBadgeText, { color: bp.badgeColor }]}>{t('shop.locked')}</Text>
-                  </View>
-                )}
-              </TouchableOpacity>
-            );
-          })()}
-
-          {(
-            <TouchableOpacity
-              style={[styles.upgradeCard, (profile?.max_quiz_turns || 10) >= 20 && styles.upgradeCardOwned]}
-              onPress={() => {
-                if ((profile?.max_quiz_turns || 10) >= 20) return; // do not trigger buy if owned
-                handleBuyUpgrade(20, 2000);
-              }}
-              disabled={actionLoading || (profile?.max_quiz_turns || 10) >= 20}
-              activeOpacity={0.8}
-            >
-              <Image source={require('../../assets/avatars/expedition2.png')} style={styles.upgradeCardImage} resizeMode="contain" />
-              <View style={styles.upgradeInfo}>
-                <Text style={styles.upgradeTitle}>{t('shop.level2Expedition')}</Text>
-                {(profile?.max_quiz_turns || 10) < 20 && <Text style={styles.upgradeDesc}>{t('shop.level2Desc')}</Text>}
-              </View>
-              {(profile?.max_quiz_turns || 10) >= 20 ? (
-                <View style={styles.ownedItemBadgeRow}>
-                  <Switch
-                    value={!disabledUpgrades.has('upgrade_level_2')}
-                    onValueChange={() => toggleUpgrade('upgrade_level_2')}
-                    trackColor={{ false: '#2a2a4e', true: '#FFD700' }}
-                    thumbColor={!disabledUpgrades.has('upgrade_level_2') ? '#1a1a2e' : '#888'}
-                  />
-                </View>
-              ) : (
-                <View style={styles.goldBadge}>
-                  <View style={styles.goldRow}>
-                    <Image source={require('../../assets/avatars/gold_coin.png')} style={styles.goldCoinSmall} resizeMode="contain" />
-                    <Text style={styles.goldText}>2000</Text>
-                  </View>
-                </View>
-              )}
-            </TouchableOpacity>
-          )}
-
-          {(() => {
-            const isOwned = (profile?.max_quiz_turns || 10) >= 30;
-            const cs = resolveCardState({ isUnlocked: isOwned, requiredLevel: 25, playerLevel });
-            const cp = CARD_PALETTES[cs.primaryState];
-            const bp = CARD_PALETTES[cs.badgeState];
-            return (
-              <TouchableOpacity
-                style={[styles.upgradeCard, isOwned ? styles.upgradeCardOwned : { backgroundColor: cp.cardBg, borderColor: cp.cardBorder, opacity: cs.states.length > 0 ? 0.8 : 1 }]}
-                onPress={() => {
-                  if (cs.isLevelLocked) {
-                    showLevelAlert({ requiredLevel: 25, itemName: t('shop.level3Expedition') });
-                    return;
-                  }
-                  if (isOwned) return;
-                  handleBuyUpgrade(30, 5000);
-                }}
-                disabled={actionLoading || isOwned}
-                activeOpacity={0.8}
-              >
-                <Image source={require('../../assets/avatars/expedition3.png')} style={styles.upgradeCardImage} resizeMode="contain" />
-                <View style={styles.upgradeInfo}>
-                  <Text style={styles.upgradeTitle}>{t('shop.level3Expedition')}</Text>
-                  {!isOwned && <Text style={styles.upgradeDesc}>{t('shop.level3Desc')}</Text>}
-                </View>
-                {isOwned ? (
-                  <View style={styles.ownedItemBadgeRow}>
-                    <Switch
-                      value={!disabledUpgrades.has('upgrade_level_3')}
-                      onValueChange={() => toggleUpgrade('upgrade_level_3')}
-                      trackColor={{ false: '#2a2a4e', true: '#FFD700' }}
-                      thumbColor={!disabledUpgrades.has('upgrade_level_3') ? '#1a1a2e' : '#888'}
-                    />
-                  </View>
-                ) : cs.isLevelLocked ? (
-                  <View style={[styles.upgradeBadge, { backgroundColor: bp.badgeBg, borderColor: bp.badgeBorder, flexDirection: 'row', alignItems: 'center', gap: 5 }]}>
-                    <Image source={require('../../assets/avatars/lock.png')} style={{ width: 12, height: 12 }} resizeMode="contain" />
-                    <Text style={[styles.upgradeBadgeText, { color: bp.badgeColor }]}>{t('shop.locked')}</Text>
-                  </View>
-                ) : (
-                  <View style={styles.goldBadge}>
-                    <View style={styles.goldRow}>
-                      <Image source={require('../../assets/avatars/gold_coin.png')} style={styles.goldCoinSmall} resizeMode="contain" />
-                      <Text style={styles.goldText}>5000</Text>
-                    </View>
-                  </View>
-                )}
-              </TouchableOpacity>
-            );
-          })()}
-
-          {/* Millionaire Swap (before Dark Scroll) */}
-          {(
-            <TouchableOpacity
-              style={[styles.upgradeCard, unlockedItems.has('upgrade_millionaire_skip') && styles.upgradeCardOwned]}
-              onPress={() => {
-                if (unlockedItems.has('upgrade_millionaire_skip')) return;
-                handleBuyMillionaireSkip();
-              }}
-              disabled={actionLoading || unlockedItems.has('upgrade_millionaire_skip')}
-              activeOpacity={0.8}
-            >
-              <Image source={require('../../assets/avatars/swap.png')} style={styles.upgradeCardImage} resizeMode="contain" />
-              <View style={styles.upgradeInfo}>
-                <Text style={styles.upgradeTitle}>{t('shop.millionaireSwap')}</Text>
-                {!unlockedItems.has('upgrade_millionaire_skip') && <Text style={styles.upgradeDesc}>{t('shop.millionaireSwapDesc')}</Text>}
-              </View>
-              {unlockedItems.has('upgrade_millionaire_skip') ? (
-                <View style={styles.ownedItemBadgeRow}>
-                  <Switch
-                    value={!disabledUpgrades.has('upgrade_millionaire_skip')}
-                    onValueChange={() => toggleUpgrade('upgrade_millionaire_skip')}
-                    trackColor={{ false: '#2a2a4e', true: '#FFD700' }}
-                    thumbColor={!disabledUpgrades.has('upgrade_millionaire_skip') ? '#1a1a2e' : '#888'}
-                  />
-                </View>
-              ) : (
-                <View style={styles.goldBadge}>
-                  <View style={styles.goldRow}>
-                    <Image source={require('../../assets/avatars/gold_coin.png')} style={styles.goldCoinSmall} resizeMode="contain" />
-                    <Text style={styles.goldText}>30000</Text>
-                  </View>
-                </View>
-              )}
-            </TouchableOpacity>
-          )}
-
-          {/* Dark Scroll (after Millionaire Swap) */}
-          {(() => {
-            const isOwned = unlockedItems.has('upgrade_nightmare');
-            const cs = resolveCardState({ isUnlocked: isOwned, requiredLevel: 33, playerLevel });
-            const cp = CARD_PALETTES[cs.primaryState];
-            const bp = CARD_PALETTES[cs.badgeState];
-            return (
-              <TouchableOpacity
-                style={[styles.upgradeCard, isOwned ? styles.upgradeCardOwned : { backgroundColor: cp.cardBg, borderColor: cp.cardBorder, opacity: cs.states.length > 0 ? 0.8 : 1 }]}
-                onPress={() => {
-                  if (cs.isLevelLocked) {
-                    showLevelAlert({ requiredLevel: 33, itemName: t('shop.darkScroll') });
-                    return;
-                  }
-                  if (isOwned) return;
-                  handleBuyNightmare();
-                }}
-                disabled={actionLoading || isOwned}
-                activeOpacity={0.8}
-              >
-                <Image source={require('../../assets/avatars/dark_scroll.png')} style={styles.upgradeCardImage} resizeMode="contain" />
-                <View style={styles.upgradeInfo}>
-                  <Text style={styles.upgradeTitle}>{t('shop.darkScroll')}</Text>
-                  {!isOwned && !cs.isLevelLocked && <Text style={styles.upgradeDesc}>{t('shop.darkScrollDesc')}</Text>}
-                </View>
-                {isOwned ? (
-                  <View style={styles.ownedItemBadgeRow}>
-                    <Switch
-                      value={!disabledUpgrades.has('upgrade_nightmare')}
-                      onValueChange={() => toggleUpgrade('upgrade_nightmare')}
-                      trackColor={{ false: '#2a2a4e', true: '#FFD700' }}
-                      thumbColor={!disabledUpgrades.has('upgrade_nightmare') ? '#1a1a2e' : '#888'}
-                    />
-                  </View>
-                ) : cs.isLevelLocked ? (
-                  <View style={[styles.upgradeBadge, { backgroundColor: bp.badgeBg, borderColor: bp.badgeBorder, flexDirection: 'row', alignItems: 'center', gap: 5 }]}>
-                    <Image source={require('../../assets/avatars/lock.png')} style={{ width: 12, height: 12 }} resizeMode="contain" />
-                    <Text style={[styles.upgradeBadgeText, { color: bp.badgeColor }]}>{t('shop.locked')}</Text>
-                  </View>
-                ) : (
-                  <View style={styles.goldBadge}>
-                    <View style={styles.goldRow}>
-                      <Image source={require('../../assets/avatars/gold_coin.png')} style={styles.goldCoinSmall} resizeMode="contain" />
-                      <Text style={styles.goldText}>66666</Text>
-                    </View>
-                  </View>
-                )}
-              </TouchableOpacity>
-            );
-          })()}
-
-          {/* Infinite Maps */}
-          {!profile?.is_conquerer && (() => {
-            const isOwned = unlockedItems.has('upgrade_infinite_maps');
-            const cs = resolveCardState({ isUnlocked: isOwned, requiredLevel: 100, playerLevel });
-            const cp = CARD_PALETTES[cs.primaryState];
-            const bp = CARD_PALETTES[cs.badgeState];
-            return (
-              <TouchableOpacity
-                style={[styles.upgradeCard, isOwned ? styles.upgradeCardOwned : { backgroundColor: cp.cardBg, borderColor: cp.cardBorder, opacity: cs.states.length > 0 ? 0.8 : 1 }]}
-                onPress={() => {
-                  if (cs.isLevelLocked) {
-                    showLevelAlert({ requiredLevel: 100, itemName: t('shop.infiniteMaps') });
-                    return;
-                  }
-                  if (isOwned) return;
-                  handleBuyInfiniteMaps();
-                }}
-                disabled={actionLoading || isOwned}
-                activeOpacity={0.8}
-              >
-                <Image source={require('../../assets/avatars/ancient_map.png')} style={styles.upgradeCardImage} resizeMode="contain" />
-                <View style={styles.upgradeInfo}>
-                  <Text style={styles.upgradeTitle}>{t('shop.infiniteMaps')}</Text>
-                  {!isOwned && !cs.isLevelLocked && <Text style={styles.upgradeDesc}>{t('shop.infiniteMapsDesc')}</Text>}
-                </View>
-                {isOwned ? (
-                  <View style={[styles.ownedItemBadgeRow, { paddingRight: 12 }]}>
-                    <Text style={{ color: '#FFD700', fontSize: 22, fontWeight: 'bold' }}>∞</Text>
-                  </View>
-                ) : cs.isLevelLocked ? (
-                  <View style={[styles.upgradeBadge, { backgroundColor: bp.badgeBg, borderColor: bp.badgeBorder, flexDirection: 'row', alignItems: 'center', gap: 5 }]}>
-                    <Image source={require('../../assets/avatars/lock.png')} style={{ width: 12, height: 12 }} resizeMode="contain" />
-                    <Text style={[styles.upgradeBadgeText, { color: bp.badgeColor }]}>Lvl 100</Text>
-                  </View>
-                ) : (
-                  <View style={styles.goldBadge}>
-                    <View style={styles.goldRow}>
-                      <Image source={require('../../assets/avatars/gold_coin.png')} style={styles.goldCoinSmall} resizeMode="contain" />
-                      <Text style={styles.goldText}>50,000</Text>
-                    </View>
-                  </View>
-                )}
-              </TouchableOpacity>
-            );
-          })()}
-        </ScrollView>
       )}
 
       {/* Action loading overlay */}
@@ -1810,6 +1357,23 @@ export default function ShopScreen() {
             </TouchableOpacity>
 
             <TouchableOpacity
+              style={[styles.upgradeCard, { padding: 4, borderColor: '#FFD700' }]}
+              onPress={() => { setShowTicketModal(false); handleBuyTicketPack40(); }}
+              disabled={actionLoading}
+              activeOpacity={0.8}
+            >
+              <Image source={require('../../assets/avatars/tickets_t1_bag.png')} style={styles.upgradeCardImageLarge} resizeMode="contain" />
+              <View style={styles.upgradeInfo}>
+                <Text style={styles.upgradeTitle}>{t('tickets.pack40Title')}</Text>
+                <Text style={styles.upgradeDesc}>{t('tickets.pack40Sub')}</Text>
+              </View>
+              <View style={[styles.goldBadge, { flexDirection: 'row', alignItems: 'center', gap: 5, marginRight: 8, marginLeft: -8 }]}>
+                <Image source={require('../../assets/avatars/gold_coin.png')} style={{ width: 14, height: 14 }} resizeMode="contain" />
+                <Text style={styles.goldText}>56,000</Text>
+              </View>
+            </TouchableOpacity>
+
+            <TouchableOpacity
               style={[styles.upgradeCard, { padding: 4, borderColor: '#9b59b6' }]}
               onPress={() => { setShowTicketModal(false); handleWatchAdForTicket(); }}
               disabled={actionLoading || ticketAdsRemaining === 0}
@@ -1819,12 +1383,14 @@ export default function ShopScreen() {
               <View style={styles.upgradeInfo}>
                 <Text style={styles.upgradeTitle}>{t('shop.watchAnAd')}</Text>
                 <Text style={styles.upgradeDesc}>{t('shop.oneAdTicket')}</Text>
-                <Text style={styles.upgradeDesc}>{ticketAdsRemaining} / 3 left today · resets 00:00 UTC</Text>
+                <Text style={styles.upgradeDesc}>{t('quizMenu.adsLeftToday', { n: ticketAdsRemaining, max: 3 })}</Text>
               </View>
               <View style={[styles.goldBadge, { backgroundColor: '#9b59b6', borderColor: '#9b59b6' }]}>
                 <Text style={styles.goldText}>{t('shop.free')}</Text>
               </View>
             </TouchableOpacity>
+
+            <StoreUpsellCard kind="tickets" onBeforeOpen={() => setShowTicketModal(false)} />
 
             <TouchableOpacity
               style={styles.ticketModalCancel}
@@ -1848,7 +1414,7 @@ export default function ShopScreen() {
               <Text style={styles.closeGoldShopText}>✕ {t('common.cancel')}</Text>
             </TouchableOpacity>
           </View>
-          <GoldShopScreen />
+          <GoldShopScreen onClose={() => setShowGoldShop(false)} />
         </View>
       </Modal>
 
@@ -2066,26 +1632,27 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: '#0d2a1a',
     marginHorizontal: 12,
-    marginBottom: 10,
-    padding: 14,
-    borderRadius: 14,
-    borderWidth: 1.5,
+    marginBottom: 6,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 10,
+    borderWidth: 1,
     borderColor: '#22c55e',
   },
   bulkBuyLeft: { flex: 1, marginRight: 12 },
-  bulkBuyTitle: { color: '#22c55e', fontSize: 14, fontWeight: 'bold', marginBottom: 2 },
-  bulkBuyDesc: { color: '#aaa', fontSize: 13 },
+  bulkBuyTitle: { color: '#22c55e', fontSize: 12, fontWeight: 'bold' },
+  bulkBuyDesc: { color: '#aaa', fontSize: 11 },
   bulkBuyCost: { color: '#FFD700', fontWeight: 'bold' },
   bulkBuyRemaining: { color: '#666', fontSize: 11, marginTop: 3 },
   bulkBuyBtn: {
     backgroundColor: '#22c55e',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
     borderRadius: 10,
     minWidth: 72,
     alignItems: 'center',
   },
-  bulkBuyBtnText: { color: '#0d2a1a', fontWeight: 'bold', fontSize: 13 },
+  bulkBuyBtnText: { color: "#0d2a1a", fontWeight: "bold", fontSize: 12 },
   // Tier sections
   tierSection: {
     marginHorizontal: 12,
@@ -2129,6 +1696,9 @@ const styles = StyleSheet.create({
   },
   itemCardEquipped: { borderColor: '#FFD700', backgroundColor: '#1a1a20' },
   itemCardLocked: { opacity: 0.8 },
+  itemCardSale: { borderColor: '#00E5FF', borderWidth: 2, backgroundColor: 'rgba(0,229,255,0.08)' },
+  oldPriceText: { color: '#8aa', fontSize: 10, textDecorationLine: 'line-through', marginRight: 3 },
+  salePriceText: { color: '#00E5FF' },
   itemCardTierLocked: { borderColor: '#3a1a1a', backgroundColor: '#1a1a2e' },
   /** Generic state badge for grid cards — apply colors inline from CARD_PALETTES */
   stateBadge: {
@@ -2239,7 +1809,7 @@ const styles = StyleSheet.create({
   mythicChestCard: {
     marginHorizontal: 12,
     marginBottom: 12,
-    minHeight: 92,
+    minHeight: 62,
     borderRadius: 18,
     borderWidth: 1.5,
     borderColor: '#b66cff',
@@ -2253,12 +1823,12 @@ const styles = StyleSheet.create({
   mythicChestSweep: { position: 'absolute', width: 70, height: 150, backgroundColor: '#ffffff22', transform: [{ rotate: '22deg' }], zIndex: 1 },
   mythicChestSparkle: { position: 'absolute', right: 52, top: 7, color: '#fff3a3', fontSize: 22, zIndex: 3 },
   mythicChestSparkleTwo: { position: 'absolute', right: 26, bottom: 9, color: '#c084fc', fontSize: 18, zIndex: 3 },
-  mythicChestImage: { width: 92, height: 78, marginRight: 8 },
+  mythicChestImage: { width: 62, height: 52, marginRight: 8 },
   mythicChestInfo: { flex: 1 },
   mythicChestEyebrow: { color: '#d8a8ff', fontSize: 9, fontWeight: '900', letterSpacing: 1.1 },
-  mythicChestTitle: { color: '#fff', fontSize: 18, fontWeight: '900', marginTop: 3 },
+  mythicChestTitle: { color: '#fff', fontSize: 15, fontWeight: '900', marginTop: 1 },
   mythicChestSubtitle: { color: '#a89bb9', fontSize: 11, marginTop: 2 },
-  mythicChestArrow: { color: '#d8a8ff', fontSize: 34, fontWeight: '300', paddingLeft: 6 },
+  mythicChestArrow: { color: '#d8a8ff', fontSize: 28, fontWeight: '300', paddingLeft: 6 },
   featuredAvatarBadge: {
     position: 'absolute',
     top: 0,
@@ -2371,6 +1941,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
+  radioOuter: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: '#FFD700', alignItems: 'center', justifyContent: 'center' },
+  radioInner: { width: 12, height: 12, borderRadius: 6, backgroundColor: '#FFD700' },
   upgradeCardOwned: {
     borderColor: '#FFD700',
     backgroundColor: '#1a1a2e',
