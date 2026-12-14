@@ -15,7 +15,7 @@ import { supabase } from '../lib/supabase';
 import FragmentFoundModal, { Frag } from '../components/FragmentFoundModal';
 import StoreUpsellCard from '../components/StoreUpsellCard';
 import { useToast } from '../context/ToastContext';
-import { playPurchasedItem } from '../lib/audio';
+import { playPurchasedItem, playReject } from '../lib/audio';
 import * as Haptics from 'expo-haptics';
 import { showRewardedAd, adFailureMessage, logAdEvent } from '../lib/rewardedAds';
 import { getLevelInfo } from '../lib/xpSystem';
@@ -176,10 +176,13 @@ export default function QuizMenuScreen({ navigation }: Props) {
     TrailQuiz: useQuizLock('TrailQuiz'), CompassQuiz: useQuizLock('CompassQuiz'), Gauntlet: useQuizLock('Gauntlet'), PigmentHunt: useQuizLock('PigmentHunt'),
   };
   // tinted pill, same colour code as the start-screen lock box (blue level, gold shop, teal quest)
+  // Gem Hunt uses the Wonder gem pink (as in Shop > Gems); quest locks teal, gold-priced gold, level locks blue
+  const lockPalette = (name: string, l: { quest?: string; shop: boolean }) =>
+    name === 'PigmentHunt' ? { badgeBorder: '#e0457b', badgeColor: '#ff7aa8' } : CARD_PALETTES[l.quest ? 'unique' : l.shop ? 'normal' : 'leveled'];
   const lockBadge = (name: string) => {
     const l = locks[name];
     if (!l?.locked) return undefined;
-    const pal = CARD_PALETTES[l.quest ? 'unique' : l.shop ? 'normal' : 'leveled'];
+    const pal = lockPalette(name, l);
     // gold-priced locks show a coin instead of the padlock
     const icon = l.shop ? require('../../assets/avatars/gold_coin.png') : require('../../assets/avatars/lock.png');
     return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Image source={icon} style={{ width: 12, height: 12 }} resizeMode="contain" /><Text style={{ color: pal.badgeColor, fontSize: 12, fontWeight: '700' }}>{l.badge}</Text></View>;
@@ -187,7 +190,7 @@ export default function QuizMenuScreen({ navigation }: Props) {
   const lockBadgeStyle = (name: string) => {
     const l = locks[name];
     if (!l?.locked) return undefined;
-    const pal = CARD_PALETTES[l.quest ? 'unique' : l.shop ? 'normal' : 'leveled'];
+    const pal = lockPalette(name, l);
     return { borderColor: pal.badgeBorder, backgroundColor: pal.badgeBorder + '40' };
   };
   const gold = profile?.gold_balance ?? 0;
@@ -202,6 +205,7 @@ export default function QuizMenuScreen({ navigation }: Props) {
   async function handleBuyTicketPack40() {
     if (!profile) return;
     if (gold < PACK40_COST) {
+      playReject();
       setShowTicketModal(false);
       setShowGoldShop(true);
       return;
@@ -223,6 +227,7 @@ export default function QuizMenuScreen({ navigation }: Props) {
   async function handleBuyTicket() {
     if (!profile) return;
     if (gold < TICKET_COST) {
+      playReject();
       setShowTicketModal(false);
       setShowGoldShop(true);
       return;
@@ -244,6 +249,7 @@ export default function QuizMenuScreen({ navigation }: Props) {
   async function handleBuyTicketPack() {
     if (!profile) return;
     if (gold < PACK_COST) {
+      playReject();
       setShowTicketModal(false);
       setShowGoldShop(true);
       return;
@@ -555,6 +561,7 @@ export default function QuizMenuScreen({ navigation }: Props) {
                 ? lockBadge('PigmentHunt')
                 : <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Image source={require('../../assets/avatars/raffle_ticket.png')} style={{ width: 13, height: 13 }} resizeMode="contain" /><Text style={{ color: '#aaa', fontSize: 12 }}>{t('wonders.ticketsN', { n: huntCost })}</Text></View>
               }
+              costBadgeStyle={lockBadgeStyle('PigmentHunt')}
               style={{ borderColor: '#e0457b', borderWidth: 1.5 }}
               onPress={() => {
                 if (locked) {

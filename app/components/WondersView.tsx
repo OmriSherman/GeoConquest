@@ -1,18 +1,18 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Dimensions, Image, ImageSourcePropType, Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
 import { useGame } from '../context/GameContext';
 import { useAlert } from '../context/AlertContext';
 import { cfg } from '../lib/gameConfig';
 import { getLevelInfo } from '../lib/xpSystem';
 import { t, useLocale, rtlFlip } from '../lib/i18n';
-import { playGemApply, playGemBuy, playReject, playVictory } from '../lib/audio';
+import { playGemApply, playReject, playVictory } from '../lib/audio';
 import { Wonder } from '../lib/wondersData';
 import {
   ORDERED_WONDERS, WONDER_COUNTRIES_REQ, WONDER_LEVEL_REQ, WonderState,
-  activeWonder, applyPigment, buyPigment, fetchMyWonders, fetchPigmentCost, popcount, unlockedLayers,
+  activeWonder, applyPigment, fetchMyWonders, popcount, unlockedLayers,
 } from '../lib/wonders';
 
 // Literal requires only (Metro). Used for the locked teaser and the finished gallery.
@@ -127,16 +127,14 @@ export function WonderPanel({ onChanged }: { onChanged?: () => void }) {
   const { refreshProfile } = useAuth();
   const { showAlert } = useAlert();
   const [state, setState] = useState<Record<string, WonderState> | null>(null);
-  const [cost, setCost] = useState<{ gold: number; tickets: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [celebrate, setCelebrate] = useState<Wonder | null>(null); // the wonder just finished, shown before moving on
 
   const load = useCallback(async () => {
     const st = await fetchMyWonders();
     setState(st);
-    const w = activeWonder(st);
-    setCost(w ? await fetchPigmentCost(w.id) : null);
   }, []);
+  const navigation = useNavigation<any>();
   useFocusEffect(useCallback(() => { void load(); }, [load]));
 
   if (!state) return <ActivityIndicator style={{ marginVertical: 40 }} color="#888" />;
@@ -158,7 +156,8 @@ export function WonderPanel({ onChanged }: { onChanged?: () => void }) {
     setBusy(false);
   }
 
-  const onBuy = () => run(async () => { await buyPigment(wonder.id); playGemBuy(); });
+  // Gems are bought in Shop > Gems (recipe of gold, tickets and materials; 20261224000000_gem_shop.sql)
+  const onBuy = () => navigation.navigate('Shop', { initialTab: 'countries' });
   // Uses every banked gem, one after another (each fades in with its own sparkle). Stops early if the wonder completes.
   const onApply = () => run(async () => {
     const n = st.pigments;
@@ -186,13 +185,12 @@ export function WonderPanel({ onChanged }: { onChanged?: () => void }) {
           <Text style={s.trackText}>{popcount(st.colors)}/10</Text>
         </View>
         {bought < 10 && (
-          <TouchableOpacity style={s.buyBtn} onPress={onBuy} disabled={busy || !cost}>
-            <Ionicons name="cart" size={14} color="#FFD700" />
-            <Text style={s.buyText}>{!cost ? '…' : cost.gold === 0 && cost.tickets === 0 ? t('wonders.free') : [cost.gold ? cost.gold.toLocaleString() : '', cost.tickets ? '🎟' + cost.tickets : ''].filter(Boolean).join(' ')}</Text>
+          <TouchableOpacity style={s.buyBtn} onPress={onBuy} disabled={busy}>
+            <Text style={s.buyText}>{t('wonders.buy')}</Text>
           </TouchableOpacity>
         )}
         <TouchableOpacity style={[s.useBtn, st.pigments === 0 && s.useBtnOff]} onPress={onApply} disabled={busy || st.pigments === 0}>
-          <Image source={require('../../assets/avatars/omni_stone.png')} style={{ width: 22, height: 22, opacity: st.pigments === 0 ? 0.35 : 1 }} resizeMode="contain" />
+          <Image source={require('../../assets/avatars/omni_stone.png')} style={{ width: 28, height: 28, opacity: st.pigments === 0 ? 0.35 : 1 }} resizeMode="contain" />
           <Text style={[s.useText, st.pigments === 0 && { color: '#777' }]}>{st.pigments}</Text>
         </TouchableOpacity>
       </View>
@@ -308,17 +306,17 @@ const s = StyleSheet.create({
   badge: { position: 'absolute', right: 8, bottom: 8, backgroundColor: 'rgba(0,0,0,0.6)', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10 },
   badgeText: { color: '#fff', fontSize: 12, fontWeight: '700' },
   lockCenter: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
-  progressRow: { flexDirection: 'row', alignItems: 'center', gap: 6, width: CARD_W, alignSelf: 'center' },
-  track: { flex: 1, height: 26, borderRadius: 13, backgroundColor: '#14142a', borderWidth: 1, borderColor: '#2a2a44', overflow: 'hidden', justifyContent: 'center' },
+  progressRow: { flexDirection: 'row', alignItems: 'center', gap: 8, width: CARD_W, alignSelf: 'center' },
+  track: { flex: 1, height: 38, borderRadius: 19, backgroundColor: '#14142a', borderWidth: 1, borderColor: '#2a2a44', overflow: 'hidden', justifyContent: 'center' },
   fillPainted: { position: 'absolute', left: 0, top: 0, bottom: 0, backgroundColor: '#FFD700' },
   fillBanked: { position: 'absolute', top: 0, bottom: 0, backgroundColor: '#e0457b' },
   tick: { position: 'absolute', top: 0, bottom: 0, width: 1, backgroundColor: 'rgba(0,0,0,0.35)' },
-  trackText: { textAlign: 'center', color: '#fff', fontSize: 12, fontWeight: '900', textShadowColor: 'rgba(0,0,0,0.7)', textShadowRadius: 3 },
-  useBtn: { flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: '#e0457b', borderRadius: 11, paddingHorizontal: 8, height: 26 },
-  buyBtn: { flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: '#1d1d38', borderRadius: 11, borderWidth: 1, borderColor: '#FFD700', paddingHorizontal: 8, height: 26 },
-  buyText: { color: '#FFD700', fontSize: 11, fontWeight: '800' },
+  trackText: { textAlign: 'center', color: '#fff', fontSize: 14, fontWeight: '900', textShadowColor: 'rgba(0,0,0,0.7)', textShadowRadius: 3 },
+  useBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#e0457b', borderRadius: 14, paddingHorizontal: 12, height: 38 },
+  buyBtn: { alignItems: 'center', justifyContent: 'center', backgroundColor: '#1d1d38', borderRadius: 14, borderWidth: 1, borderColor: '#FFD700', paddingHorizontal: 14, height: 38 },
+  buyText: { color: '#FFD700', fontSize: 14, fontWeight: '800' },
   useBtnOff: { backgroundColor: '#1d1d38' },
-  useText: { color: '#fff', fontSize: 11, fontWeight: '800' },
+  useText: { color: '#fff', fontSize: 14, fontWeight: '800' },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 6 },
   dot: { width: 14, height: 14, borderRadius: 7, borderWidth: 1.5, borderColor: '#555' },
   dotPainted: { backgroundColor: '#FFD700', borderColor: '#FFD700' },

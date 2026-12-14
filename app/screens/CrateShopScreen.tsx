@@ -173,7 +173,6 @@ export default function CrateShopScreen() {
   async function openCrate(crate: CrateConfig) {
     if (!profile) return;
     if (gold < crate.cost) {
-      playReject();
       showNotEnoughGoldAlert({});
       return;
     }

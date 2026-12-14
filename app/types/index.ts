@@ -102,22 +102,6 @@ export interface QuizSession {
   answers: (number | null)[]; // index of selected answer per question
 }
 
-// ─── Leaderboard ──────────────────────────────────────────────────────────────
-
-export interface LeaderboardEntry {
-  id: string;
-  username: string;
-  avatar_emoji: string;
-  avatar_flag: string;
-  xp: number;
-  owned_count?: number;
-  owned_area?: number;   // km²
-  conquest_pct?: number; // % of Earth's land area owned
-  is_conquerer?: boolean;
-  quiz_count?: number;
-  avatar_count?: number;
-}
-
 // ─── Navigation ───────────────────────────────────────────────────────────────
 
 export type RootStackParamList = {

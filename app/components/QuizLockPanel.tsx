@@ -47,7 +47,7 @@ export function useQuizLock(quiz: LockedQuiz): QuizLock {
     // Quest-only unlocks: claiming the quest grants the item on the server (migration 20261214000000)
     case 'CapitalsQuiz': return byQuest('upgrade_capitals', 'flag_mastery_30s');
     case 'BordersQuiz': return byQuest('upgrade_borders', 'ground_invasion');
-    case 'BorderDrawQuiz': return { locked: !owns('upgrade_border_draw'), badge: cfg('shop.upgrade.border_draw', 50000).toLocaleString(), title: t('quizMenu.quizLocked'), body: t('quizMenu.drawLockedBody'), shop: false, buy: { itemId: 'upgrade_border_draw', cfgKey: 'shop.upgrade.border_draw', name: t('quiz.draw'), desc: t('shop.borderDrawBuyBody'), icon: require('../../assets/avatars/map_maker.png') } };
+    case 'BorderDrawQuiz': return { locked: !owns('upgrade_border_draw'), badge: cfg('shop.upgrade.border_draw', 50000).toLocaleString(), title: t('quizMenu.quizLocked'), body: t('quizMenu.drawLockedBody'), shop: true, buy: { itemId: 'upgrade_border_draw', cfgKey: 'shop.upgrade.border_draw', name: t('quiz.draw'), desc: t('shop.borderDrawBuyBody'), icon: require('../../assets/avatars/map_maker.png') } };
     case 'TrailQuiz': return byLevel('level.trail', 40, t('quiz.trail'));
     case 'CompassQuiz': return byLevel('level.compass', undefined, t('compass.title'));
     case 'Gauntlet': return byLevel('level.gauntlet', 90, t('quiz.gauntlet'));
@@ -86,8 +86,9 @@ export default function QuizLockPanel({ lock }: { lock: QuizLock }) {
         </TouchableOpacity>
       )}
       {lock.buy && (
-        <TouchableOpacity disabled={busy} style={[styles.btn, busy && { opacity: 0.5 }]} onPress={() => offerItem(lock.buy!.itemId, lock.buy!.cfgKey, lock.buy!.name, lock.buy!.desc, lock.buy!.icon)}>
-          <Text style={styles.btnText}>{t('shop.buyGoldPrice', { price: price(lock.buy.cfgKey).toLocaleString() })}</Text>
+        <TouchableOpacity disabled={busy} style={[styles.btn, styles.btnBuy, busy && { opacity: 0.5 }]} onPress={() => offerItem(lock.buy!.itemId, lock.buy!.cfgKey, lock.buy!.name, lock.buy!.desc, lock.buy!.icon)}>
+          <Image source={require('../../assets/avatars/gold_coin.png')} style={styles.icon} resizeMode="contain" />
+          <Text style={styles.btnText}>{price(lock.buy.cfgKey).toLocaleString()}</Text>
         </TouchableOpacity>
       )}
     </View>
@@ -102,6 +103,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 14, fontWeight: '800' },
   body: { color: '#ccc', fontSize: 12, lineHeight: 17, textAlign: 'center', marginTop: 4 },
   btn: { marginTop: 8, backgroundColor: '#FFD700', paddingHorizontal: 18, paddingVertical: 7, borderRadius: 10 },
+  btnBuy: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   btnPremium: { backgroundColor: '#7c3aed' },
   btnText: { color: '#1a1a2e', fontWeight: '800', fontSize: 13 },
 });

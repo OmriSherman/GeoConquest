@@ -238,7 +238,7 @@ function MainNavigator() {
         name="Leaderboard"
         component={LeaderboardScreen}
         options={{
-          tabBarLabel: t('tabs.leaderboard'),
+          tabBarLabel: t('tabs.challenges'),
           tabBarIcon: ({ focused }) => (
             <View>
               <TabIcon source={require('../../assets/avatars/trophy.png')} focused={focused} />

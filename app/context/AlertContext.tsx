@@ -11,6 +11,8 @@ import {
 import ConfettiCannon from 'react-native-confetti-cannon';
 import { t } from '../lib/i18n';
 import { openStore } from '../lib/storeHost';
+import { playReject } from '../lib/audio';
+import * as Haptics from 'expo-haptics';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -97,6 +99,9 @@ export function AlertProvider({ children }: { children: React.ReactNode }) {
     itemName?: string;
     onBuyGold?: () => void;
   }) {
+    // every "not enough gold" moment sounds the same as the Shop's
+    playReject();
+    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
     setConfig({
       variant: 'default',
       title: t('alerts.notEnoughGold'),

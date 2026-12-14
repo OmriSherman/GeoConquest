@@ -5,7 +5,7 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { DcStatus, fetchDcStatus } from '../lib/dailyChallenge';
 import { t, useLocale, rtlFlip } from '../lib/i18n';
 
-/** Home-screen entry to the Daily Challenge. Glows and pulses while today's challenge is still open. */
+/** Home-screen entry to the Daily Challenge. Shown (glowing) only while today's challenge is open. */
 export default function DailyChallengeCard() {
   useLocale();
   const navigation = useNavigation<any>();
@@ -33,6 +33,9 @@ export default function DailyChallengeCard() {
   const glow = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.15, 0.9] });
   const starScale = pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.15] });
   const starTilt = pulse.interpolate({ inputRange: [0, 1], outputRange: ['-8deg', '8deg'] });
+
+  // Only shown while a challenge is playable: hidden when locked (not Conqueror), done today, or still loading
+  if (!status || !open) return null;
 
   return (
     <TouchableOpacity activeOpacity={0.85} onPress={() => navigation.navigate('DailyChallenge')} style={styles.wrap}>

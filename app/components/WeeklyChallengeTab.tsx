@@ -89,6 +89,12 @@ export default function WeeklyChallengeTab() {
     }
   }
 
+  // Last week's champions only stay up for a few hours after the week ends (game_config weekly.champions_hours),
+  // or for as long as the player still has a prize to claim there.
+  const hoursSinceEnd = data ? (7 * 86400 - secs) / 3600 : Infinity; // the current week started when the last one ended
+  const showChampions = hoursSinceEnd < cfg('weekly.champions_hours', 6);
+  const hasPrize = !!last?.me && (last.me.prize_gold > 0 || last.me.prize_tickets > 0) && !claimed;
+
   async function claim() {
     if (!last || claiming) return;
     setClaiming(true);
@@ -114,7 +120,7 @@ export default function WeeklyChallengeTab() {
         <TouchableOpacity style={styles.share} onPress={() => setPreview(true)}><Text style={styles.shareText}>Developer: preview winners announcement</Text></TouchableOpacity>
       )}
       {__DEV__ && preview && <WeeklyWinnersModal visible preview results={MOCK_RESULTS} onClose={() => setPreview(false)} onPlay={() => setPreview(false)} />}
-      {last && last.top.length > 0 && (
+      {last && last.top.length > 0 && (showChampions || hasPrize) && (
         <View style={styles.card}>
           <Text style={styles.cardKicker}>{t('weekly.champions')}</Text>
           <Text style={styles.cardTitle}>{weeklyTitle(last)}</Text>

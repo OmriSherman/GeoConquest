@@ -43,18 +43,28 @@ export function activeWonder(state: Record<string, WonderState>): Wonder | null 
   return ORDERED_WONDERS.find((w) => !state[w.id]?.completed) ?? null;
 }
 
-export async function fetchPigmentCost(wonderId: string): Promise<{ gold: number; tickets: number } | null> {
-  try {
-    const { data, error } = await supabase.rpc('wonder_pigment_cost', { p_wonder: wonderId });
-    return error || !data ? null : (data as { gold: number; tickets: number });
-  } catch {
-    return null;
-  }
-}
-
 /** Throws the server's message (Not enough gold, ...) so the caller can show it. */
 export async function buyPigment(wonderId: string): Promise<void> {
   const { error } = await supabase.rpc('buy_pigment', { p_wonder: wonderId });
+  if (error) throw new Error(error.message);
+}
+
+// ─── Gem Shop materials (see 20261224000000_gem_shop.sql) ───
+export type GemItem = 'diamond' | 'crucible' | 'scroll';
+export const GEM_ITEMS: GemItem[] = ['diamond', 'crucible', 'scroll'];
+
+/** Owned materials; all zero when the migration hasn't been run. */
+export async function fetchGemItems(): Promise<Record<GemItem, number>> {
+  const out: Record<GemItem, number> = { diamond: 0, crucible: 0, scroll: 0 };
+  try {
+    const { data } = await supabase.from('user_gem_items').select('item, qty');
+    for (const r of (data ?? []) as any[]) if (r.item in out) out[r.item as GemItem] = r.qty;
+  } catch {}
+  return out;
+}
+
+export async function buyGemMaterial(item: GemItem, qty: number): Promise<void> {
+  const { error } = await supabase.rpc('buy_gem_material', { p_item: item, p_qty: qty });
   if (error) throw new Error(error.message);
 }
 

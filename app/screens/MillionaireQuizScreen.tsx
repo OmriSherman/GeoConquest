@@ -128,7 +128,7 @@ export default function MillionaireQuizScreen({ navigation }: Props) {
   const ladderScrollRef = useRef<ScrollView>(null);
   const [ladderWidth, setLadderWidth] = useState(0);
   const { profile, disabledUpgrades, toggleUpgrade, spendTicket, refreshProfile } = useAuth();
-  const { showAlert } = useAlert();
+  const { showAlert, showNotEnoughGoldAlert } = useAlert();
 
   const [allCountries, setAllCountries] = useState<Country[]>([]);
   const [questions, setQuestions] = useState<MillionaireQuestion[]>([]);
@@ -636,8 +636,7 @@ export default function MillionaireQuizScreen({ navigation }: Props) {
               return (
                 <Switch
                   value={on}
-                  disabled={!canAfford && !on}
-                  onValueChange={() => ownsSkip ? void toggleUpgrade('upgrade_millionaire_skip') : setWantSwap(v => !v)}
+                  onValueChange={() => ownsSkip ? void toggleUpgrade('upgrade_millionaire_skip') : !canAfford && !on ? showNotEnoughGoldAlert({}) : setWantSwap(v => !v)}
                   trackColor={{ false: '#2a2a4e', true: '#FFD700' }}
                   thumbColor={on ? '#1a1a2e' : '#888'}
                 />
@@ -654,7 +653,11 @@ export default function MillionaireQuizScreen({ navigation }: Props) {
               setStarting(true);
               const { error: swapErr } = await supabase.rpc('buy_millionaire_swap');
               setStarting(false);
-              if (swapErr) { showAlert({ title: t('millionaireQuiz.swapFailed'), message: swapErr.message }); return; }
+              if (swapErr) {
+                if (/not enough gold|insufficient gold/i.test(swapErr.message)) { setWantSwap(false); showNotEnoughGoldAlert({}); }
+                else showAlert({ title: t('millionaireQuiz.swapFailed'), message: swapErr.message });
+                return;
+              }
               setBoughtSwap(true);
               void refreshProfile();
             }

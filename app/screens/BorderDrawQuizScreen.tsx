@@ -28,7 +28,7 @@ import { useAuth } from '../context/AuthContext';
 import { DEV_MODE } from '../lib/devMode';
 import { t, useLocale } from '../lib/i18n';
 import { filterQuizCountries } from '../lib/quizCountryFilters';
-import { playDing, playWrong } from '../lib/audio';
+import { playCompassBullseye, playCompassClose, playDing, playWrong } from '../lib/audio';
 import AvatarDisplay from '../components/AvatarDisplay';
 import QuitConfirmModal from '../components/QuitConfirmModal';
 import { cfg, serverRewardsFor } from '../lib/gameConfig';
@@ -434,11 +434,11 @@ export default function BorderDrawQuizScreen({ navigation }: Props) {
     if (!serverRewardsFor('draw')) addGold(gold);
 
     Haptics.impactAsync(r === 'miss' ? Haptics.ImpactFeedbackStyle.Light : Haptics.ImpactFeedbackStyle.Heavy);
-    if (r === 'miss') {
-      playWrong();
-    } else {
-      playDing();
-    }
+    // Same accuracy sounds as the Compass quiz: bullseye for perfect, soft note for close
+    if (r === 'miss') playWrong();
+    else if (r === 'perfect') playCompassBullseye();
+    else if (r === 'close') playCompassClose();
+    else playDing();
 
     Animated.spring(ratingScale, { toValue: 1, useNativeDriver: true, bounciness: 14 }).start();
   }

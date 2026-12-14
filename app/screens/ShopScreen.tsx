@@ -35,6 +35,7 @@ import { useAlert } from '../context/AlertContext';
 import { t, rtlFlip, fwdChevron } from '../lib/i18n';
 import { cfg, useGameConfig } from '../lib/gameConfig';
 import { getDisplayFlagEmoji } from '../lib/flagDisplay';
+import { GemShop } from '../components/GemShop';
 import { DEV_MODE, DEV_UNLOCKED_ITEM_IDS } from '../lib/devMode';
 import { purchasePotionPreview } from '../lib/potionPreview';
 import { PotionKind, REWARD_IMAGES } from '../lib/dailyChest';
@@ -206,11 +207,8 @@ export default function ShopScreen() {
     AsyncStorage.getItem('easter_egg_claimed').then(val => { if (val) setEasterEggClaimed(true); });
   }, []);
 
-  useEffect(() => {
-    if (!loadingCountries && countries.length > 0 && ownedCountries.length >= countries.length && activeTab === 'countries') {
-      setActiveTab('avatars');
-    }
-  }, [ownedCountries.length, countries.length, loadingCountries]);
+  // Every country owned: the Countries tab becomes the Gem Shop (dev builds: also with the 'own all' toggle, to test it)
+  const allOwned = (DEV_MODE && devOwnAllItems) || (!loadingCountries && countries.length > 0 && ownedCountries.length >= countries.length);
 
   useEffect(() => {
     let result = countries.filter((c) =>
@@ -276,7 +274,8 @@ export default function ShopScreen() {
               showToast({ title: t('shop.conqueredTitle'), message: t('shop.countriesAdded', { n: count }) });
             } catch (e: any) {
               playReject();
-              showToast({ title: t('shop.purchaseFailed'), message: e?.message ?? t('shop.purchaseFailedBody') });
+              if (/not enough gold|insufficient gold/i.test(e?.message ?? '')) showNotEnoughGold(0);
+              else showToast({ title: t('shop.purchaseFailed'), message: e?.message ?? t('shop.purchaseFailedBody') });
             } finally {
               setBulkBuying(false);
             }
@@ -398,13 +397,17 @@ export default function ShopScreen() {
   // ── Not enough gold popup ───────────────────────────────────────────────────
 
   function showNotEnoughGold(price: number, previewIcon?: React.ReactNode, itemName?: string) {
-    playReject();
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
     showNotEnoughGoldAlert({
       itemNode: previewIcon ?? <Image source={require('../../assets/avatars/gold_coin.png')} style={{ width: 40, height: 40 }} resizeMode="contain" />,
       itemName,
       onBuyGold: () => setShowGoldShop(true),
     });
+  }
+
+  // Server refused: a short balance gets the Buy Gold popup, anything else the plain error
+  function purchaseFailed(message: string) {
+    if (/not enough gold|insufficient gold/i.test(message)) showNotEnoughGold(0);
+    else showAlert({ title: t('shop.purchaseFailed'), message });
   }
 
   // ── Country purchase ───────────────────────────────────────────────────────
@@ -451,7 +454,7 @@ export default function ShopScreen() {
         ],
       });
     } catch (err: any) {
-      showAlert({ title: t('shop.purchaseFailed'), message: err.message });
+      purchaseFailed(err.message);
     } finally {
       setActionLoading(false);
     }
@@ -556,7 +559,7 @@ export default function ShopScreen() {
       playPurchasedItem();
       setUnlockedItems(prev => new Set(prev).add('upgrade_capitals'));
     } catch (err: any) {
-      showAlert({ title: t('shop.purchaseFailed'), message: err.message });
+      purchaseFailed(err.message);
     } finally {
       setActionLoading(false);
     }
@@ -594,7 +597,7 @@ export default function ShopScreen() {
       playPurchasedItem();
       setUnlockedItems(prev => new Set(prev).add('upgrade_borders'));
     } catch (err: any) {
-      showAlert({ title: t('shop.purchaseFailed'), message: err.message });
+      purchaseFailed(err.message);
     } finally {
       setActionLoading(false);
     }
@@ -616,7 +619,7 @@ export default function ShopScreen() {
       playPurchasedItem();
       showToast({ title: t('shop.ticketPackAddedTitle'), message: t('shop.ticketsAddedBody') });
     } catch (err: any) {
-      showAlert({ title: t('shop.purchaseFailed'), message: err.message });
+      purchaseFailed(err.message);
     } finally {
       setActionLoading(false);
     }
@@ -636,7 +639,7 @@ export default function ShopScreen() {
       playPurchasedItem();
       showToast({ title: t('shop.ticketPackAddedTitle'), message: t('shop.ticketsAddedBody') });
     } catch (err: any) {
-      showAlert({ title: t('shop.purchaseFailed'), message: err.message });
+      purchaseFailed(err.message);
     } finally {
       setActionLoading(false);
     }
@@ -655,7 +658,7 @@ export default function ShopScreen() {
       playPurchasedItem();
       showToast({ title: t('shop.ticketAddedTitle'), message: t('shop.ticketAddedBody') });
     } catch (err: any) {
-      showAlert({ title: t('shop.purchaseFailed'), message: err.message });
+      purchaseFailed(err.message);
     } finally {
       setActionLoading(false);
     }
@@ -722,7 +725,7 @@ export default function ShopScreen() {
       setShowConfetti(true);
       setTimeout(() => setShowConfetti(false), 3000);
     } catch (err: any) {
-      showAlert({ title: t('shop.purchaseFailed'), message: err.message });
+      purchaseFailed(err.message);
     } finally {
       setActionLoading(false);
     }
@@ -781,9 +784,7 @@ export default function ShopScreen() {
 
       {/* Tab Bar */}
       {(() => {
-        const allOwned = !loadingCountries && countries.length > 0 && ownedCountries.length >= countries.length;
-        const visibleTabs = (['countries', 'avatars', 'flags'] as ShopTab[])
-          .filter(t => t !== 'countries' || !allOwned);
+        const visibleTabs = ['countries', 'avatars', 'flags'] as ShopTab[];
         return (
           <View style={styles.tabBar}>
             {visibleTabs.map((tab) => (
@@ -793,7 +794,7 @@ export default function ShopScreen() {
                 onPress={() => { setActiveTab(tab); }}
               >
                 <Text style={[styles.tabText, activeTab === tab && styles.tabTextActive]}>
-                  {tab === 'countries' ? t('shop.countries') : tab === 'avatars' ? t('shop.avatars') : tab === 'flags' ? t('shop.flags') : t('shop.upgrades')}
+                  {tab === 'countries' ? (allOwned ? t('shop.gems') : t('shop.countries')) : tab === 'avatars' ? t('shop.avatars') : tab === 'flags' ? t('shop.flags') : t('shop.upgrades')}
                 </Text>
               </TouchableOpacity>
             ))}
@@ -804,7 +805,8 @@ export default function ShopScreen() {
 
 
       {/* ── Countries Tab ──────────────────────────────────────────────────── */}
-      {activeTab === 'countries' && (
+      {activeTab === 'countries' && allOwned && <GemShop />}
+      {activeTab === 'countries' && !allOwned && (
         <>
           {loadingCountries ? (
             <View style={styles.centered}>

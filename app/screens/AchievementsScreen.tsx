@@ -572,6 +572,11 @@ export default function AchievementsScreen() {
       setOwnedItemsSet(itemSet);
 
       setHasDarkScroll(itemSet.has('upgrade_nightmare'));
+      // No scroll = no Nightmare win on record (old unlocks were reverted): drop the local flag so the quest can't be re-claimed for free
+      if (!itemSet.has('upgrade_nightmare')) {
+        setNightmareCompleted(false);
+        void AsyncStorage.multiRemove([getUserAchievementKeys(profile.id).nightmareCompleted, '@achievements/nightmare_completed']);
+      }
 
       // Excellence + Precision quests: fetch standard quiz results once
       const { data: quizRows } = await supabase

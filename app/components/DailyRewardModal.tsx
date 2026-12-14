@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 import { CHEST_AVATARS, CHEST_TIERS, ChestReward, ChestRewardKind, ChestState, Potion, PotionKind, REWARD_IMAGES, REWARD_KINDS, REWARD_NAMES, rewardImage, rewardName } from '../lib/dailyChest';
 import { playChestBurst, playChestRumble, playPurchase, playReject } from '../lib/audio';
+import { useAlert } from '../context/AlertContext';
 import { claimConquerorChest } from '../lib/dailyQuests';
 import TopFallConfetti from './TopFallConfetti';
 import { DEV_MODE } from '../lib/devMode';
@@ -45,6 +46,7 @@ function quizCount(n: number) {
 export default function DailyRewardModal({ inventoryRequest = 0, openRequest = 0, conquerorRequest = 0, conquerorReady = false, onClaimed }: { inventoryRequest?: number; openRequest?: number; conquerorRequest?: number; conquerorReady?: boolean; onClaimed?: () => void }) {
   useLocale();
   const { profile, claimDailyReward, unlockedItems, refreshProfile } = useAuth();
+  const { showNotEnoughGoldAlert } = useAlert();
   const events = useEvents();
   const [buyingPotion, setBuyingPotion] = useState(false);
   const [chest, setChest] = useState<ChestState | null>(null);
@@ -223,7 +225,7 @@ export default function DailyRewardModal({ inventoryRequest = 0, openRequest = 0
   const buyPotion = async (kind: PotionKind) => {
     if (!profile || buyingPotion) return;
     const price = salePrice(getRegularPotionPrice(kind, profile.xp ?? 0), saleFor(events, 'potions'));
-    if ((profile.gold_balance ?? 0) < price) { setInventoryError(t('shop.notEnoughGold')); return; }
+    if ((profile.gold_balance ?? 0) < price) { showNotEnoughGoldAlert({}); return; }
     setBuyingPotion(true); setInventoryError('');
     try {
       if (DEV_MODE) await purchasePotionPreview(profile.id, kind);
@@ -234,7 +236,10 @@ export default function DailyRewardModal({ inventoryRequest = 0, openRequest = 0
       }
       playPurchase();
       await loadPotions();
-    } catch (e) { setInventoryError(e instanceof Error ? e.message : t('shop.purchaseFailed')); }
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : t('shop.purchaseFailed');
+      if (/not enough gold|insufficient gold/i.test(msg)) showNotEnoughGoldAlert({}); else setInventoryError(msg);
+    }
     finally { setBuyingPotion(false); }
   };
 
@@ -347,28 +352,46 @@ export default function DailyRewardModal({ inventoryRequest = 0, openRequest = 0
     </Modal>
     <Modal visible={inventoryVisible} transparent animationType="fade" onRequestClose={() => setInventoryVisible(false)}>
       <View style={styles.overlay}><View style={[styles.card, { borderColor: '#9F8AE8' }]}><ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.header}><Text style={styles.eyebrow}>{t('dailyChest.yourPotions')}</Text><TouchableOpacity accessibilityRole="button" accessibilityLabel={t('dailyChest.accessibility.closePotions')} style={styles.close} onPress={() => setInventoryVisible(false)}><Text style={styles.closeText}>×</Text></TouchableOpacity></View>
-        <Text style={styles.title}>{t('dailyChest.pickYourBoost')}</Text><Text style={styles.subtitle}>{t('dailyChest.potionStackNote')}</Text>
-        <Text style={styles.oddsTitle}>{t('dailyChest.activePotions')}</Text>
-        {active.length === 0 && <Text style={styles.subtitle}>{t('dailyChest.noActivePotions')}</Text>}
-        {active.map(p => <View key={`${p.kind}:${p.boost_percent}`} style={styles.inventoryRow}>
-          <Image source={(p.boost_percent ?? 50) >= 200 ? MYTHIC_REWARD_IMAGES[p.kind] : REWARD_IMAGES[p.kind]} style={styles.inventoryIcon} resizeMode="contain" />
-          <View style={{ flex: 1 }}><Text style={styles.hubTitle}>{potionName(p.kind, p.boost_percent)}</Text><Text style={styles.small}>{t('dailyChest.potionUsesLeft', { boost: p.boost_percent ?? 50, n: p.remaining })}</Text></View>
-        </View>)}
-        <Text style={styles.oddsTitle}>{t('dailyChest.storedPotions')}</Text>
-        {potions.length === 0 && <View style={styles.empty}><Image source={REWARD_IMAGES.xp_potion} style={styles.rewardImage} resizeMode="contain" /><Text style={styles.subtitle}>{t('dailyChest.emptyPotions')}</Text></View>}
-        <Text style={styles.oddsTitle}>{t('dailyChest.buyRegularPotions')}</Text>
-        {(['gold_potion', 'xp_potion'] as const).map(k => {
-          const price = salePrice(getRegularPotionPrice(k, profile?.xp ?? 0), saleFor(events, 'potions'));
-          return <TouchableOpacity key={k} accessibilityRole="button" disabled={buyingPotion} onPress={() => void buyPotion(k)} style={[styles.activateButton, { marginTop: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }, buyingPotion && { opacity: 0.45 }]}>
-            <Image source={REWARD_IMAGES[k]} style={{ width: 22, height: 22 }} resizeMode="contain" />
-            <Text style={styles.primaryText}>{k === 'gold_potion' ? t('shop.goldPotion') : t('shop.xpPotion')} · {price.toLocaleString()}</Text>
-          </TouchableOpacity>;
-        })}
-        {potions.map(p => { const boost = p.boost_percent ?? 50; return <View key={`${p.kind}:${p.duration}`} style={styles.inventoryRow}>
-          <Image source={boost >= 200 ? MYTHIC_REWARD_IMAGES[p.kind] : REWARD_IMAGES[p.kind]} style={styles.inventoryIcon} resizeMode="contain" /><View style={{ flex: 1 }}><Text style={styles.hubTitle}>{potionName(p.kind, boost)} ×{p.quantity}</Text><Text style={styles.small}>+{boost}% · {quizCount(p.duration)}</Text></View>
+        {/* Header: one title + close */}
+        <View style={styles.header}>
+          <Text style={styles.potTitle}>{t('dailyChest.yourPotions')}</Text>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('dailyChest.accessibility.closePotions')} style={styles.close} onPress={() => setInventoryVisible(false)}><Text style={styles.closeText}>×</Text></TouchableOpacity>
+        </View>
+        <Text style={styles.potNote}>{t('dailyChest.potionStackNote')}</Text>
+
+        {/* Active boosts: only when something is running */}
+        {active.length > 0 && <>
+          <Text style={styles.potSection}>{t('dailyChest.activePotions')}</Text>
+          {active.map(p => <View key={`${p.kind}:${p.boost_percent}`} style={[styles.potCard, styles.potCardActive]}>
+            <Image source={(p.boost_percent ?? 50) >= 200 ? MYTHIC_REWARD_IMAGES[p.kind] : REWARD_IMAGES[p.kind]} style={styles.potIcon} resizeMode="contain" />
+            <View style={{ flex: 1 }}><Text style={styles.hubTitle}>{potionName(p.kind, p.boost_percent)}</Text><Text style={[styles.small, { color: '#B4EEBD' }]}>{t('dailyChest.potionUsesLeft', { boost: p.boost_percent ?? 50, n: p.remaining })}</Text></View>
+          </View>)}
+        </>}
+
+        {/* Stored potions, each with its Use button */}
+        <Text style={styles.potSection}>{t('dailyChest.storedPotions')}</Text>
+        {potions.length === 0 && <Text style={styles.potEmpty}>{t('dailyChest.emptyPotions')}</Text>}
+        {potions.map(p => { const boost = p.boost_percent ?? 50; return <View key={`${p.kind}:${p.duration}`} style={styles.potCard}>
+          <Image source={boost >= 200 ? MYTHIC_REWARD_IMAGES[p.kind] : REWARD_IMAGES[p.kind]} style={styles.potIcon} resizeMode="contain" />
+          <View style={{ flex: 1 }}><Text style={styles.hubTitle}>{potionName(p.kind, boost)} <Text style={styles.potQty}>×{p.quantity}</Text></Text><Text style={styles.small}>+{boost}% · {quizCount(p.duration)}</Text></View>
           <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('dailyChest.accessibility.activatePotion', { name: potionName(p.kind, boost), n: p.duration })} disabled={activating} onPress={() => void activate(p)} style={[styles.activateButton, activating && { opacity: 0.45 }]}><Text style={styles.primaryText}>{t('dailyChest.use')}</Text></TouchableOpacity>
         </View>; })}
+
+        {/* Buy: two tiles side by side, price on the button */}
+        <Text style={styles.potSection}>{t('dailyChest.buyRegularPotions')}</Text>
+        <View style={styles.buyRow}>
+          {(['gold_potion', 'xp_potion'] as const).map(k => {
+            const price = salePrice(getRegularPotionPrice(k, profile?.xp ?? 0), saleFor(events, 'potions'));
+            return <View key={k} style={styles.buyTile}>
+              <Image source={REWARD_IMAGES[k]} style={{ width: 48, height: 52 }} resizeMode="contain" />
+              <Text style={styles.buyName} numberOfLines={1}>{k === 'gold_potion' ? t('shop.goldPotion') : t('shop.xpPotion')}</Text>
+              <TouchableOpacity accessibilityRole="button" disabled={buyingPotion} onPress={() => void buyPotion(k)} style={[styles.buyPrice, buyingPotion && { opacity: 0.45 }]}>
+                <Image source={require('../../assets/avatars/gold_coin.png')} style={{ width: 16, height: 16 }} resizeMode="contain" />
+                <Text style={styles.buyPriceText}>{price.toLocaleString()}</Text>
+              </TouchableOpacity>
+            </View>;
+          })}
+        </View>
         {!!inventoryError && <TouchableOpacity accessibilityRole="button" onPress={() => { setInventoryError(''); void loadPotions(); }}><Text style={styles.error}>{inventoryError}</Text></TouchableOpacity>}
       </ScrollView></View></View>
     </Modal>
@@ -394,5 +417,15 @@ const styles = StyleSheet.create({
   progressText: { color: '#E7DCEF', fontSize: 12, textAlign: 'center', marginTop: 14, fontWeight: '700' }, progressTrack: { flexDirection: 'row', gap: 5, marginTop: 9 }, progressSegment: { flex: 1, height: 5, borderRadius: 3 }, rules: { color: '#ADA6BD', fontSize: 11, lineHeight: 17, marginTop: 10 },
   primary: { minHeight: 52, justifyContent: 'center', alignItems: 'center', padding: 14, borderRadius: 15, marginTop: 18 }, primaryText: { color: '#24172B', fontSize: 15, fontWeight: '900' }, row: { flexDirection: 'row', alignItems: 'center', gap: 10 }, error: { color: '#FFABAD', fontSize: 13, lineHeight: 19, marginTop: 12 },
   oddsButton: { minHeight: 44, justifyContent: 'center', alignItems: 'center' }, odds: { borderTopWidth: 1, borderTopColor: '#373044', paddingTop: 12 }, oddsTitle: { color: '#EEE5F5', fontSize: 12, fontWeight: '800', marginVertical: 8 }, oddsRow: { flexDirection: 'row', gap: 9, alignItems: 'center', paddingVertical: 7 }, oddsIcon: { width: 28, height: 28 }, oddsQuestion: { width: 28, height: 28, borderRadius: 14, borderWidth: 1, borderColor: '#8D7BB8', alignItems: 'center', justifyContent: 'center', backgroundColor: '#292439' }, oddsQuestionText: { color: '#D7C7FF', fontSize: 18, fontWeight: '800' }, oddsName: { flex: 1, color: '#DCD3E6', fontSize: 12 }, oddsPercent: { fontWeight: '800', fontSize: 13 },
+  // Potions popup
+  potTitle: { fontSize: 22, fontWeight: '900', color: '#FFF6E8' }, potNote: { color: '#BCB6CC', fontSize: 12, lineHeight: 18 },
+  potSection: { color: '#C8B0FF', fontSize: 11, fontWeight: '900', letterSpacing: 1.2, textTransform: 'uppercase', marginTop: 18, marginBottom: 8 },
+  potCard: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#201A32', borderWidth: 1, borderColor: '#3A3050', borderRadius: 14, padding: 10, marginBottom: 8 },
+  potCardActive: { borderColor: '#4ade80', backgroundColor: '#13261C' }, potIcon: { width: 40, height: 46 }, potQty: { color: '#C8B0FF', fontSize: 14 },
+  potEmpty: { color: '#8E87A3', fontSize: 13, textAlign: 'center', paddingVertical: 12 },
+  buyRow: { flexDirection: 'row', gap: 10 }, buyTile: { flex: 1, alignItems: 'center', gap: 6, backgroundColor: '#201A32', borderWidth: 1, borderColor: '#3A3050', borderRadius: 14, padding: 12 },
+  buyName: { color: '#F8F1E6', fontSize: 14, fontWeight: '800' },
+  buyPrice: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, alignSelf: 'stretch', minHeight: 40, borderRadius: 10, borderWidth: 1, borderColor: '#FFD700', backgroundColor: '#2A2410' },
+  buyPriceText: { color: '#FFD700', fontSize: 14, fontWeight: '900' },
   avatarGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, avatarItem: { width: 65, height: 58, alignItems: 'center', justifyContent: 'center', marginBottom: 5 }, avatarIcon: { width: 52, height: 52, tintColor: '#554C68', opacity: 0.78 }, inventoryRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 18 }, inventoryIcon: { width: 50, height: 58 }, activateButton: { backgroundColor: '#C7AFF8', minHeight: 44, minWidth: 60, paddingHorizontal: 10, borderRadius: 10, justifyContent: 'center', alignItems: 'center' }, empty: { alignItems: 'center', paddingVertical: 28 },
 });

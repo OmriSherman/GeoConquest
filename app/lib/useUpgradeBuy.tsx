@@ -24,7 +24,6 @@ export function useUpgradeBuy() {
   const pay = async (cost: number, name: string, icon: ImageSourcePropType, run: () => Promise<void>) => {
     if (busy) return;
     if ((profile?.gold_balance ?? 0) < cost) {
-      playReject();
       showNotEnoughGoldAlert({ itemName: name, itemNode: <Image source={icon} style={{ width: 40, height: 40 }} resizeMode="contain" /> });
       return;
     }
@@ -34,7 +33,9 @@ export function useUpgradeBuy() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       playPurchasedItem();
     } catch (e: any) {
-      showAlert({ title: t('shop.purchaseFailed'), message: e?.message ?? '' });
+      // server says the balance is short (e.g. stale local gold): offer the gold store instead of a dead-end error
+      if (/not enough gold/i.test(e?.message ?? '')) showNotEnoughGoldAlert({ itemName: name, itemNode: <Image source={icon} style={{ width: 40, height: 40 }} resizeMode="contain" /> });
+      else showAlert({ title: t('shop.purchaseFailed'), message: e?.message ?? '' });
     } finally { setBusy(false); }
   };
 
