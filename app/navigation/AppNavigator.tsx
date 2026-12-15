@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import { supabase } from '../lib/supabase';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import Constants from 'expo-constants';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CommonActions, createNavigationContainerRef, NavigationContainer } from '@react-navigation/native';
 import { createStackNavigator } from '@react-navigation/stack';
@@ -262,6 +263,13 @@ export default function AppNavigator() {
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [resetLoading, setResetLoading] = useState(false);
+
+  // Report this build's version once per launch/sign-in, so update adoption is visible server-side.
+  const userId = session?.user?.id;
+  useEffect(() => {
+    if (!userId || needsUsername) return;
+    void supabase.rpc('report_app_version', { p_version: Constants.expoConfig?.version ?? 'unknown', p_platform: Platform.OS }).then(() => {}, () => {});
+  }, [userId, needsUsername]);
 
   const [webRewardTick, setWebRewardTick] = useState(0);
   // Website reward: redeem a code saved from geoconquest://reward once the player is signed in with a profile.
