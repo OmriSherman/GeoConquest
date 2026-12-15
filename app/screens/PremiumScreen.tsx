@@ -137,9 +137,10 @@ export default function PremiumScreen({ navigation }: { navigation?: any }) {
     return 'monthly';
   }
 
-  // Live prices from RevenueCat, fallback to display strings
-  const yearlyPrice = rcPackages.yearly?.product?.priceString ?? '$44.99';
-  const weeklyPrice = rcPackages.weekly?.product?.priceString ?? '$1.49';
+  // Only the store's own localized price is ever shown (Google Play rejects a hardcoded currency that differs
+  // from the reviewer's). Until RevenueCat answers, show a dash.
+  const yearlyPrice = rcPackages.yearly?.product?.priceString ?? '—';
+  const weeklyPrice = rcPackages.weekly?.product?.priceString ?? '—';
 
   const countriesOwned = ownedCountries.length;
   const hookStat =
