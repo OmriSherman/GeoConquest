@@ -11,7 +11,6 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useGame } from '../context/GameContext';
 import { t } from '../lib/i18n';
 import { useAuth } from '../context/AuthContext';
 import { useAlert } from '../context/AlertContext';
@@ -19,20 +18,6 @@ import { TERMS_URL, PRIVACY_URL } from '../lib/storeLinks';
 import { ENTITLEMENT_ID, Purchases, restorePurchases } from '../lib/revenueCat';
 
 const { width: SCREEN_W } = Dimensions.get('window');
-
-// ─── Countdown timer ──────────────────────────────────────────────────────────
-
-function useCountdown(totalSeconds: number) {
-  const [remaining, setRemaining] = useState(totalSeconds);
-  useEffect(() => {
-    const id = setInterval(() => setRemaining(s => Math.max(0, s - 1)), 1000);
-    return () => clearInterval(id);
-  }, []);
-  const h = Math.floor(remaining / 3600);
-  const m = Math.floor((remaining % 3600) / 60);
-  const s = remaining % 60;
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-}
 
 // ─── Data ─────────────────────────────────────────────────────────────────────
 
@@ -57,9 +42,7 @@ function getFeatures() {
 
 function getCompareRows(): Array<{ label: string; free: string | boolean; pro: string | boolean }> {
   return [
-    { label: t('premium.compare1'), free: '1×', pro: '3×' },
     { label: t('premium.dailyChestsPerDay'), free: '1', pro: '2' }, // Conquerors also get the Conqueror mission's chest
-    { label: t('premium.compare2'), free: '1×', pro: '3×' },
     { label: t('premium.compare3'), free: false, pro: true },
     { label: t('premium.compare4'), free: false, pro: true },
     { label: t('premium.compare5'), free: false, pro: true },
@@ -70,27 +53,8 @@ function getCompareRows(): Array<{ label: string; free: string | boolean; pro: s
   ];
 }
 
-const TESTIMONIALS = [
-  {
-    textKey: 'premium.review1',
-    name: 'AtlasHunter_92',
-    stars: 5,
-  },
-  {
-    textKey: 'premium.review2',
-    name: 'MapMaster_Pro',
-    stars: 5,
-  },
-  {
-    textKey: 'premium.review3',
-    name: 'GeoConqueror',
-    stars: 5,
-  },
-];
-
 function getFaqItems() {
   return [
-    { q: t('premium.faq1q'), a: t('premium.faq1a') },
     { q: t('premium.faq2q'), a: t('premium.faq2a') },
     { q: t('premium.faq3q'), a: t('premium.faq3a') },
     { q: t('premium.faq4q'), a: t('premium.faq4a') },
@@ -100,11 +64,9 @@ function getFaqItems() {
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
 export default function PremiumScreen({ navigation }: { navigation?: any }) {
-  const { ownedCountries } = useGame();
   const { profile, purchaseConqueror } = useAuth();
   const { showAlert } = useAlert();
   const insets = useSafeAreaInsets();
-  const countdown = useCountdown(3 * 3600 + 47 * 60 + 22);
 
   const [plan, setPlan] = useState<'yearly' | 'weekly'>('yearly');
   const [openFaq, setOpenFaq] = useState<number | null>(null);
@@ -137,17 +99,10 @@ export default function PremiumScreen({ navigation }: { navigation?: any }) {
     return 'monthly';
   }
 
-  // Live prices from RevenueCat, fallback to display strings
-  const yearlyPrice = rcPackages.yearly?.product?.priceString ?? '$44.99';
-  const weeklyPrice = rcPackages.weekly?.product?.priceString ?? '$1.49';
-
-  const countriesOwned = ownedCountries.length;
-  const hookStat =
-    countriesOwned >= 10
-      ? `You've conquered ${countriesOwned} countries — impressive.`
-      : countriesOwned > 0
-      ? `You've conquered ${countriesOwned} ${countriesOwned === 1 ? 'country' : 'countries'} so far.`
-      : "You're just starting your conquest.";
+  // Only the store's own localized price is ever shown (Google Play rejects a hardcoded currency that differs
+  // from the reviewer's). Until RevenueCat answers, show a dash.
+  const yearlyPrice = rcPackages.yearly?.product?.priceString ?? '—';
+  const weeklyPrice = rcPackages.weekly?.product?.priceString ?? '—';
 
   async function handlePurchase() {
     if (purchasing || profile?.is_conquerer) return;
@@ -238,13 +193,7 @@ export default function PremiumScreen({ navigation }: { navigation?: any }) {
   }
 
   return (
-    <View style={styles.root}>
-      {/* ── Urgency banner ─────────────────────────────────────────────────── */}
-      <View style={[styles.urgencyBar, { paddingTop: insets.top + 6 }]}>
-        <Text style={styles.urgencyText}>{t('premium.urgencyBanner')}</Text>
-        <Text style={styles.urgencyTimer}>{countdown}</Text>
-      </View>
-
+    <View style={[styles.root, { paddingTop: insets.top }]}>
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 110 }]}
@@ -266,12 +215,6 @@ export default function PremiumScreen({ navigation }: { navigation?: any }) {
           />
           <Text style={styles.heroTitle}>{t('premium.heroTitle')}</Text>
           <Text style={styles.heroSub}>{t('premium.heroSub')}</Text>
-          <View style={styles.joinPill}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Image source={require('../../assets/avatars/globe.png')} style={{ width: 16, height: 16 }} resizeMode="contain" />
-              <Text style={styles.joinText}>{t('premium.joinExplorers')}</Text>
-            </View>
-          </View>
           <View style={styles.heroOffer}>
             <Image source={require('../../assets/avatars/mythic_closed.png')} style={styles.heroOfferChest} resizeMode="contain" />
             <View style={styles.heroOfferCopy}>
@@ -281,17 +224,6 @@ export default function PremiumScreen({ navigation }: { navigation?: any }) {
             </View>
             <Ionicons name="sparkles" size={18} color="#f6d365" />
           </View>
-        </View>
-
-        {/* ── Personal hook ──────────────────────────────────────────────── */}
-        <View style={styles.hookCard}>
-          <Text style={styles.hookText}>
-            {hookStat}{' '}
-            <Text style={styles.hookHighlight}>
-              {t('premium.hookHighlight')}
-            </Text>
-            {' '}{t('premium.hookSuffix')}
-          </Text>
         </View>
 
         {/* ── Features ───────────────────────────────────────────────────── */}
@@ -393,22 +325,6 @@ export default function PremiumScreen({ navigation }: { navigation?: any }) {
             </View>
           ))}
         </View>
-
-        {/* ── Testimonials ───────────────────────────────────────────────── */}
-        <Text style={styles.sectionTitle}>{t('premium.sectionTestimonials')}</Text>
-        <View style={styles.starsRow}>
-          <Text style={styles.starsGold}>★★★★★</Text>
-          <Text style={styles.ratingLabel}>  {t('premium.ratingLabel')}</Text>
-        </View>
-        {TESTIMONIALS.map((item, i) => (
-          <View key={i} style={styles.testimonialCard}>
-            <Text style={styles.testimonialQuote}>"{t(item.textKey)}"</Text>
-            <View style={styles.testimonialFooter}>
-              <Text style={styles.testimonialName}>— {item.name}</Text>
-              <Text style={styles.testimonialStars}>{'★'.repeat(item.stars)}</Text>
-            </View>
-          </View>
-        ))}
 
         {/* ── FAQ ────────────────────────────────────────────────────────── */}
         <Text style={styles.sectionTitle}>{t('premium.faq')}</Text>

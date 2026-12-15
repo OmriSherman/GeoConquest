@@ -35,7 +35,7 @@ interface GoldPackage {
   productId: string;
   kind: PackKind;
   amount: number;
-  price: string; // fallback price (used if IAP unavailable)
+  price: string; // USD reference for dev builds only, never shown in production (store prices are localized)
   title: string;
   subtitle: string;
   popular?: boolean;
@@ -291,8 +291,12 @@ export default function GoldShopScreen({ onClose, focus }: { onClose?: () => voi
   async function handlePurchase(pkg: GoldPackage) {
     if (purchasing) return;
 
+    if (!iapReady && !__DEV__) {
+      showAlert({ title: t('goldShop.tempUnavailableTitle'), message: t('goldShop.tempUnavailableBody') });
+      return;
+    }
     if (!iapReady) {
-      // IAP not available — show info
+      // IAP not available (dev build) — show setup info
       showAlert({
         title: t('goldShop.iapTitle'),
         message: t('goldShop.iapUnavailableBody', { store: STORE_CONSOLE_NAME, package: packTitle(pkg), gold: pkg.amount.toLocaleString(), price: pkg.price }),
@@ -369,7 +373,7 @@ export default function GoldShopScreen({ onClose, focus }: { onClose?: () => voi
             {GOLD_PACKAGES.filter(p => p.kind === sec.kind && (!iapReady || storeProducts.length === 0 || p.kind === 'gold' || getStorePrice(p.productId) !== null)).map((pkg) => {
               const owned = pkg.kind === 'maps' && (!!profile?.is_conquerer || unlockedItems.has('upgrade_infinite_maps'));
             const storePrice = getStorePrice(pkg.productId);
-            const displayPrice = storePrice || pkg.price;
+            const displayPrice = storePrice || '—'; // store's localized price only
 
             return (
               <TouchableOpacity
@@ -488,7 +492,7 @@ export default function GoldShopScreen({ onClose, focus }: { onClose?: () => voi
             </View>
             <View style={styles.purchaseSummaryRow}>
               <Text style={styles.purchaseSummaryLabel}>{t('goldShop.price')}</Text>
-              <Text style={styles.purchaseSummaryValue}>{getStorePrice(confirmPkg.productId) || confirmPkg.price}</Text>
+              <Text style={styles.purchaseSummaryValue}>{getStorePrice(confirmPkg.productId) || '—'}</Text>
             </View>
           </View>
           <TouchableOpacity style={styles.overlayBuyBtn} onPress={handleConfirmBuy} activeOpacity={0.85}>
