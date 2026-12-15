@@ -10,6 +10,7 @@ import { supabase } from '../lib/supabase';
 import { DEV_MODE } from '../lib/devMode';
 import { adsPrivacyOptionsRequired, showAdsPrivacyOptions } from '../lib/rewardedAds';
 import { redeemWebReward } from '../lib/webReward';
+import { openStoreListing } from '../lib/storeReview';
 
 let RevenueCatUI: any = null;
 try { RevenueCatUI = require('react-native-purchases-ui').default; } catch {}
@@ -128,6 +129,10 @@ export default function SettingsScreen({ navigation }: any) {
               <Ionicons name="shield-checkmark-outline" size={18} color="#666" />
             </TouchableOpacity>
           )}
+          <TouchableOpacity style={[styles.row, styles.accountRow, styles.accountDivider]} onPress={openStoreListing}>
+            <Text style={styles.label}>{t('settings.rateApp')}</Text>
+            <Ionicons name="star-outline" size={18} color="#FFD700" />
+          </TouchableOpacity>
           <TouchableOpacity style={[styles.row, styles.accountRow]} onPress={handleDeleteAccount}>
             <Text style={[styles.label, { color: '#ff4d4d' }]}>{t('menu.deleteAccount')}</Text>
             <Ionicons name="trash-outline" size={18} color="#ff4d4d" />

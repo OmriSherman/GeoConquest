@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { maybeAskForReview } from '../lib/storeReview';
 import { Animated, Dimensions, Easing, Image, Modal, ScrollView, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 const { width: SCREEN_W, height: SCREEN_H } = Dimensions.get('window');
@@ -436,6 +437,10 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
 
     if (percentage === 100) {
       setTimeout(() => setShowConfetti(true), 350);
+    }
+    // Rating prompt at a happy moment: a strong result (a Nightmare loss is not one). Delayed past the confetti.
+    if (percentage >= 80 && !(quizType === 'nightmare' && percentage < 100)) {
+      setTimeout(() => void maybeAskForReview(), 2500);
     }
 
     incrementQuizCount().then(({ claimed, goldAwarded }) => {
