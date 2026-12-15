@@ -23,4 +23,9 @@ END $$;
 REVOKE ALL ON FUNCTION public.report_app_version(text, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.report_app_version(text, text) TO authenticated;
 
+-- Soft update prompt: builds older than latest_version show a dismissible "Update available" popup (once a day).
+-- Builds older than min_version are blocked outright. Bump latest_version only once that version is live in BOTH stores.
+-- Only builds that include the popup read latest_version; older builds react to min_version only.
+INSERT INTO public.app_config(key, value) VALUES ('latest_version', '1.3.0') ON CONFLICT (key) DO NOTHING;
+
 NOTIFY pgrst, 'reload schema';
