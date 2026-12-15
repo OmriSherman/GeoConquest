@@ -15,13 +15,17 @@
       "distribution": "internal",
       "env": {
         "EXPO_PUBLIC_ADMOB_FORCE_TEST_IDS": "1",
-        "NPM_CONFIG_LEGACY_PEER_DEPS": "true"
+        "NPM_CONFIG_LEGACY_PEER_DEPS": "true",
+        "EXPO_PUBLIC_SUPABASE_URL": "https://ouuotimrozifispzclxl.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im91dW90aW1yb3ppZmlzcHpjbHhsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIyMDQxNDgsImV4cCI6MjA5Nzc4MDE0OH0.A0vzydTwp55xRDsTYn6bEgFtegyGFnZYU12MFtzq-Hw"
       }
     },
     "production": {
       "autoIncrement": true,
       "env": {
-        "NPM_CONFIG_LEGACY_PEER_DEPS": "true"
+        "NPM_CONFIG_LEGACY_PEER_DEPS": "true",
+        "EXPO_PUBLIC_SUPABASE_URL": "https://ouuotimrozifispzclxl.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im91dW90aW1yb3ppZmlzcHpjbHhsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIyMDQxNDgsImV4cCI6MjA5Nzc4MDE0OH0.A0vzydTwp55xRDsTYn6bEgFtegyGFnZYU12MFtzq-Hw"
       }
     }
   },

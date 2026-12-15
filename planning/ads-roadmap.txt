@@ -32,6 +32,8 @@ STILL TO DO (owner: you)
 4. Native build needed for app.json / plugin changes (consent, ATT text, SKAdNetwork, mediation adapters).
 
 MEDIATION - PICK UP AFTER RELEASE
+- 1.3.0 shipped WITHOUT mediation: "./plugins/withAdMediation" was removed from app.json plugins. Add it back
+  (after "./plugins/withAdIdPermission") when starting this work.
 - The plugin was NOT verified with a native build yet. First: EAS dev build for Android + iOS, check that the
   gradle deps and pods resolve, then watch a test ad. If a build breaks, remove "./plugins/withAdMediation"
   from app.json to unblock and fix the pins.
