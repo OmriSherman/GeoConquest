@@ -22,6 +22,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useEvents } from '../lib/events';
 import { useAuth } from '../context/AuthContext';
 import { runQuizTabGuard } from '../lib/quizTabGuard';
+import { PENDING_WEB_REWARD_KEY, redeemPendingWebReward, webRewardCodeFromUrl } from '../lib/webReward';
 import {
   RootStackParamList,
   AuthStackParamList,
@@ -254,7 +255,7 @@ function MainNavigator() {
 
 
 export default function AppNavigator() {
-  const { session, loading, needsUsername } = useAuth();
+  const { session, loading, needsUsername, refreshProfile } = useAuth();
   const { questToast, questHighlightId, clearQuestToast } = useGame();
 
   const [showResetModal, setShowResetModal] = useState(false);
@@ -262,8 +263,25 @@ export default function AppNavigator() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [resetLoading, setResetLoading] = useState(false);
 
+  const [webRewardTick, setWebRewardTick] = useState(0);
+  // Website reward: redeem a code saved from geoconquest://reward once the player is signed in with a profile.
+  useEffect(() => {
+    if (!session || needsUsername) return;
+    void redeemPendingWebReward().then(res => {
+      if (!res) return;
+      if (res.ok) void refreshProfile();
+      Alert.alert(res.title, res.message);
+    });
+  }, [session, needsUsername, webRewardTick]);
+
   useEffect(() => {
     async function handleUrl(url: string) {
+      const rewardCode = webRewardCodeFromUrl(url);
+      if (rewardCode) {
+        await AsyncStorage.setItem(PENDING_WEB_REWARD_KEY, rewardCode);
+        setWebRewardTick(n => n + 1);
+        return;
+      }
       if (url.includes('reset-password')) {
         // The reset link must become a real session before updateUser can work
         // (detectSessionInUrl is off), so only open the modal once it has.
