@@ -8,7 +8,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 const ENTITLEMENT = 'Conqueror';
 const MAPS_PRODUCT = 'unlimited_maps'; // store product id of the Unlimited Maps purchase (see iap_products)
 // Only these store products are Conqueror. A product attached to the Conqueror entitlement by mistake in RevenueCat
-// (it happened with mythic_chest_1) must not grant it: conq_monthly, geoconquest_conqueror_*, conqueror_yearly, membership_lifetime.
+// must not grant it: conq_monthly, geoconquest_conqueror_*, conqueror_yearly, membership_lifetime.
 const CONQUEROR_PRODUCT = /conq|membership_lifetime/i;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Events after which the user HAS access (until expiration_at_ms, if there is one).

@@ -8,7 +8,7 @@ const API_KEY = Platform.select({
 })!;
 export const ENTITLEMENT_ID = 'Conqueror';
 // Only these store products are Conqueror (same list as the revenuecat-webhook function). A product attached to the
-// entitlement by mistake in RevenueCat (mythic_chest_1 once was) must not make anyone a Conqueror.
+// entitlement by mistake in RevenueCat must not make anyone a Conqueror.
 export const CONQUEROR_PRODUCT = /conq|membership_lifetime/i;
 
 let initialized = false;
