@@ -78,19 +78,30 @@ export default function PremiumScreen({ navigation }: { navigation?: any }) {
     weekly: null,
   });
 
-  useEffect(() => {
-    (async () => {
-      try {
-        const offerings = await Purchases.getOfferings();
-        const pkgs = offerings.current?.availablePackages ?? [];
-        const id = (p: any) => String(p.product?.identifier ?? '').toLowerCase();
-        const yearly = pkgs.find((p: any) => p.packageType === 'ANNUAL' || /year|annual/.test(id(p)));
-        const weekly = pkgs.find((p: any) => p.packageType === 'WEEKLY' || /week/.test(id(p)));
-        setRcPackages({ yearly: yearly ?? null, weekly: weekly ?? null });
-      } catch (err) {
-        console.warn('[RevenueCat] Failed to fetch offerings:', err);
+  // Loads the yearly/weekly packages. Looks in the current offering first, then in every offering, so a
+  // missing "current" offering in RevenueCat doesn't leave the paywall empty. Returns what it found.
+  async function loadPackages(): Promise<{ yearly: any | null; weekly: any | null }> {
+    try {
+      const offerings = await Purchases.getOfferings();
+      const current = offerings.current?.availablePackages ?? [];
+      const all = Object.values(offerings.all ?? {}).flatMap((o: any) => o?.availablePackages ?? []);
+      const id = (p: any) => String(p.product?.identifier ?? '').toLowerCase();
+      const pick = (type: string, re: RegExp) =>
+        [...current, ...all].find((p: any) => p.packageType === type || re.test(id(p))) ?? null;
+      const found = { yearly: pick('ANNUAL', /year|annual/), weekly: pick('WEEKLY', /week/) };
+      if (!found.yearly && !found.weekly) {
+        console.warn('[RevenueCat] No Conqueror packages in offerings', Object.keys(offerings.all ?? {}));
       }
-    })();
+      setRcPackages(found);
+      return found;
+    } catch (err) {
+      console.warn('[RevenueCat] Failed to fetch offerings:', err);
+      return { yearly: null, weekly: null };
+    }
+  }
+
+  useEffect(() => {
+    loadPackages();
   }, []);
 
   function planFromProductId(productId: string): 'unlimited' | 'monthly' {
@@ -107,7 +118,14 @@ export default function PremiumScreen({ navigation }: { navigation?: any }) {
   async function handlePurchase() {
     if (purchasing || profile?.is_conquerer) return;
 
-    const pkg = plan === 'yearly' ? rcPackages.yearly : rcPackages.weekly;
+    let pkg = plan === 'yearly' ? rcPackages.yearly : rcPackages.weekly;
+    if (!pkg) {
+      // The first fetch may have failed (offline, store not ready yet): try once more before giving up.
+      setPurchasing(true);
+      const fresh = await loadPackages();
+      setPurchasing(false);
+      pkg = plan === 'yearly' ? fresh.yearly : fresh.weekly;
+    }
     if (!pkg) {
       showAlert({
         title: t('premium.plansLoading'),
