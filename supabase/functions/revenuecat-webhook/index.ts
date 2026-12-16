@@ -7,6 +7,9 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const ENTITLEMENT = 'Conqueror';
 const MAPS_PRODUCT = 'unlimited_maps'; // store product id of the Unlimited Maps purchase (see iap_products)
+// Only these store products are Conqueror. A product attached to the Conqueror entitlement by mistake in RevenueCat
+// (it happened with mythic_chest_1) must not grant it: conq_monthly, geoconquest_conqueror_*, conqueror_yearly, membership_lifetime.
+const CONQUEROR_PRODUCT = /conq|membership_lifetime/i;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Events after which the user HAS access (until expiration_at_ms, if there is one).
 const GRANTING = new Set(['INITIAL_PURCHASE', 'RENEWAL', 'NON_RENEWING_PURCHASE', 'PRODUCT_CHANGE', 'UNCANCELLATION', 'SUBSCRIPTION_EXTENDED', 'TEMPORARY_ENTITLEMENT_GRANT']);
@@ -48,6 +51,7 @@ Deno.serve(async (req) => {
   const entitlements: string[] = ev.entitlement_ids ?? (ev.entitlement_id ? [ev.entitlement_id] : []);
   // an event with NO entitlement (e.g. a gold pack bought via react-native-iap) must never grant Conqueror
   if (!entitlements.includes(ENTITLEMENT)) return new Response('ignored: other entitlement');
+  if (!CONQUEROR_PRODUCT.test(String(ev.product_id ?? ''))) return new Response('ignored: not a Conqueror product');
   if (!userId) return new Response('ignored: no supabase user id'); // anonymous RevenueCat id
 
   if (isRefund) {

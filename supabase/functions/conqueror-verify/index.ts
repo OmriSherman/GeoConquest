@@ -7,6 +7,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const ENTITLEMENT = 'Conqueror';
+const CONQUEROR_PRODUCT = /conq|membership_lifetime/i; // same list as revenuecat-webhook
 const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
@@ -35,7 +36,8 @@ Deno.serve(async (req) => {
   }
 
   const ent = body?.subscriber?.entitlements?.[ENTITLEMENT];
-  const active = !!ent && (ent.expires_date == null || Date.parse(ent.expires_date) > Date.now());
+  const active = !!ent && CONQUEROR_PRODUCT.test(String(ent.product_identifier ?? '')) &&
+    (ent.expires_date == null || Date.parse(ent.expires_date) > Date.now());
   if (active) return json({ active: true });
 
   // Gone from RevenueCat. A lifetime purchase cannot expire, so for it "gone" means refunded.
