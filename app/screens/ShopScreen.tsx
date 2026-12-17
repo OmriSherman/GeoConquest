@@ -287,19 +287,15 @@ export default function ShopScreen() {
 
   // ── Avatar of the Day ──────────────────────────────────────────────────────
 
+  // The regular avatar on today's server sale: the server charges exactly this sale price.
   const featuredAvatar = useMemo(() => {
-    const candidates = AVATAR_CHARACTERS.filter(a =>
-      a.isPremium &&
-      !(a as any).questOnly &&
-      !(a as any).isPremiumSubscription &&
-      (a.price ?? 0) > 0,
-    );
-    if (candidates.length === 0) return null;
-    const dayIndex = Math.floor(Date.now() / 86400000) % candidates.length;
-    const avatar = candidates[dayIndex];
-    const discountedPrice = Math.floor((avatar.price ?? 0) * 0.8);
-    return { ...avatar, discountedPrice };
-  }, []);
+    for (const a of AVATAR_CHARACTERS) {
+      if (!a.isPremium || (a as any).questOnly || (a as any).isPremiumSubscription || !(a.price ?? 0)) continue;
+      const sale = saleFor(events, 'avatars', 'avatar:' + a.emoji);
+      if (sale) return { ...a, discountedPrice: salePrice(a.price ?? 0, sale), pct: sale.discount_pct };
+    }
+    return null;
+  }, [events]);
 
   // ── Tier chain builder ─────────────────────────────────────────────────────
 
@@ -944,7 +940,7 @@ export default function ShopScreen() {
           {subTab === 'buy' && featuredAvatar && !unlockedItems.has(featuredAvatar.emoji) && (
             <TouchableOpacity
               style={styles.featuredAvatarCard}
-              onPress={() => handleItemPress('avatar', featuredAvatar.emoji, featuredAvatar.discountedPrice, featuredAvatar.isPremium, featuredAvatar.label)}
+              onPress={() => handleItemPress('avatar', featuredAvatar.emoji, featuredAvatar.price ?? 0, featuredAvatar.isPremium, featuredAvatar.label)}
               disabled={actionLoading}
               activeOpacity={0.85}
             >
@@ -958,7 +954,7 @@ export default function ShopScreen() {
                 <AvatarDisplay avatarId={featuredAvatar.emoji} size={64} />
                 <View style={styles.featuredAvatarInfo}>
                   <Text style={styles.featuredAvatarName}>{featuredAvatar.label}</Text>
-                  <Text style={styles.featuredAvatarSub}>{t('shop.todayOff')}</Text>
+                  <Text style={styles.featuredAvatarSub}>{t('shop.todayOff', { pct: featuredAvatar.pct })}</Text>
                   <View style={styles.featuredPriceRow}>
                     <Text style={styles.featuredOldPrice}>{(featuredAvatar.price ?? 0).toLocaleString()}</Text>
                     <View style={styles.goldRow}>
