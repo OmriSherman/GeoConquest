@@ -36,7 +36,9 @@ async function main() {
     .composite([
       {
         input: await sharp(trimmedSource)
-          .resize(820, 820, { fit: 'contain', position: 'center' })
+          // 624/1024 = Android's 66dp safe zone of the 108dp adaptive canvas: bigger art gets cropped and
+          // looks zoomed on the phone. app.json adaptiveIcon.backgroundColor #091631 matches the art's edge.
+          .resize(624, 624, { fit: 'contain', position: 'center' })
           .png()
           .toBuffer(),
         gravity: 'center',
