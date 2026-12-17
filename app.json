@@ -26,7 +26,8 @@
         ]
       },
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "CFBundleLocalizations": ["en", "es", "fr", "hi", "zh-Hans", "he", "ar"]
       }
     },
     "android": {
