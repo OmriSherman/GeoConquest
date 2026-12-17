@@ -46,6 +46,20 @@ for (const [num, test] of Object.entries(regions)) {
 // 3) Svalbard (SJ) is cropped from Norway's 10m outline: the polygons north of 73N.
 const norway = f10.find((f) => f.properties.name === 'Norway').geometry.coordinates;
 put('744', { type: 'MultiPolygon', coordinates: norway.filter((p) => p[0][0][1] > 73) });
+// 3b) Territories the 50m map lacks and the 10m map keeps inside a parent's outline: crop them by location.
+// properties.name lets the world map (lib/mapData.ts) add them, since they have no 50m feature at all.
+const crops = {
+  '772': ['Tokelau', 'New Zealand', (x, y) => x < -170 && y > -10],
+  '074': ['Bouvet Island', 'Norway', (x, y) => y < -50],
+  '535': ['Caribbean Netherlands', 'Netherlands', (x, y) => x < -60],
+  '162': ['Christmas Island', 'Indian Ocean Ter.', (x) => x > 105],
+  '166': ['Cocos (Keeling) Islands', 'Indian Ocean Ter.', (x) => x < 100],
+};
+for (const [num, [name, parent, test]] of Object.entries(crops)) {
+  const g = f10.find((f) => f.properties.name === parent).geometry;
+  put(num, { type: 'MultiPolygon', coordinates: (g.type === 'Polygon' ? [g.coordinates] : g.coordinates).filter((p) => test(p[0][0][0], p[0][0][1])) }, 10000);
+  if (out[num]) out[num].properties = { name };
+}
 // 4) 50m outlines with inverted winding (e.g. Vatican) would fill the whole view: re-wind them.
 for (const f of f50) {
   const id = String(f.id);
