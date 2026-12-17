@@ -1,9 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { DcStatus, fetchDcStatus } from '../lib/dailyChallenge';
-import { t, useLocale, rtlFlip } from '../lib/i18n';
+import { t, useLocale } from '../lib/i18n';
 
 /** Home-screen entry to the Daily Challenge. Shown (glowing) only while today's challenge is open. */
 export default function DailyChallengeCard() {
@@ -45,7 +44,6 @@ export default function DailyChallengeCard() {
           <Animated.Image source={require('../../assets/avatars/star2.png')} style={[styles.icon, open && { transform: [{ scale: starScale }, { rotate: starTilt }] }]} resizeMode="contain" />
         </View>
         <Text style={styles.title} numberOfLines={2}>{open ? t('dailyChallenge.available') : locked ? t('dailyChallenge.lockedCard') : t('dailyChallenge.title') + ' · ' + t('dailyChallenge.doneToday')}</Text>
-        <Ionicons name="chevron-forward" size={22} color={open ? '#FFD700' : '#5b6088'} style={rtlFlip()} />
       </View>
     </TouchableOpacity>
   );

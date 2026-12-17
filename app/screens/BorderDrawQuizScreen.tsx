@@ -695,7 +695,7 @@ export default function BorderDrawQuizScreen({ navigation }: Props) {
         ) : (
           <TouchableOpacity style={styles.nextBtn} onPress={() => stamps.afterStamp(handleNext, true)}>
             <Text style={styles.nextBtnText}>
-              {qIndex + 1 >= ROUND_COUNT ? t('drawQuiz.seeResults') : t('drawQuiz.next').replace(/\s*[→←]\s*/g, '')}
+              {qIndex + 1 >= ROUND_COUNT ? t('drawQuiz.seeResults') : t('drawQuiz.next')}
             </Text>
           </TouchableOpacity>
         )}

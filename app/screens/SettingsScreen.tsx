@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { t, rtlFlip } from '../lib/i18n';
+import { t } from '../lib/i18n';
 import { getSoundSettings, setSoundSettings, playQuestComplete } from '../lib/audio';
 import { useAuth } from '../context/AuthContext';
 import { useAlert } from '../context/AlertContext';
@@ -68,7 +68,7 @@ export default function SettingsScreen({ navigation }: any) {
     <SafeAreaView style={styles.safe}>
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={12}>
-          <Ionicons name="chevron-back" size={26} color="#FFD700" style={rtlFlip()} />
+          <Ionicons name="close" size={26} color="#FFD700" />
         </TouchableOpacity>
         <Text style={styles.title}>{t('settings.title')}</Text>
         <View style={{ width: 26 }} />
@@ -120,7 +120,6 @@ export default function SettingsScreen({ navigation }: any) {
           {!!profile?.is_conquerer && (
             <TouchableOpacity style={[styles.row, styles.accountRow, styles.accountDivider]} onPress={() => (DEV_MODE ? navigation.navigate('Premium') : RevenueCatUI?.presentCustomerCenter?.())}>
               <Text style={[styles.label, { color: '#b57edc' }]}>{t('home.manageSubscription')}</Text>
-              <Ionicons name="chevron-forward" size={18} color="#666" style={rtlFlip()} />
             </TouchableOpacity>
           )}
           {adPrivacy && (

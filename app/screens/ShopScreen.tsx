@@ -32,7 +32,7 @@ import { ACHIEVEMENTS_DATA } from '../lib/achievementsData';
 import { CARD_PALETTES, resolveCardState } from '../lib/cardStates';
 import { useToast } from '../context/ToastContext';
 import { useAlert } from '../context/AlertContext';
-import { t, rtlFlip, fwdChevron } from '../lib/i18n';
+import { t } from '../lib/i18n';
 import { cfg, useGameConfig } from '../lib/gameConfig';
 import { getDisplayFlagEmoji } from '../lib/flagDisplay';
 import { GemShop } from '../components/GemShop';
@@ -74,7 +74,6 @@ function MythicChestPromoCard({ onPress }: { onPress: () => void }) {
         <Text style={styles.mythicChestTitle}>{t('store.mythicTitle')}</Text>
         <Text style={styles.mythicChestSubtitle}>{t('shop.mythicChestSubtitle')}</Text>
       </View>
-      <Text style={styles.mythicChestArrow}>{fwdChevron()}</Text>
     </TouchableOpacity>
   );
 }
@@ -1111,7 +1110,7 @@ export default function ShopScreen() {
                                     )}
                                   </TouchableOpacity>
                                   {i < chain.length - 1 && (
-                                    <Ionicons name="arrow-forward" size={18} color="#FFD700" style={[{ alignSelf: 'center', marginHorizontal: 2 }, rtlFlip()]} />
+                                    <View style={{ width: 8 }} />
                                   )}
                                 </React.Fragment>
                               );
@@ -1824,7 +1823,6 @@ const styles = StyleSheet.create({
   mythicChestEyebrow: { color: '#d8a8ff', fontSize: 9, fontWeight: '900', letterSpacing: 1.1 },
   mythicChestTitle: { color: '#fff', fontSize: 15, fontWeight: '900', marginTop: 1 },
   mythicChestSubtitle: { color: '#a89bb9', fontSize: 11, marginTop: 2 },
-  mythicChestArrow: { color: '#d8a8ff', fontSize: 28, fontWeight: '300', paddingLeft: 6 },
   featuredAvatarBadge: {
     position: 'absolute',
     top: 0,

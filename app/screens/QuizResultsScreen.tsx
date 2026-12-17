@@ -40,7 +40,7 @@ import { isMissingRpc } from '../lib/gameConfig';
 import { MAX_BOOST_ADS_PER_DAY, getBoostAdsUsed, addBoostAdUsed } from '../lib/boostAds';
 import { supabase } from '../lib/supabase';
 import { STORE_NAME, STORE_URL } from '../lib/storeLinks';
-import { t, fwdArrow } from '../lib/i18n';
+import { t } from '../lib/i18n';
 import { DEV_MODE } from '../lib/devMode';
 import { consumePotionPreview, PotionEffect } from '../lib/potionPreview';
 import { REWARD_IMAGES } from '../lib/dailyChest';
@@ -915,7 +915,7 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
                   <>
                     <Text style={[styles.rowValue, styles.rowValueHighlight]}>{displayGoldTotal.toLocaleString()}</Text>
                     <Image source={require('../../assets/avatars/gold_coin.png')} style={{ width: 16, height: 16 }} resizeMode="contain" />
-                    <Text style={styles.rowValueSmall}>{fwdArrow()}</Text>
+                    <Text style={styles.rowValueSmall}>·</Text>
                     <Text style={[styles.rowValue, styles.rowValueNegative]}>
                       {displayGoldGain.toLocaleString()}
                     </Text>
@@ -925,7 +925,7 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
                     <Text style={[styles.rowValue, displayGoldGain >= 0 ? styles.rowValueHighlight : styles.rowValueNegative]}>
                       {displayGoldGain > 0 ? `+${displayGoldGain.toLocaleString()}` : displayGoldGain.toLocaleString()}
                     </Text>
-                    <Text style={styles.rowValueSmall}>{fwdArrow()}</Text>
+                    <Text style={styles.rowValueSmall}>·</Text>
                     <Text style={[styles.rowValue, styles.rowValueHighlight]}>{displayGoldTotal.toLocaleString()}</Text>
                     <Image source={require('../../assets/avatars/gold_coin.png')} style={{ width: 16, height: 16 }} resizeMode="contain" />
                   </>
