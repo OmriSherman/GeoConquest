@@ -63,7 +63,8 @@ function getMapIndex() {
     const id = String(f.rawFeature.id);
     const cca2 = NUM_TO_A2[id] ?? NUM_TO_A2[id.padStart(3, '0')];
     const c = f.focusCentroid as Pt;
-    if (cca2 && f.d && Number.isFinite(c[0]) && Number.isFinite(c[1])) {
+    // First feature wins: the atlas has a second '036' (Ashmore and Cartier Is.) after Australia, which used to replace it.
+    if (cca2 && !out[cca2] && f.d && Number.isFinite(c[0]) && Number.isFinite(c[1])) {
       out[cca2] = { d: f.d, c, b: f.bounds, fb: f.focusBounds };
     }
   }
