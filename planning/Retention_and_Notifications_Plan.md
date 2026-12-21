@@ -1,6 +1,6 @@
 # GeoConquest – Retention & Notifications Plan
 
-Last updated: 2026-12-20 · App version at time of writing: 1.3.3
+Last updated: 2026-12-21 · App version at time of writing: 1.3.3
 
 ---
 
@@ -38,6 +38,7 @@ Caveats
 |---|---|---|---|
 | 1 | Sign-up before any play, then 4 onboarding steps, then the home screen. The player has used up their patience before the first question. | `AppNavigator.tsx` (Auth → ChooseUsername → Main), `OnboardingScreen.tsx` | 1 |
 | 2 | The home screen is crowded for a new player: maps, gold, tickets, XP, quests, chests, shop, locks, ads. No single obvious "Play" button. | `QuizMenuScreen.tsx` | 1 |
+| 2b | **The Daily Challenge is the first thing a new player sees** (top of the Passport home tab), and it is very hard even for experienced players. A new player's first experience is "I can't do this." | `PassportScreen.tsx` → `DailyChallengeCard` | 1 |
 | 3 | The first quiz is a plain 10-question random flag quiz. It can feel like a test you fail, and 10 questions is long for a first try. | `FlagQuizScreen.tsx`, `effectiveMaxTurns` | 1 |
 | 4 | No reason to return, and nothing tells the player there is one. | – | 2 |
 | 5 | No notifications at all (removed on Dec 8). | commit `f9469f9` | 2 |
@@ -94,11 +95,52 @@ Confetti, gold + XP, "Level 2!", then:
 - Hide the shop button, gems/tickets counters and locked modes. Reveal them with a small "New!" unlock moment at level 3.
 - Keep Daily Quests visible: they are the "come back tomorrow" hook.
 
+**1.4b A short walkthrough on the home screen.**
+After the first results screen, the first visit to the home screen shows 3 short tips, one at a time, each pointing at one thing:
+1. "Tap here to play" (the Play card)
+2. "Finish quests for chests" (Daily Quests)
+3. "Every country you get right fills your map" (the world map)
+
+Skip button on every tip. Shown once, stored in AsyncStorage.
+
+**Unlock schedule: what a new player sees, and when**
+
+Everything not listed stays hidden until its level, then appears with a short "New: …!" moment.
+
+| When | Appears |
+|---|---|
+| Sign-up | Guided first quiz → Flags + Shapes, Daily Quests, the world map |
+| Level 2 | Gold counter, avatar/flag crates |
+| Level 3 | Shop, Capitals, Leaderboard |
+| Level 5 **or** 7 days after sign-up | **Daily Challenge** (see 1.7) |
+| Level 5+ | Gems/tickets, Millionaire, the rest by their existing unlock levels |
+
 **1.5 No energy wall in the first 24 hours.**
 Maps aren't spent for the first 24 hours after sign-up, or for the first 10 quizzes. Server side: `deduct_map` returns OK without spending when `profiles.created_at > now() - interval '24 hours'`.
 
 **1.6 Quitting mid-quiz.**
 In `QuitConfirmModal`, show "You're 3 away from finishing – keep going?" with the gold they'd lose. Log `quiz_quit` with the question index.
+
+**1.7 Hide the Daily Challenge from new players.**
+
+Problem: the Daily Challenge card is at the top of the Passport home tab. It's the first thing a new player sees, and it's hard even for experienced players.
+
+Rule: hide the card until the player is **level 5 or 7 days after sign-up, whichever comes first**.
+- Why not level 10: level 10 takes about 3,200 XP, roughly 80 flag quizzes. Almost nobody would ever see it.
+- Level 5 is about 800 XP (roughly 20 quizzes). Together with "7 days", a player who sticks around finds it in their first week, and nobody meets it on day 1.
+- Put both numbers in `game_config` (`dc.unlock_level`, `dc.unlock_days`) so they can be changed from the dashboard without a release.
+
+Code:
+- `PassportScreen.tsx`: render `<DailyChallengeCard />` only when unlocked (`getLevelInfo(profile.xp).level >= dc.unlock_level` or `profile.created_at` is at least `dc.unlock_days` days ago).
+- Check other entry points into the `DailyChallenge` screen (deep links, notifications, the events banner) and apply the same check.
+- Server: the Daily Challenge RPCs refuse players who aren't unlocked yet, so an old app version or a deep link can't bypass it.
+- Daily Quests: nothing to do. Daily Challenge quests were already removed in `20261020000000_daily_quests_retention.sql`.
+
+When it unlocks:
+- A one-time "New: Daily Challenge unlocked!" card that says plainly it's the hardest mode: "3 tough questions every day. Can you get all 3?"
+- The first time, give a generous hint or an extra try, so the first go isn't a wall.
+
+Optional, later: consider making the challenge easier overall (an easy first question, then medium, then hard), or show "Only 12% got all 3 today" so a miss doesn't feel personal.
 
 ### Phase 2 – Bring them back (fixes the 10%) · ~1 week
 
@@ -123,8 +165,8 @@ In `QuitConfirmModal`, show "You're 3 away from finishing – keep going?" with 
 
 | Week | Work |
 |---|---|
-| 1 | Phase 0 (measure) + Phase 1.1–1.3 |
-| 2 | Phase 1.4–1.6 + release 1.4.0 → watch the numbers for a week |
+| 1 | Phase 0 (measure) + Phase 1.1–1.3 + **1.7 (hide the Daily Challenge: small change, big effect)** |
+| 2 | Phase 1.4, 1.4b, 1.5, 1.6 + release 1.4.0 → watch the numbers for a week |
 | 3 | Phase 2 (local notifications + daily loop) → release 1.5.0 |
 | 4+ | Phase 3 if needed; Stage 2 push when there are enough daily players |
 
