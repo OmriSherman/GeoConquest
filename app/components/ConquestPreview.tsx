@@ -1,79 +1,489 @@
-import React, {useEffect,useRef,useState} from 'react';
-import {Animated,AppState,Easing,Image,StyleSheet,Text,TouchableOpacity,View,useWindowDimensions} from 'react-native';
-import {useIsFocused} from '@react-navigation/native';
-import {getLocale,t} from '../lib/i18n';
-import {starterCopy} from '../lib/starterCopy';
-import {cca2ToFlagEmoji,Country} from '../types';
-import {track} from '../lib/retention';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Animated,
+  AppState,
+  Easing,
+  Image,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+  useWindowDimensions,
+} from 'react-native';
+import { useIsFocused } from '@react-navigation/native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import * as Haptics from 'expo-haptics';
+import { getLocale, t } from '../lib/i18n';
+import { starterCopy } from '../lib/starterCopy';
+import { Country, cca2ToFlagEmoji } from '../types';
+import { track } from '../lib/retention';
+import { playSuccess, playGoldGain, playChestRumble } from '../lib/audio';
+import ConquestMap, { CAPTURE_MS } from './ConquestMap';
+import TopFallConfetti from './TopFallConfetti';
 
 const words = {
- en:['Grow your empire','Win gold in quizzes and spend it on new countries.','Open daily chests','Complete the Medium mission to unlock your chest.','Join weekly challenges','See how you rank against other players.','Continue your conquest','Sign up to keep {country} and earn a free chest tomorrow.','See what’s next'],
- es:['Amplía tu imperio','Gana oro en concursos y compra nuevos países.','Abre cofres diarios','Completa la misión media para abrir tu cofre.','Compite cada semana','Compara tu posición con otros jugadores.','Continúa tu conquista','Regístrate para conservar {country} y recibir un cofre gratis mañana.','Ver qué sigue'],
- fr:['Agrandis ton empire','Gagne de l’or aux quiz pour acheter des pays.','Ouvre des coffres quotidiens','Termine la mission moyenne pour débloquer ton coffre.','Relève les défis de la semaine','Compare ton classement à celui des autres joueurs.','Poursuis ta conquête','Inscris-toi pour garder ton premier pays ({country}) et recevoir un coffre gratuit demain.','Voir la suite'],
- hi:['अपना साम्राज्य बढ़ाएँ','क्विज़ में सोना जीतें और नए देश खरीदें।','रोज़ चेस्ट खोलें','चेस्ट पाने के लिए मध्यम मिशन पूरा करें।','साप्ताहिक चुनौतियाँ खेलें','दूसरों के मुकाबले अपनी रैंक देखें।','अपनी विजय जारी रखें','{country} को सहेजने और कल मुफ़्त चेस्ट पाने के लिए खाता बनाएँ।','आगे देखें'],
- 'zh-Hans':['扩展帝国','答题赢金币，购买更多国家。','每天开宝箱','完成中等任务即可解锁每日宝箱。','参加每周挑战','看看你在其他玩家中的排名。','继续征服','注册账号，保留{country}，明天还能免费领宝箱。','看看接下来有什么'],
- he:['הרחיבו את האימפריה','צברו זהב בחידונים וקנו מדינות נוספות.','פתחו תיבות בכל יום','השלימו את המשימה הבינונית כדי לפתוח את התיבה היומית.','השתתפו באתגרים שבועיים','גלו מה הדירוג שלכם מול שחקנים אחרים.','המשיכו בכיבוש','הירשמו כדי לשמור על {country} ולקבל מחר תיבה בחינם.','מה מחכה לכם'],
- ar:['وسّع إمبراطوريتك','اربح الذهب في الاختبارات واشترِ دولًا جديدة.','افتح صناديق يومية','أكمل المهمة المتوسطة لفتح صندوقك اليومي.','شارك في التحديات الأسبوعية','قارن ترتيبك باللاعبين الآخرين.','واصل الفتح','سجّل للاحتفاظ بدولة {country} والحصول على صندوق مجاني غدًا.','اكتشف المزيد'],
+  en: [
+    'Conquered!',
+    '{country} is yours.',
+    'Earn gold. Conquer the world.',
+    '10+ quiz modes. Weekly leaderboards.',
+    'A free chest waits tomorrow.',
+    'Save {country} and your free chest.',
+    'I already have an account',
+  ],
+  es: [
+    '¡Conquistado!',
+    '{country} te pertenece.',
+    'Gana oro. Conquista el mundo.',
+    'Más de 10 modos. Clasificaciones semanales.',
+    'Mañana te espera un cofre gratis.',
+    'Guarda tu conquista de {country} y tu cofre gratis.',
+    'Ya tengo una cuenta',
+  ],
+  fr: [
+    'Conquête !',
+    '{country} fait partie de ton empire.',
+    'Gagne de l’or. Conquiers le monde.',
+    'Plus de 10 modes. Classements hebdomadaires.',
+    'Un coffre gratuit t’attend demain.',
+    'Sauvegarde ta conquête ({country}) et ton coffre gratuit.',
+    'J’ai déjà un compte',
+  ],
+  hi: [
+    'विजय!',
+    '{country} अब आपका है।',
+    'सोना जीतें। दुनिया जीतें।',
+    '10+ क्विज़ मोड। साप्ताहिक रैंकिंग।',
+    'कल मुफ़्त चेस्ट आपका इंतज़ार कर रहा है।',
+    '{country} और अपना मुफ़्त चेस्ट सहेजें।',
+    'मेरा खाता पहले से है',
+  ],
+  'zh-Hans': [
+    '征服成功！',
+    '{country}属于你了。',
+    '赚取金币，征服世界。',
+    '10 多种答题模式，每周排行榜。',
+    '明天有免费宝箱等你。',
+    '保存{country}和你的免费宝箱。',
+    '我已有账号',
+  ],
+  he: [
+    'נכבשה!',
+    '{country} בידיים שלכם.',
+    'צברו זהב. כבשו את העולם.',
+    'יותר מ־10 סוגי חידונים. דירוגים שבועיים.',
+    'מחר מחכה לכם תיבה בחינם.',
+    'שמרו על {country} ועל התיבה החינמית שלכם.',
+    'כבר יש לי חשבון',
+  ],
+  ar: [
+    'تم الفتح!',
+    '{country} أصبحت لك.',
+    'اربح الذهب. افتح العالم.',
+    'أكثر من 10 أنماط. ترتيب أسبوعي.',
+    'صندوق مجاني ينتظرك غدًا.',
+    'احفظ {country} وصندوقك المجاني.',
+    'لديّ حساب بالفعل',
+  ],
 };
-export const previewWords=()=>words[getLocale() as keyof typeof words] ?? words.en;
-const art=[require('../../assets/avatars/globe.png'),require('../../assets/avatars/silver_closed.png'),require('../../assets/avatars/trophy.png'),require('../../assets/avatars/castle.png')];
-const colors=['#54d9c3','#8ac5ff','#ffd75d','#ffd75d'];
-export default function ConquestPreview({country,reduced,finished,onFinish,onSignup}:{
- country:Country; reduced:boolean; finished:boolean; onFinish:()=>void; onSignup:()=>void;
-}) {
- const [index,setIndex]=useState(0);
- const step=finished?3:index;
- const focused=useIsFocused();
- const [active,setActive]=useState(AppState.currentState==='active');
- const progress=useRef(new Animated.Value(0)).current;
- const {height}=useWindowDimensions();
- const size=Math.min(230,height*.27);
- const copy=previewWords();
- const finish=useRef(onFinish);
- finish.current=onFinish;
- useEffect(()=>{
-   const sub=AppState.addEventListener('change',s=>setActive(s==='active'));
-   return ()=>sub.remove();
- },[]);
- useEffect(()=>{
-   if(finished) track('auth_prompt');
-   else if(step===0) track('onboarding_step',{step:'conquest_preview'});
- },[step,finished]);
- useEffect(()=>{
-   if(!focused || !active) return;
-   progress.setValue(reduced?1:0);
-   const anim=Animated.timing(progress,{toValue:1,duration:reduced?0:finished?650:3300,easing:Easing.linear,useNativeDriver:true});
-   anim.start();
-   const timer=finished || reduced ? undefined : setTimeout(()=>{
-     if(step===2) finish.current(); else setIndex(step+1);
-   },3300);
-   return ()=>{clearTimeout(timer);anim.stop();};
- },[active,focused,step,reduced,finished,progress]);
- const opacity=progress.interpolate({inputRange:[0,.12,.93,1],outputRange:[0,1,1,finished||reduced?1:0]});
- const zoom=progress.interpolate({inputRange:[0,.16,.3,1],outputRange:[.78,1.04,1,finished?1:1.07]});
- return <View style={s.scene}>
-   <View style={s.steps}>{art.map((_,i)=><View key={i} style={[s.segment,i<=step && {backgroundColor:colors[step]}]}/>)}</View>
-   <Animated.View style={[s.stage,{opacity}]}>
-     <Animated.View style={[s.orbit,{width:size,height:size,borderColor:colors[step]+'66',backgroundColor:colors[step]+'11',transform:[{scale:zoom}]}]}>
-       <Animated.Image source={art[step]} resizeMode="contain" style={{width:'78%',height:'78%',opacity:step===1?progress.interpolate({inputRange:[.35,.48],outputRange:[1,0],extrapolate:'clamp'}):1}}/>
-       {step===0 && [-1,1].map(side=><Animated.Image key={side} source={require('../../assets/avatars/gold_coin.png')} style={{position:'absolute',width:36,height:36,transform:[{translateX:side*size*.4},{translateY:progress.interpolate({inputRange:[0,1],outputRange:[side*42+25,side*42-25]})}]}}/>)}
-       {step===1 && <Animated.Image source={require('../../assets/avatars/silver_open.png')} resizeMode="contain" style={{position:'absolute',width:'78%',height:'78%',opacity:progress.interpolate({inputRange:[.35,.48],outputRange:[0,1],extrapolate:'clamp'})}}/>}
-       {finished && <Text style={s.flag}>{cca2ToFlagEmoji(country.cca2)}</Text>}
-     </Animated.View>
-     <Text accessibilityLiveRegion="polite" style={[s.title,{color:colors[step]}]}>{copy[step*2]}</Text>
-     <Text style={s.detail}>{copy[step*2+1].replace('{country}',country.name)}</Text>
-   </Animated.View>
-   <TouchableOpacity accessibilityRole="button" style={[s.button,finished && s.primary]} onPress={finished?onSignup:()=>step===2?onFinish():setIndex(step+1)}>
-     <Text style={[s.label,finished && {color:'#171327'}]}>{finished?t('signup.signUp'):t('onboarding.next')}</Text>
-   </TouchableOpacity>
-   {!finished && <TouchableOpacity accessibilityRole="button" style={s.skip} onPress={onFinish}><Text style={s.skipText}>{starterCopy().skip}</Text></TouchableOpacity>}
- </View>;
+const coin = require('../../assets/avatars/gold_coin.png');
+const chest = require('../../assets/avatars/silver_closed.png');
+const cards = [
+  ['flag', require('../../assets/avatars/flags.png'), '#74c7ff'],
+  ['shape', require('../../assets/avatars/shape.png'), '#6ce4ac'],
+  ['capitals', require('../../assets/avatars/building.png'), '#ffc859'],
+  ['millionaire', require('../../assets/avatars/gold_bag.png'), '#ff9761'],
+  ['gauntlet', require('../../assets/avatars/galaxy.png'), '#bc9bff'],
+] as const;
+function tween(v: Animated.Value, inputRange: number[], outputRange: number[]) {
+  return v.interpolate({ inputRange, outputRange, extrapolate: 'clamp' });
 }
-const s=StyleSheet.create({
- scene:{gap:10},stage:{alignItems:'center',paddingVertical:18,gap:16},orbit:{alignItems:'center',justifyContent:'center',borderRadius:150,borderWidth:1.5},
- steps:{flexDirection:'row',gap:6},segment:{flex:1,height:4,borderRadius:3,backgroundColor:'#303049'},
- flag:{position:'absolute',bottom:-9,fontSize:40},title:{fontSize:26,textAlign:'center',fontWeight:'900',marginTop:8},
- detail:{fontSize:18,color:'#dedff1',lineHeight:25,textAlign:'center',minHeight:76},
- button:{padding:16,borderRadius:16,backgroundColor:'#242640'},primary:{backgroundColor:'#ffd75d'},
- label:{textAlign:'center',fontWeight:'800',fontSize:18,color:'#fff'},skip:{minHeight:44,justifyContent:'center'},skipText:{color:'#b3bed8',textAlign:'center',fontSize:16},
+function Fan({ v, width }: { v: Animated.Value; width: number }) {
+  return (
+    <>
+      <Animated.Image
+        source={require('../../assets/avatars/crown.png')}
+        style={{
+          width: 135,
+          height: 135,
+          top: 0,
+          position: 'absolute',
+          transform: [{ scale: tween(v, [0, 0.22, 1], [0.4, 1, 1.06]) }],
+        }}
+        resizeMode="contain"
+      />
+      {cards.map(([mode, icon, color], i) => {
+        const a = 0.05 + i * 0.065;
+        const dx = (i - 2) * width * 0.169;
+        return (
+          <Animated.View
+            key={mode}
+            style={[
+              s.card,
+              {
+                width: width * 0.235,
+                borderColor: color,
+                opacity: tween(v, [a, a + 0.09], [0, 1]),
+                transform: [
+                  { translateX: tween(v, [a, a + 0.2, a + 0.28], [0, dx * 1.06, dx]) },
+                  { translateY: tween(v, [a, a + 0.25], [85, 22 + Math.abs(i - 2) * 13]) },
+                  {
+                    rotate: v.interpolate({
+                      inputRange: [a, a + 0.24],
+                      outputRange: ['0deg', (i - 2) * 10 + 'deg'],
+                      extrapolate: 'clamp',
+                    }),
+                  },
+                ],
+              },
+            ]}
+          >
+            <Image source={icon} style={{ width: '70%', height: 62 }} resizeMode="contain" />
+            <Text numberOfLines={2} adjustsFontSizeToFit style={[s.cardLabel, { color }]}>
+              {t('quiz.' + mode)}
+            </Text>
+          </Animated.View>
+        );
+      })}
+    </>
+  );
+}
+function Coins({
+  v,
+  width,
+  count,
+  country,
+  height,
+}: {
+  v: Animated.Value;
+  width: number;
+  height: number;
+  count: number;
+  country: Country;
+}) {
+  const x = width * 0.3;
+  return (
+    <>
+      <View style={[s.pill, { transform: [{ translateX: x }], top: 10 }]}>
+        <Image source={coin} style={s.coin} />
+        <Text style={s.number}>{count}</Text>
+      </View>
+      <Animated.View
+        style={[
+          s.pill,
+          {
+            bottom: 12,
+            borderColor: '#59efbb',
+            transform: [{ scale: tween(v, [0, 0.12, 0.2], [0.6, 1.1, 1]) }],
+          },
+        ]}
+      >
+        <Text style={{ color: '#59efbb', fontWeight: '900', fontSize: 17 }}>
+          ✓ {cca2ToFlagEmoji(country.cca2)} {country.name} +10
+        </Text>
+      </Animated.View>
+      {[0, 1, 2, 3, 4].map((i) => {
+        const a = 0.14 + i * 0.07;
+        return (
+          <Animated.Image
+            key={i}
+            source={coin}
+            style={[
+              s.coin,
+              {
+                position: 'absolute',
+                opacity: tween(v, [a, a + 0.03, a + 0.32, a + 0.34], [0, 1, 1, 0]),
+                transform: [
+                  { translateX: tween(v, [a, a + 0.16, a + 0.34], [0, -40 + i * 12, x - 18]) },
+                  { translateY: tween(v, [a, a + 0.18, a + 0.34], [height / 2 - 34, -48, 32 - height / 2]) },
+                  { scale: tween(v, [a, a + 0.16, a + 0.34], [0.5, 1.35, 0.7]) },
+                ],
+              },
+            ]}
+          />
+        );
+      })}
+    </>
+  );
+}
+function Tomorrow({ v }: { v: Animated.Value }) {
+  return (
+    <>
+      <Animated.Image
+        source={chest}
+        resizeMode="contain"
+        style={{
+          width: 185,
+          height: 175,
+          transform: [
+            {
+              rotate: v.interpolate({
+                inputRange: [0, 0.1, 0.16, 0.22, 0.28, 0.34, 0.4, 0.46, 0.52, 0.58, 1],
+                outputRange: [
+                  '0deg',
+                  '0deg',
+                  '-6deg',
+                  '6deg',
+                  '-8deg',
+                  '8deg',
+                  '-6deg',
+                  '6deg',
+                  '-4deg',
+                  '0deg',
+                  '0deg',
+                ],
+              }),
+            },
+            { scale: tween(v, [0, 0.5, 0.6, 1], [0.92, 1, 1.12, 1]) },
+          ],
+        }}
+      />
+      <View style={s.week}>
+        {[1, 2, 3, 4, 5, 6, 7].map((n) => (
+          <View style={s.day} key={n}>
+            <Text style={{ textAlign: 'center', fontWeight: '900', color: n <= 2 ? '#ffdb68' : '#939ab9' }}>
+              {n === 1 ? '✓' : n}
+            </Text>
+            <View style={s.rail}>
+              {n <= 2 && (
+                <Animated.View
+                  style={[
+                    s.gold,
+                    { transform: [{ translateX: n === 1 ? 0 : tween(v, [0.24, 0.75], [-60, 0]) }] },
+                  ]}
+                />
+              )}
+            </View>
+          </View>
+        ))}
+      </View>
+    </>
+  );
+}
+
+export default function ConquestPreview({
+  country,
+  reduced,
+  finished,
+  onFinish,
+  onSignup,
+  onLogin,
+}: {
+  country: Country;
+  reduced: boolean;
+  finished: boolean;
+  onFinish: () => void;
+  onSignup: () => void;
+  onLogin: () => void;
+}) {
+  const [index, setIndex] = useState(0);
+  const step = finished ? 4 : index;
+  const focused = useIsFocused();
+  const [active, setActive] = useState(AppState.currentState !== 'background');
+  const [celebrate, setCelebrate] = useState(false);
+  const [count, setCount] = useState(0);
+  const { width, height } = useWindowDimensions();
+  const stageHeight = height < 630 ? 230 : 285;
+  const w = Math.min(460, width - 36);
+  const v = React.useMemo(() => new Animated.Value(reduced ? 1 : 0), [step, reduced]);
+  const copy = words[getLocale() as keyof typeof words] ?? words.en;
+  const finish = useRef(onFinish);
+  finish.current = onFinish;
+  const advance = () => (step === 3 ? finish.current() : setIndex(step + 1));
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => setActive(s === 'active'));
+    return () => sub.remove();
+  }, []);
+  useEffect(() => {
+    if (finished) track('auth_prompt');
+    else if (step === 0) track('onboarding_step', { step: 'conquest_preview' });
+  }, [step, finished]);
+  useEffect(() => {
+    if (!active || !focused || finished) return;
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    const later = (fn: () => void, ms: number) => timers.push(setTimeout(fn, ms));
+    if (step === 0)
+      later(
+        () => {
+          setCelebrate(true);
+          void playSuccess();
+          void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(() => {});
+        },
+        reduced ? 0 : CAPTURE_MS,
+      );
+    if (step === 1) {
+      later(
+        () => {
+          void playGoldGain();
+        },
+        reduced ? 0 : 1400,
+      );
+      for (let i = 1; i <= 5; i++) later(() => setCount(i * 2), reduced ? 0 : 1230 + i * 210);
+    }
+    if (step === 3)
+      later(() => {
+        void playChestRumble();
+      }, 300);
+    if (!reduced) {
+      v.setValue(0);
+      Animated.timing(v, {
+        toValue: 1,
+        duration: 3000,
+        easing: Easing.linear,
+        useNativeDriver: true,
+      }).start();
+    }
+    later(advance, 3000);
+    return () => {
+      timers.forEach(clearTimeout);
+      v.stopAnimation();
+    };
+  }, [step, focused, active, finished, v, reduced]);
+  const stage = (
+    <View style={[s.stage, { width: w, height: stageHeight }]}>
+      {(step < 2 || finished) && (
+        <View style={{ width: '100%' }}>
+          <ConquestMap country={country} scene={step} reduce={reduced} height={stageHeight} />
+        </View>
+      )}
+      {step === 0 && (
+        <Animated.View
+          style={[
+            s.stamp,
+            {
+              opacity: tween(v, [0.34, 0.38], [0, 1]),
+              transform: [{ rotate: '-9deg' }, { scale: tween(v, [0.34, 0.4, 0.46], [2, 0.88, 1]) }],
+            },
+          ]}
+        >
+          <Text style={s.stampText}>{copy[0]}</Text>
+        </Animated.View>
+      )}
+      {step === 1 && <Coins height={stageHeight} v={v} width={w} count={count} country={country} />}
+      {step === 2 && <Fan v={v} width={w} />}
+      {step === 3 && <Tomorrow v={v} />}
+      {finished && <Image source={chest} style={s.gift} resizeMode="contain" />}
+    </View>
+  );
+  const headline = (
+    <Text accessibilityLiveRegion="polite" style={[s.title, { fontSize: height < 660 ? 23 : 28 }]}>
+      {copy[step + 1].replace('{country}', country.name)}
+    </Text>
+  );
+  return (
+    <SafeAreaView style={s.page}>
+      {finished ? (
+        <View style={s.content}>
+          {stage}
+          {headline}
+          <TouchableOpacity accessibilityRole="button" style={s.primary} onPress={onSignup}>
+            <Text style={s.label}>{t('signup.signUp')}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity accessibilityRole="button" style={s.link} onPress={onLogin}>
+            <Text style={s.linkText}>{copy[6]}</Text>
+          </TouchableOpacity>
+        </View>
+      ) : (
+        <>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={copy[step + 1].replace('{country}', country.name)}
+            accessibilityHint={t('onboarding.next')}
+            activeOpacity={1}
+            style={s.content}
+            onPress={advance}
+          >
+            <View style={s.steps}>
+              {[0, 1, 2, 3].map((i) => (
+                <View key={i} style={s.rail}>
+                  {i <= step && (
+                    <Animated.View
+                      style={[
+                        s.gold,
+                        { transform: [{ translateX: i < step ? 0 : tween(v, [0, 1], [-w / 4, 0]) }] },
+                      ]}
+                    />
+                  )}
+                </View>
+              ))}
+            </View>
+            {stage}
+            {headline}
+            <Text style={s.hint}>{t('quizCommon.tapToContinue')}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity accessibilityRole="button" style={s.skip} onPress={onFinish}>
+            <Text style={s.linkText}>{starterCopy().skip}</Text>
+          </TouchableOpacity>
+          {step === 0 && celebrate && !reduced && <TopFallConfetti />}
+        </>
+      )}
+    </SafeAreaView>
+  );
+}
+const s = StyleSheet.create({
+  page: { flex: 1, backgroundColor: '#0a0a1a' },
+  content: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18, gap: 20 },
+  steps: {
+    position: 'absolute',
+    top: 16,
+    height: 5,
+    width: '100%',
+    maxWidth: 460,
+    flexDirection: 'row',
+    gap: 5,
+  },
+  rail: { flex: 1, height: 5, maxHeight: 5, borderRadius: 4, overflow: 'hidden', backgroundColor: '#30324a' },
+  gold: { ...StyleSheet.absoluteFillObject, backgroundColor: '#ffda60' },
+  stage: { alignItems: 'center', justifyContent: 'center' },
+  title: { textAlign: 'center', fontWeight: '900', color: '#fff', maxWidth: 460 },
+  stamp: {
+    position: 'absolute',
+    bottom: 28,
+    borderRadius: 10,
+    borderWidth: 3,
+    borderColor: '#78ffca',
+    backgroundColor: '#0a302bee',
+    padding: 8,
+  },
+  stampText: {
+    color: '#78ffca',
+    textTransform: 'uppercase',
+    fontSize: 22,
+    fontWeight: '900',
+    letterSpacing: 1.6,
+  },
+  pill: {
+    position: 'absolute',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#14192f',
+    borderRadius: 24,
+    borderColor: '#ffd75d',
+    borderWidth: 2,
+    paddingHorizontal: 14,
+    height: 44,
+  },
+  coin: { width: 25, height: 25 },
+  number: { color: '#ffdb62', fontSize: 19, fontWeight: '900' },
+  card: {
+    position: 'absolute',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#202540',
+    borderWidth: 2,
+    borderRadius: 12,
+    height: 122,
+    gap: 5,
+  },
+  cardLabel: { fontSize: 12, textAlign: 'center', fontWeight: '800', paddingHorizontal: 3 },
+  week: { width: '92%', flexDirection: 'row', gap: 6, height: 43 },
+  day: { flex: 1, alignItems: 'stretch', gap: 7 },
+  gift: { position: 'absolute', right: 0, bottom: -10, width: '33%', height: '44%' },
+  hint: { color: '#a3a9cb', fontSize: 15 },
+  primary: { backgroundColor: '#ffd75d', padding: 17, borderRadius: 16, width: '100%', maxWidth: 460 },
+  label: { textAlign: 'center', fontSize: 18, fontWeight: '900', color: '#171327' },
+  link: { padding: 14 },
+  linkText: { fontSize: 16, fontWeight: '700', color: '#a9d4ff' },
+  skip: { position: 'absolute', right: 14, bottom: 32, padding: 16 },
 });

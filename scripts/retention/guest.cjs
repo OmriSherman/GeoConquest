@@ -26,10 +26,10 @@ const mock = {
   'react-native': {
     StyleSheet: { create: (o) => o },
     Text: 'Text',
-    useWindowDimensions:()=>({height:720}),
+    useWindowDimensions:()=>({width:360,height:720}),
     Image:Object.assign(()=>null,{prefetch:async()=>true}),
     AccessibilityInfo:{isReduceMotionEnabled:async()=>false,addEventListener:()=>({remove(){}})},
-    Animated:{View:'Animated',Value:class {setValue(){} interpolate(){return 1}},spring:()=>({start(){}}),timing:()=>({start(){}})},
+    Animated:{View:'Animated',Value:class {stopAnimation(){} setValue(){} interpolate(){return 1}},spring:()=>({start(){}}),timing:()=>({start(){}})},
     TouchableOpacity: 'Button',
     View: 'View',
     ScrollView: 'ScrollView',
@@ -76,7 +76,11 @@ mock['@react-navigation/native']={useIsFocused:()=>true};
 mock['react-native'].AppState={currentState:'active',addEventListener:()=>({remove(){}})};
 mock['react-native'].Easing={linear:x=>x};
 Object.assign(mock['react-native'].Animated,{Image:'AnimatedImage',timing:()=>({start(){},stop(){}})});
-for(const name of ['globe','silver_closed','silver_open','trophy','castle','gold_coin']) mock['../../assets/avatars/'+name+'.png']=name;
+mock['./ConquestMap']=mock['../components/ConquestMap'];
+mock['./TopFallConfetti']='Burst';
+Object.assign(mock['../lib/audio'],{playChestRumble(){}});
+Object.assign(mock['expo-haptics'],{impactAsync:async()=>{},ImpactFeedbackStyle:{Heavy:'heavy'}});
+for(const name of ['flags','shape','building','gold_bag','galaxy','crown','globe','silver_closed','silver_open','trophy','castle','gold_coin']) mock['../../assets/avatars/'+name+'.png']=name;
 mock['../components/ConquestPreview']=load('components/ConquestPreview.tsx');
 const Screen = load('screens/StarterScreen.tsx').default;
 (async () => {
@@ -106,24 +110,19 @@ const Screen = load('screens/StarterScreen.tsx').default;
     }
     if (round === 5) {
       assert.equal(run().score, 5);
-      assert.equal(root.root.findByType('Conquest').props.claimed,false);
-      await click();
-      assert.equal(root.root.findByType('Conquest').props.country.cca2, 'EG');
-      assert.equal(root.root.findByType('Conquest').props.claimed,true);
-      await act(async()=>{await new Promise(resolve=>setTimeout(resolve,10))});
-      await click();
+      assert.equal(root.root.findByType('Conquest').props.scene,0);
+      assert.equal(root.root.findByType('Conquest').props.country.cca2,'EG');
+      assert.equal(run().claimed,true);
     }
   }
   assert.equal(run().scene,'preview');
-  await click(1);
-  await click(1);
-  await click(1);
+  for(let i=0;i<4;i++) await click(0);
   assert.equal(run().scene,'save');
   assert.ok(JSON.stringify(root.toJSON()).includes('Egypt'));
   assert.equal(run().second,undefined);
   await act(() => root.unmount());
   await mount();
-  await click();
+  await click(0);
   assert.deepEqual(nav, ['SignUp']);
   await lib.bindStarter('u');
   assert.deepEqual(JSON.parse(data.get(lib.starterKey('u'))), { score: 5, second: 0 });
@@ -148,20 +147,28 @@ const Screen = load('screens/StarterScreen.tsx').default;
   for (const score of [0, 1, 2, 3, 4, 5, 0]) {
     await act(() => root.unmount());
     await mount({start:'country',score});
-    await click();
     assert.equal(root.root.findByType('Conquest').props.country.cca2,lib.starterCountry(score));
-    await act(async()=>{await new Promise(resolve=>setTimeout(resolve,10))});
-    await click();
-    await click(); // Skip to the sign-up invitation.
+    const id=root.root.findByType('Conquest').props.country.ccn3;
+    assert.ok(require('../../app/assets/map/conquest.json').countries[id].d);
+    await click(1);
     assert.equal(root.root.findAllByType('Button').length,2);
   }
   await act(() => root.unmount());
   await mount({start:'save',score:2});
-  await click();
-  assert.equal(nav.at(-1),'SignUp');
+  await click(1);
+  assert.equal(nav.at(-1),'Login');
   assert.equal(JSON.stringify([...data]), saved);
   assert.equal(events.length,uploads);
-  assert.equal(lib.replayEvents.filter(e=>e.startsWith('country_conquered')).length,7);
+  assert.equal(lib.replayEvents.filter(e=>e.includes('conquest_preview')).length,7);
+  await act(() => root.unmount());
+  await mount({start:'preview', score:2});
+  for (const caption of ['Japan is yours.', 'Earn gold.', '10+ quiz modes.', 'A free chest waits tomorrow.', 'Save Japan and your free chest.']) {
+    assert.ok(JSON.stringify(root.toJSON()).includes(caption),caption);
+    await act(async()=>{await new Promise(resolve=>setTimeout(resolve,3050))});
+  }
+  assert.equal(root.root.findAllByType('Button').length,2);
+  assert.equal(JSON.stringify([...data]),saved);
+  assert.equal(events.length,uploads);
   mock['@react-navigation/native']={useFocusEffect:fn=>React.useEffect(fn,[fn])};
   mock['./TopFallConfetti']='Burst';
   Object.assign(mock['../lib/audio'],{playChestBurst(){},playChestRumble(){}});

@@ -9,12 +9,11 @@ import { getOfflineFullCountries } from '../lib/countryData';
 import { INTRO, starterCountry, track } from '../lib/retention';
 import { starterCopy } from '../lib/starterCopy';
 import { t } from '../lib/i18n';
-import ConquestMap, {CAPTURE_MS} from '../components/ConquestMap';
-import ConquestPreview, {previewWords} from '../components/ConquestPreview';
+import ConquestPreview from '../components/ConquestPreview';
 import CountryShapeView from '../components/CountryShapeView';
 import AnswerButton from '../components/AnswerButton';
 import TopFallConfetti from '../components/TopFallConfetti';
-import { playDingStreak, playSuccess, playWrong } from '../lib/audio';
+import { playDingStreak, playWrong } from '../lib/audio';
 
 // Famous countries only; wrong answers always come from other continents so they look nothing alike.
 const easy = ['JP', 'IT', 'FR', 'BR', 'AU', 'US', 'IN', 'GB', 'EG', 'CN', 'CA', 'MX'];
@@ -56,7 +55,7 @@ export default function StarterScreen({ navigation, replay }: StackScreenProps<A
   const preview = typeof __DEV__ !== 'undefined' && __DEV__ ? replay : undefined;
   const [countries] = useState(getOfflineFullCountries);
   const [run, setRun] = useState<Run>();
-  const busy = useRef(false);
+  const writes = useRef(Promise.resolve());
   const copy = starterCopy();
   const {height} = useWindowDimensions();
   const compact = height < 740;
@@ -71,19 +70,6 @@ export default function StarterScreen({ navigation, replay }: StackScreenProps<A
   const shake = useRef(new Animated.Value(0)).current;
 
   const [burst, setBurst] = useState(0);
-  const [landing,setLanding] = useState(false);
-  const claimFade = useRef(new Animated.Value(1)).current;
-  useEffect(() => {
-    if (!landing) return;
-    const timer = setTimeout(() => {
-      setLanding(false);
-      void playSuccess();
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-      if (!reducedMotion) setBurst(n=>n+1);
-      Animated.timing(claimFade,{toValue:1,duration:reducedMotion?0:380,useNativeDriver:true}).start();
-    }, reducedMotion ? 0 : CAPTURE_MS);
-    return () => clearTimeout(timer);
-  },[landing,reducedMotion,claimFade]);
   useEffect(() => {
     run?.questions.forEach((q) => q.country.flagUrl && Image.prefetch(q.country.flagUrl).catch(() => {}));
   }, [run?.questions]);
@@ -106,15 +92,8 @@ export default function StarterScreen({ navigation, replay }: StackScreenProps<A
   }
 
   function save(next: Run) {
-    if (busy.current) return;
-    busy.current = true;
     setRun(next);
-    if (preview) { busy.current = false; return; }
-    void AsyncStorage.setItem(INTRO, JSON.stringify(next))
-      .catch(() => {})
-      .finally(() => {
-        busy.current = false;
-      });
+    if (!preview) writes.current = writes.current.then(()=>AsyncStorage.setItem(INTRO,JSON.stringify(next))).catch(()=>{});
   }
 
   useEffect(() => {
@@ -135,6 +114,8 @@ export default function StarterScreen({ navigation, replay }: StackScreenProps<A
               if (saved.questions.length === 10 && saved.claimed) {
                 save({questions:introQuestions(countries),index:5,score:saved.score,claimed:true,
                   second:saved.second,scene:saved.index===10?'save':'preview'});
+              } else if(saved.index===5 && !saved.claimed) {
+                save({...saved,claimed:true,scene:'preview'});
               } else setRun(saved);
               return;
             }
@@ -142,8 +123,7 @@ export default function StarterScreen({ navigation, replay }: StackScreenProps<A
         }
         const questions = introQuestions(countries);
         if (preview && preview.start !== 'intro') {
-          if (preview.start === 'country') save({questions, index:5,score:preview.score});
-          else save({questions,index:5,score:preview.score,claimed:true,scene:preview.start});
+          save({questions,index:5,score:preview.score,claimed:true,scene:preview.start==='save'?'save':'preview'});
           return;
         }
         save({ questions, index: 0, score: 0 });
@@ -154,18 +134,15 @@ export default function StarterScreen({ navigation, replay }: StackScreenProps<A
     };
   }, [countries]);
 
-  useEffect(()=>{
-    if(!run?.claimed || run.scene || landing || reducedMotion) return;
-    const timer=setTimeout(()=>save({...run,scene:'preview'}),2900);
-    return ()=>clearTimeout(timer);
-  },[run,landing,reducedMotion]);
-
   if (!run) return <View style={s.page} />;
   const q = run.questions[run.index];
   const meta = {round:1,mode:'intro'};
   const code = starterCountry(run.score);
   const target = countries.find((c) => c.cca2 === code);
   const kind = q?.kind ?? 'flag';
+  if (!q && target) return <ConquestPreview country={target} reduced={reducedMotion} finished={run.scene==='save'}
+    onFinish={()=>save({...run,claimed:true,scene:'save'})}
+    onSignup={()=>navigation.navigate('SignUp')} onLogin={()=>navigation.navigate('Login')}/>;
   const action = (label: string, onPress: () => void) => (
     <TouchableOpacity accessibilityRole="button" style={s.action} onPress={onPress}>
       <Text style={s.actionLabel}>{label}</Text>
@@ -212,7 +189,7 @@ export default function StarterScreen({ navigation, replay }: StackScreenProps<A
                 state={run.picked === undefined ? 'default' : i === q.correctIndex ? 'correct' : i === run.picked ? 'wrong' : 'disabled'}
                 style={[s.answer, {minHeight:compact?64:80},run.picked === undefined && {borderColor:['#4D96FF','#FF6B6B','#6BCB77','#FFD93D'][i]}]}
                 onPress={()=>{
-                  if (busy.current || run.picked !== undefined) return;
+                  if (run.picked !== undefined) return;
                   if(run.index===0) track('first_answer',meta);
                   feel(i===q.correctIndex);
                   save({...run,picked:i});
@@ -222,43 +199,18 @@ export default function StarterScreen({ navigation, replay }: StackScreenProps<A
             <View style={s.next}>
             {run.picked !== undefined &&
               action(run.index === run.questions.length - 1 ? '🎁  '+copy.reveal : t('onboarding.next'), () => {
-                if (busy.current) return;
                 const score = run.score + Number(run.picked === q.correctIndex);
                 const index = run.index + 1;
-                save({ ...run, index, picked: undefined, score });
+                const won = index===run.questions.length;
+                save({ ...run, index, picked: undefined, score,claimed:won,scene:won?'preview':undefined });
                 if (index === run.questions.length) {
                   track('quiz_finish', { ...meta, score, total: index });
+                  track('country_conquered',{country:starterCountry(score),round:1});
                 }
               })}
             </View>
           </>
-        ) : (
-          <>
-             {target && run.scene ? <ConquestPreview country={target} reduced={reducedMotion} finished={run.scene==='save'}
-              onFinish={()=>save({...run,scene:'save'})} onSignup={()=>navigation.navigate('SignUp')}/> : target ? <>
-              <Text style={s.title}>{copy.empire}</Text>
-              <View style={s.countryRow}>
-                <Flag key={code} c={target} size={26}/>
-                <Text style={s.countryName} numberOfLines={2} adjustsFontSizeToFit>{target.name}</Text>
-              </View>
-              <ConquestMap country={target} claimed={!!run.claimed}
-                reduce={reducedMotion} height={compact ? 205 : 265}/>
-              <Animated.View style={{opacity:claimFade,transform:[{translateY:claimFade.interpolate({inputRange:[0,1],outputRange:[reducedMotion?0:10,0]})}]}}>
-                <View style={s.message}>
-                  {run.claimed && !landing && <Text accessibilityLiveRegion="polite" style={s.claimedText}>✓  {copy.claimed.replace('{country}',target.name)}</Text>}
-                  <Text style={s.explanation}>{run.claimed ? copy.grow : copy.earned}</Text>
-                </View>
-                {!run.claimed ? action(copy.claimCountry, () => {
-                  if (busy.current) return;
-                  claimFade.setValue(0);
-                  setLanding(true);
-                  save({ ...run, claimed: true });
-                  track('country_conquered', { country: code, round: 1 });
-                }) : landing ? <View style={{height:64}}/> : action(previewWords()[8],()=>save({...run,scene:'preview'}))}
-              </Animated.View>
-            </> : null}
-          </>
-        )}
+        ) : null}
       </ScrollView>
       {burst > 0 && !reducedMotion && <TopFallConfetti key={burst} />}
     </SafeAreaView>
@@ -288,12 +240,6 @@ const s = StyleSheet.create({
   track: { height: 6, borderRadius: 6, backgroundColor: '#262640' },
   fill: { height: 6, borderRadius: 6, backgroundColor: '#ffd75d' },
   title: { color: 'white', fontSize: 26, fontWeight: '900', textAlign: 'center', marginTop: 8 },
-  explanation: {color:'#c4c9e0',fontSize:17,lineHeight:25,textAlign:'center',paddingHorizontal:8},
-  message:{minHeight:112,justifyContent:'center',gap:8,paddingVertical:8},
-  claimedText:{color:'#8bf4ca',fontSize:19,fontWeight:'800',textAlign:'center'},
-  countryRow:{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:12},
-  countryName:{flexShrink:1,color:'#ffda73',fontSize:24,fontWeight:'900'},
-  option: { textAlign: 'center', color: 'white', fontWeight: '700', fontSize: 18 },
   action: { marginTop: 8, backgroundColor: '#ffd75d', padding: 17, borderRadius: 16 },
   actionLabel: { fontSize: 18, fontWeight: '900', color: '#181528', textAlign: 'center' },
 });
