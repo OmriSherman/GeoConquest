@@ -9,6 +9,7 @@ import { buildQuizQuestions, getOfflineFullCountries } from '../lib/countryData'
 import { INTRO, starterCountry, track } from '../lib/retention';
 import { starterCopy } from '../lib/starterCopy';
 import { t } from '../lib/i18n';
+import ConquestMap, {CAPTURE_MS} from '../components/ConquestMap';
 import WorldMapView from '../components/WorldMapView';
 import CountryShapeView from '../components/CountryShapeView';
 import AnswerButton from '../components/AnswerButton';
@@ -94,14 +95,19 @@ export default function StarterScreen({ navigation, replay }: StackScreenProps<A
   const shake = useRef(new Animated.Value(0)).current;
   const [goldFx, setGoldFx] = useState(0);
   const [burst, setBurst] = useState(0);
-  const claimFade = useRef(new Animated.Value(0)).current;
+  const [landing,setLanding] = useState(false);
+  const claimFade = useRef(new Animated.Value(1)).current;
   useEffect(() => {
-    claimFade.setValue(0);
-    if (!run?.claimed) return;
-    const animation = Animated.timing(claimFade,{toValue:1,delay:reducedMotion?0:650,duration:reducedMotion?0:550,useNativeDriver:true});
-    animation.start();
-    return () => animation.stop();
-  },[run?.claimed,reducedMotion,claimFade]);
+    if (!landing) return;
+    const timer = setTimeout(() => {
+      setLanding(false);
+      void playSuccess();
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      if (!reducedMotion) setBurst(n=>n+1);
+      Animated.timing(claimFade,{toValue:1,duration:reducedMotion?0:380,useNativeDriver:true}).start();
+    }, reducedMotion ? 0 : CAPTURE_MS);
+    return () => clearTimeout(timer);
+  },[landing,reducedMotion,claimFade]);
   const done = !!run && !run.questions[run.index];
   const xp = useCountUp(100 + 5 * (run?.second ?? 0), done && run?.second !== undefined, false);
   const gold = useCountUp(10 * (run?.second ?? 0), done && run?.second !== undefined, true);
@@ -247,7 +253,7 @@ export default function StarterScreen({ navigation, replay }: StackScreenProps<A
                 const index = run.index + 1;
                 save({ ...run, index, picked: undefined, ...(second ? { second: score } : { score }) });
                 if (index === run.questions.length) {
-                  if (!reducedMotion) setBurst(n=>n+1);
+                  if (second && !reducedMotion) setBurst(n=>n+1);
                   track('quiz_finish', { ...meta, score, total: index });
                   if (second) track('auth_prompt');
                 }
@@ -256,49 +262,42 @@ export default function StarterScreen({ navigation, replay }: StackScreenProps<A
           </>
         ) : (
           <>
-            {second && <Text style={s.label}>{run.second} / {run.questions.length}</Text>}
-            <Text style={s.title}>{second ? copy.save : copy.empire}</Text>
-            {!second && <Text style={s.explanation}>{run.claimed ? copy.grow : copy.earned}</Text>}
-            <WorldMapView
-              offline
-              ownedCountries={run.claimed ? [code] : []}
-              height={215}
-              focusCountry={code}
-              zoomToFocusCountry={!!run.claimed}
-              focusDurationMs={reducedMotion ? 0 : 1100}
-              focusDelayMs={0}
-              interactive={false}
-            />
-            <Animated.View style={[s.row, { transform: [{ scale: pop }] }]}>
-              {target && <Flag key={code} c={target} size={30} />}
-              <Text style={s.title}>
-                {run.claimed ? '✓ ' : ''}{target?.name}
-              </Text>
-            </Animated.View>
-            {second && <Text style={s.label}>+{xp} XP · 🪙 +{gold}</Text>}
-            {!second && run.claimed && <Animated.View accessibilityLiveRegion="polite" style={[s.claimed,{opacity:claimFade,transform:[{translateY:claimFade.interpolate({inputRange:[0,1],outputRange:[12,0]})}]}]}>
-              <Text style={s.claimedText}>✓  {copy.claimed}</Text>
-            </Animated.View>}
-            {!run.claimed ? (
-              action(copy.claimCountry, () => {
-                if (busy.current) return;
-                save({ ...run, claimed: true });
-                track('country_conquered', { country: code, round: 1 });
-                void playSuccess();
-                void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-                pop.setValue(reducedMotion ? 1 : 1.35);
-                Animated.spring(pop, { toValue: 1, friction: 3, useNativeDriver: true }).start();
-                if (!reducedMotion) setBurst((n) => n + 1);
-              })
-            ) : !second ? (
-              action(copy.again, () => {
-                if (busy.current) return;
+            {!second && target ? <>
+              <Text style={s.title}>{copy.empire}</Text>
+              <View style={s.countryRow}>
+                <Flag key={code} c={target} size={26}/>
+                <Text style={s.countryName} numberOfLines={2} adjustsFontSizeToFit>{target.name}</Text>
+              </View>
+              <ConquestMap country={target} claimed={!!run.claimed}
+                reduce={reducedMotion} height={compact ? 205 : 265}/>
+              <Animated.View style={{opacity:claimFade,transform:[{translateY:claimFade.interpolate({inputRange:[0,1],outputRange:[reducedMotion?0:10,0]})}]}}>
+                <View style={s.message}>
+                  {run.claimed && !landing && <Text accessibilityLiveRegion="polite" style={s.claimedText}>✓  {copy.claimed.replace('{country}',target.name)}</Text>}
+                  <Text style={s.explanation}>{run.claimed ? copy.grow : copy.earned}</Text>
+                </View>
+                {!run.claimed ? action(copy.claimCountry, () => {
+                  if (busy.current) return;
+                  claimFade.setValue(0);
+                  setLanding(true);
+                  save({ ...run, claimed: true });
+                  track('country_conquered', { country: code, round: 1 });
+                }) : landing ? <View style={{height:64}}/> : action(copy.again, () => {
+                  if (busy.current) return;
                 combo.current = 0;
                 save({ ...run, questions: buildQuizQuestions(countries, 10), index: 0, second: 0 });
                 track('quiz_start', { round: 2, mode: 'flag' });
-              })
-            ) : (
+                })}
+              </Animated.View>
+            </> : (
               <>
+                <Text style={s.label}>{run.second} / {run.questions.length}</Text>
+                <Text style={s.title}>{copy.save}</Text>
+                <WorldMapView offline ownedCountries={[code]} height={215} focusCountry={code} interactive={false} focusDurationMs={reducedMotion ? 0 : 1100}/>
+                <View style={s.countryRow}>
+                  {target && <Flag c={target} size={26}/>}
+                  <Text style={s.countryName}>{target?.name}</Text>
+                </View>
+                <Text style={s.label}>+{xp} XP · 🪙 +{gold}</Text>
                 <Text style={s.option}>{copy.account}</Text>
                 <Text style={s.label}>🎁 {copy.day2}</Text>
                 {action(t('signup.signUp'), () => navigation.navigate('SignUp'))}
@@ -336,18 +335,10 @@ const s = StyleSheet.create({
   fill: { height: 6, borderRadius: 6, backgroundColor: '#ffd75d' },
   title: { color: 'white', fontSize: 26, fontWeight: '900', textAlign: 'center', marginTop: 8 },
   explanation: {color:'#c4c9e0',fontSize:17,lineHeight:25,textAlign:'center',paddingHorizontal:8},
-  claimed: {backgroundColor:'#123d36',borderColor:'#55dbb0',borderWidth:1,borderRadius:16,padding:16},
-  claimedText: {color:'#8bf4ca',fontSize:19,fontWeight:'800',textAlign:'center'},
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
-  choice: {
-    borderWidth: 1,
-    borderColor: '#454565',
-    borderRadius: 16,
-    padding: 15,
-    backgroundColor: '#1c1c35',
-  },
-  correct: { backgroundColor: '#105744', borderColor: '#50e6ba' },
-  wrong: { backgroundColor: '#602d40', borderColor: '#ff8e9a' },
+  message:{minHeight:112,justifyContent:'center',gap:8,paddingVertical:8},
+  claimedText:{color:'#8bf4ca',fontSize:19,fontWeight:'800',textAlign:'center'},
+  countryRow:{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:12},
+  countryName:{flexShrink:1,color:'#ffda73',fontSize:24,fontWeight:'900'},
   option: { textAlign: 'center', color: 'white', fontWeight: '700', fontSize: 18 },
   action: { marginTop: 8, backgroundColor: '#ffd75d', padding: 17, borderRadius: 16 },
   actionLabel: { fontSize: 18, fontWeight: '900', color: '#181528', textAlign: 'center' },

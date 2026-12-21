@@ -6,6 +6,12 @@ import { trimToMainland } from './mainland';
 import worldAtlas from '../assets/map/countries-50m.json';
 import shapeOverrides from '../assets/map/shape-overrides.json';
 
+// Capitals of the five starter countries, projected with the same camera as the map.
+const starterCapitals: Record<string, [number,number]> = {
+    '616':[21.0122,52.2297], '392':[139.6917,35.6895], '724':[-3.7038,40.4168],
+    '792':[32.8597,39.9334], '818':[31.2357,30.0444],
+};
+
 let cachedFeatures: any[] | null = null;
 let cachedBounds: Record<string, any> | null = null;
 
@@ -42,6 +48,7 @@ export function getMapFeatures() {
             centroid: pathGenerator.centroid(f),
             focusBounds: pathGenerator.bounds(mainland),
             focusCentroid: pathGenerator.centroid(mainland),
+            starterPin: starterCapitals[f.id] ? projection(starterCapitals[f.id]) : undefined,
             rawFeature: f
         };
     });

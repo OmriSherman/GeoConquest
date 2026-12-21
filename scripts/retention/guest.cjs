@@ -16,9 +16,20 @@ const storage = {
 };
 const mock = {
   react: React,
+  'expo-haptics':{notificationAsync:async()=>{},NotificationFeedbackType:{}},
+  '../components/ConquestMap': {__esModule:true,default:'Conquest',CAPTURE_MS:1},
+  '../components/CountryShapeView':'Shape',
+  '../components/AnswerButton':'Button',
+  '../components/TopFallConfetti':'Burst',
+  '../components/EarningsStrip':'Strip',
+  '../lib/audio':{playXpGain:()=>{},playGoldGain:()=>{},playDingStreak:()=>{},playSuccess:()=>{}},
   'react-native': {
     StyleSheet: { create: (o) => o },
     Text: 'Text',
+    useWindowDimensions:()=>({height:720}),
+    Image:Object.assign(()=>null,{prefetch:async()=>true}),
+    AccessibilityInfo:{isReduceMotionEnabled:async()=>false,addEventListener:()=>({remove(){}})},
+    Animated:{View:'Animated',Value:class {setValue(){} interpolate(){return 1}},spring:()=>({start(){}}),timing:()=>({start(){}})},
     TouchableOpacity: 'Button',
     View: 'View',
     ScrollView: 'ScrollView',
@@ -89,8 +100,11 @@ const Screen = load('screens/StarterScreen.tsx').default;
     }
     if (round === 5) {
       assert.equal(run().score, 5);
+      assert.equal(root.root.findByType('Conquest').props.claimed,false);
       await click();
-      assert.equal(root.root.findByType('Map').props.ownedCountries[0], 'EG');
+      assert.equal(root.root.findByType('Conquest').props.country.cca2, 'EG');
+      assert.equal(root.root.findByType('Conquest').props.claimed,true);
+      await act(async()=>{await new Promise(resolve=>setTimeout(resolve,10))});
       await click();
     }
   }
@@ -124,7 +138,8 @@ const Screen = load('screens/StarterScreen.tsx').default;
     await act(() => root.unmount());
     await mount({start:'country',score});
     await click();
-    assert.equal(root.root.findByType('Map').props.ownedCountries[0],lib.starterCountry(score));
+    assert.equal(root.root.findByType('Conquest').props.country.cca2,lib.starterCountry(score));
+    await act(async()=>{await new Promise(resolve=>setTimeout(resolve,10))});
     await click();
     assert.equal(root.root.findAllByType('Button').length,5);
   }
@@ -136,7 +151,10 @@ const Screen = load('screens/StarterScreen.tsx').default;
   assert.equal(events.length,uploads);
   assert.equal(lib.replayEvents.filter(e=>e.startsWith('country_conquered')).length,7);
   mock['@react-navigation/native']={useFocusEffect:fn=>React.useEffect(fn,[fn])};
-  mock['react-native'].Image='Image';
+  mock['./TopFallConfetti']='Burst';
+  Object.assign(mock['../lib/audio'],{playChestBurst(){},playChestRumble(){}});
+  Object.assign(mock['expo-haptics'],{impactAsync:async()=>{},ImpactFeedbackStyle:{}});
+  Object.assign(mock['react-native'].Animated,{Image:'Image',sequence:()=>({start:done=>done()})});
   mock['../context/AuthContext']={useAuth:()=>({user:null})};
   mock['../context/GameContext']={useGame:()=>({})};
   mock['../lib/supabase']={supabase:{rpc:()=>assert.fail('Unexpected RPC')}};
@@ -147,6 +165,7 @@ const Screen = load('screens/StarterScreen.tsx').default;
     await act(()=>root.unmount());
     await act(async()=>{root=create(React.createElement(Chest,{preview:{day,streak:day,claimed:false}}))});
     await click();
+    if(day>1) await act(async()=>{await new Promise(resolve=>setTimeout(resolve,1000))});
     if(day>1) assert.ok(JSON.stringify(root.toJSON()).includes('+'+[0,0,500,100,150,200,250,500][day]));
   }
   assert.equal(JSON.stringify([...data]), saved);
