@@ -97,7 +97,7 @@ export default function ExperienceLab({navigation,route}:StackScreenProps<RootSt
          <Button title="Play from question 1" active run={()=>start('intro')}/>
          <Text style={s.title}>Jump to the first conquest</Text>
          <View style={s.row}>{[0,1,2,3,4,5].map(n=><Button key={n} title={n+'/5 · '+starterCountry(n)} run={()=>start('country',n)}/>)}</View>
-         <View style={s.row}><Button title="Second quiz" run={()=>start('second')}/><Button title="Sign-up prompt" run={()=>start('save')}/><Button title="Avatar & profile" run={()=>setPage('profile')}/></View>
+         <View style={s.row}><Button title="Cutscene" run={()=>start('preview')}/><Button title="Sign-up prompt" run={()=>start('save')}/><Button title="Avatar & profile" run={()=>setPage('profile')}/></View>
          <Text style={s.title}>Rewards and reminders</Text>
          <View style={s.row}><Button title="Day 1–7" run={()=>reward(1)}/><Button title="Free chest" run={()=>reward(2)}/><Button title="Daily missions" run={()=>setPage('missions')}/></View>
          <View style={s.row}><Button title="Real reminder in 10s" run={()=>notify()}/><Button title="Cancel test" run={()=>notify(true)}/></View>

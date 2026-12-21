@@ -12,7 +12,7 @@ A fresh install starts in five Flags questions. Sign In stays available. The gue
 | 4 | Türkiye |
 | 5 | Egypt |
 
-The second round uses the normal random Flags question builder with 10 questions. It uses the guest interface and a fixed reward schedule. A new account keeps the country, 100 starter XP, 5 XP and 10 gold per second-round correct answer. These rounds count in the retention funnel. They do not generate competitive quiz records. Existing accounts keep their existing progress. Clearing local data before registration loses guest progress.
+After the claim animation, a skippable preview introduces gold, daily chests and weekly challenges. Sign-up follows immediately. Players using reduced motion can advance each scene manually. A new account keeps its country and 100 starter XP. The server receives zero for the legacy second score unless the device has an older guest save with earned points. The guest quiz counts in the retention funnel and is excluded from competitive records. Existing accounts retain their own progress. Clearing local data before registration loses guest progress.
 
 The server accepts a bounded, client-reported guest score once per account created within the past seven days. It does not verify individual offline answers. The pending package is bound to the user ID at profile creation and retried from Passport. Test with a new account in a non-development build since DEV_MODE overrides balance, level and locks.
 

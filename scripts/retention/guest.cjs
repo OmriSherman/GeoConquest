@@ -72,6 +72,12 @@ mock['../lib/countryData'] = load('lib/countryData.ts');
 mock['../lib/i18n'] = mock['./i18n'];
 mock['../lib/starterCopy'] = load('lib/starterCopy.ts');
 const lib = (mock['../lib/retention'] = load('lib/retention.ts'));
+mock['@react-navigation/native']={useIsFocused:()=>true};
+mock['react-native'].AppState={currentState:'active',addEventListener:()=>({remove(){}})};
+mock['react-native'].Easing={linear:x=>x};
+Object.assign(mock['react-native'].Animated,{Image:'AnimatedImage',timing:()=>({start(){},stop(){}})});
+for(const name of ['globe','silver_closed','silver_open','trophy','castle','gold_coin']) mock['../../assets/avatars/'+name+'.png']=name;
+mock['../components/ConquestPreview']=load('components/ConquestPreview.tsx');
 const Screen = load('screens/StarterScreen.tsx').default;
 (async () => {
   let root;
@@ -86,7 +92,7 @@ const Screen = load('screens/StarterScreen.tsx').default;
   const run = () => JSON.parse(data.get(lib.INTRO));
   lib.track('app_open', { signed_in: false });
   await mount();
-  for (let round of [5, 10]) {
+  for (let round of [5]) {
     for (let i = 0; i < round; i++) {
       const q = run().questions[i];
       assert.equal(new Set(q.options.map((c) => c.cca2)).size, 4);
@@ -108,13 +114,19 @@ const Screen = load('screens/StarterScreen.tsx').default;
       await click();
     }
   }
-  assert.equal(run().second, 10);
+  assert.equal(run().scene,'preview');
+  await click(1);
+  await click(1);
+  await click(1);
+  assert.equal(run().scene,'save');
+  assert.ok(JSON.stringify(root.toJSON()).includes('Egypt'));
+  assert.equal(run().second,undefined);
   await act(() => root.unmount());
   await mount();
   await click();
   assert.deepEqual(nav, ['SignUp']);
   await lib.bindStarter('u');
-  assert.deepEqual(JSON.parse(data.get(lib.starterKey('u'))), { score: 5, second: 10 });
+  assert.deepEqual(JSON.parse(data.get(lib.starterKey('u'))), { score: 5, second: 0 });
   assert.deepEqual(
     events.map((e) => e.event),
     [
@@ -124,9 +136,8 @@ const Screen = load('screens/StarterScreen.tsx').default;
       'first_answer',
       'quiz_finish',
       'country_conquered',
-      'quiz_start',
-      'first_answer',
-      'quiz_finish',
+      'onboarding_step',
+      'auth_prompt',
       'auth_prompt',
     ],
   );
@@ -141,7 +152,8 @@ const Screen = load('screens/StarterScreen.tsx').default;
     assert.equal(root.root.findByType('Conquest').props.country.cca2,lib.starterCountry(score));
     await act(async()=>{await new Promise(resolve=>setTimeout(resolve,10))});
     await click();
-    assert.equal(root.root.findAllByType('Button').length,5);
+    await click(); // Skip to the sign-up invitation.
+    assert.equal(root.root.findAllByType('Button').length,2);
   }
   await act(() => root.unmount());
   await mount({start:'save',score:2});

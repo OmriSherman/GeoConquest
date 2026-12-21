@@ -5,17 +5,16 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { StackScreenProps } from '@react-navigation/stack';
 import { AuthStackParamList, cca2ToFlagEmoji, Country, QuizQuestion } from '../types';
-import { buildQuizQuestions, getOfflineFullCountries } from '../lib/countryData';
+import { getOfflineFullCountries } from '../lib/countryData';
 import { INTRO, starterCountry, track } from '../lib/retention';
 import { starterCopy } from '../lib/starterCopy';
 import { t } from '../lib/i18n';
 import ConquestMap, {CAPTURE_MS} from '../components/ConquestMap';
-import WorldMapView from '../components/WorldMapView';
+import ConquestPreview, {previewWords} from '../components/ConquestPreview';
 import CountryShapeView from '../components/CountryShapeView';
 import AnswerButton from '../components/AnswerButton';
-import EarningsStrip from '../components/EarningsStrip';
 import TopFallConfetti from '../components/TopFallConfetti';
-import { playDingStreak, playGoldGain, playSuccess, playWrong, playXpGain } from '../lib/audio';
+import { playDingStreak, playSuccess, playWrong } from '../lib/audio';
 
 // Famous countries only; wrong answers always come from other continents so they look nothing alike.
 const easy = ['JP', 'IT', 'FR', 'BR', 'AU', 'US', 'IN', 'GB', 'EG', 'CN', 'CA', 'MX'];
@@ -42,40 +41,17 @@ function Flag({ c, size }: { c: Country; size: number }) {
   );
 }
 
-/** Ticks a number up from 0 with the results-screen tick sound; ends on a gold chime when asked. */
-function useCountUp(target: number, active: boolean, chime: boolean) {
-  const [n, setN] = useState(0);
-  useEffect(() => {
-    if (!active) return setN(0);
-    let stop = false;
-    const start = Date.now();
-    const ms = 900;
-    void playXpGain(ms, 12, () => stop);
-    const id = setInterval(() => {
-      const p = Math.min(1, (Date.now() - start) / ms);
-      setN(Math.round(target * p));
-      if (p < 1) return;
-      clearInterval(id);
-      if (chime && target > 0 && !stop) void playGoldGain();
-    }, 30);
-    return () => {
-      stop = true;
-      clearInterval(id);
-    };
-  }, [target, active, chime]);
-  return n;
-}
-
 type Run = {
   questions: Q[];
   index: number;
   score: number;
   claimed?: boolean;
-  second?: number;
+  scene?: 'preview'|'save';
+  second?: number; // Preserve earned rewards from older guest saves.
   picked?: number;
 };
 
-export type Replay = { start:'intro'|'country'|'second'|'save'; score:number };
+export type Replay = { start:'intro'|'country'|'preview'|'save'; score:number };
 export default function StarterScreen({ navigation, replay }: StackScreenProps<AuthStackParamList, 'Starter'> & { replay?: Replay }) {
   const preview = typeof __DEV__ !== 'undefined' && __DEV__ ? replay : undefined;
   const [countries] = useState(getOfflineFullCountries);
@@ -93,7 +69,7 @@ export default function StarterScreen({ navigation, replay }: StackScreenProps<A
   const combo = useRef(0);
   const pop = useRef(new Animated.Value(1)).current;
   const shake = useRef(new Animated.Value(0)).current;
-  const [goldFx, setGoldFx] = useState(0);
+
   const [burst, setBurst] = useState(0);
   const [landing,setLanding] = useState(false);
   const claimFade = useRef(new Animated.Value(1)).current;
@@ -108,10 +84,6 @@ export default function StarterScreen({ navigation, replay }: StackScreenProps<A
     }, reducedMotion ? 0 : CAPTURE_MS);
     return () => clearTimeout(timer);
   },[landing,reducedMotion,claimFade]);
-  const done = !!run && !run.questions[run.index];
-  const xp = useCountUp(100 + 5 * (run?.second ?? 0), done && run?.second !== undefined, false);
-  const gold = useCountUp(10 * (run?.second ?? 0), done && run?.second !== undefined, true);
-
   useEffect(() => {
     run?.questions.forEach((q) => q.country.flagUrl && Image.prefetch(q.country.flagUrl).catch(() => {}));
   }, [run?.questions]);
@@ -124,7 +96,7 @@ export default function StarterScreen({ navigation, replay }: StackScreenProps<A
       if (!reducedMotion) setBurst(n=>n+1);
       pop.setValue(reducedMotion ? 1 : 1.18);
       Animated.spring(pop, { toValue: 1, friction: 3, useNativeDriver: true }).start();
-      setGoldFx((n) => n + 1);
+
     } else {
       combo.current = 0;
       void playWrong();
@@ -160,7 +132,10 @@ export default function StarterScreen({ navigation, replay }: StackScreenProps<A
               saved.index >= 0 &&
               saved.index <= saved.questions.length
             ) {
-              setRun(saved);
+              if (saved.questions.length === 10 && saved.claimed) {
+                save({questions:introQuestions(countries),index:5,score:saved.score,claimed:true,
+                  second:saved.second,scene:saved.index===10?'save':'preview'});
+              } else setRun(saved);
               return;
             }
           } catch {}
@@ -168,11 +143,7 @@ export default function StarterScreen({ navigation, replay }: StackScreenProps<A
         const questions = introQuestions(countries);
         if (preview && preview.start !== 'intro') {
           if (preview.start === 'country') save({questions, index:5,score:preview.score});
-          else {
-            const finished = preview.start === 'save';
-            save({questions:buildQuizQuestions(countries,10),index:finished?10:0,score:preview.score,claimed:true,second:finished?8:0});
-            if (!finished) track('quiz_start',{round:2,mode:'flag'});
-          }
+          else save({questions,index:5,score:preview.score,claimed:true,scene:preview.start});
           return;
         }
         save({ questions, index: 0, score: 0 });
@@ -183,14 +154,18 @@ export default function StarterScreen({ navigation, replay }: StackScreenProps<A
     };
   }, [countries]);
 
+  useEffect(()=>{
+    if(!run?.claimed || run.scene || landing || reducedMotion) return;
+    const timer=setTimeout(()=>save({...run,scene:'preview'}),2900);
+    return ()=>clearTimeout(timer);
+  },[run,landing,reducedMotion]);
+
   if (!run) return <View style={s.page} />;
   const q = run.questions[run.index];
-  const second = run.second !== undefined;
-  const meta = second ? { round: 2, mode: 'flag' } : { round: 1, mode: 'intro' };
+  const meta = {round:1,mode:'intro'};
   const code = starterCountry(run.score);
   const target = countries.find((c) => c.cca2 === code);
   const kind = q?.kind ?? 'flag';
-  const live = (run.second ?? 0) + Number(run.picked !== undefined && run.picked === q?.correctIndex);
   const action = (label: string, onPress: () => void) => (
     <TouchableOpacity accessibilityRole="button" style={s.action} onPress={onPress}>
       <Text style={s.actionLabel}>{label}</Text>
@@ -215,7 +190,6 @@ export default function StarterScreen({ navigation, replay }: StackScreenProps<A
             <Text style={s.label}>
               {t(kind === 'flag' ? 'quiz.flag' : kind === 'shape' ? 'quiz.shape' : 'quiz.capitals')} · {run.index + 1} / {run.questions.length}
             </Text>
-            {second && <EarningsStrip inline goldTotal={10 * live} goldDelta={10} animTrigger={goldFx} combo={combo.current} />}
             <View style={s.track}>
               <View style={[s.fill, { width: `${((run.index + 1) * 100) / run.questions.length}%` }]} />
             </View>
@@ -247,22 +221,21 @@ export default function StarterScreen({ navigation, replay }: StackScreenProps<A
             </View>
             <View style={s.next}>
             {run.picked !== undefined &&
-              action(!second && run.index === run.questions.length - 1 ? '🎁  '+copy.reveal : t('onboarding.next'), () => {
+              action(run.index === run.questions.length - 1 ? '🎁  '+copy.reveal : t('onboarding.next'), () => {
                 if (busy.current) return;
-                const score = (run.second ?? run.score) + Number(run.picked === q.correctIndex);
+                const score = run.score + Number(run.picked === q.correctIndex);
                 const index = run.index + 1;
-                save({ ...run, index, picked: undefined, ...(second ? { second: score } : { score }) });
+                save({ ...run, index, picked: undefined, score });
                 if (index === run.questions.length) {
-                  if (second && !reducedMotion) setBurst(n=>n+1);
                   track('quiz_finish', { ...meta, score, total: index });
-                  if (second) track('auth_prompt');
                 }
               })}
             </View>
           </>
         ) : (
           <>
-            {!second && target ? <>
+             {target && run.scene ? <ConquestPreview country={target} reduced={reducedMotion} finished={run.scene==='save'}
+              onFinish={()=>save({...run,scene:'save'})} onSignup={()=>navigation.navigate('SignUp')}/> : target ? <>
               <Text style={s.title}>{copy.empire}</Text>
               <View style={s.countryRow}>
                 <Flag key={code} c={target} size={26}/>
@@ -281,28 +254,9 @@ export default function StarterScreen({ navigation, replay }: StackScreenProps<A
                   setLanding(true);
                   save({ ...run, claimed: true });
                   track('country_conquered', { country: code, round: 1 });
-                }) : landing ? <View style={{height:64}}/> : action(copy.again, () => {
-                  if (busy.current) return;
-                combo.current = 0;
-                save({ ...run, questions: buildQuizQuestions(countries, 10), index: 0, second: 0 });
-                track('quiz_start', { round: 2, mode: 'flag' });
-                })}
+                }) : landing ? <View style={{height:64}}/> : action(previewWords()[8],()=>save({...run,scene:'preview'}))}
               </Animated.View>
-            </> : (
-              <>
-                <Text style={s.label}>{run.second} / {run.questions.length}</Text>
-                <Text style={s.title}>{copy.save}</Text>
-                <WorldMapView offline ownedCountries={[code]} height={215} focusCountry={code} interactive={false} focusDurationMs={reducedMotion ? 0 : 1100}/>
-                <View style={s.countryRow}>
-                  {target && <Flag c={target} size={26}/>}
-                  <Text style={s.countryName}>{target?.name}</Text>
-                </View>
-                <Text style={s.label}>+{xp} XP · 🪙 +{gold}</Text>
-                <Text style={s.option}>{copy.account}</Text>
-                <Text style={s.label}>🎁 {copy.day2}</Text>
-                {action(t('signup.signUp'), () => navigation.navigate('SignUp'))}
-              </>
-            )}
+            </> : null}
           </>
         )}
       </ScrollView>

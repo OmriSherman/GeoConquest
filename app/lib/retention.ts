@@ -119,8 +119,8 @@ export async function bindStarter(uid: string) {
     return;
   }
   const { score, second, index, claimed } = saved ?? {};
-  if (!claimed || index !== 10) return;
-  if (Number.isInteger(score) && Number.isInteger(second)) {
-    await AsyncStorage.setItem(starterKey(uid), JSON.stringify({ score, second }));
+  if (!claimed || (index !== 5 && index !== 10)) return;
+  if (Number.isInteger(score) && score >= 0 && score <= 5) {
+    await AsyncStorage.setItem(starterKey(uid), JSON.stringify({ score, second: Number.isInteger(second) ? second : 0 }));
   }
 }
