@@ -130,11 +130,22 @@ Rule: hide the card until the player is **level 5 or 7 days after sign-up, which
 - Level 5 is about 800 XP (roughly 20 quizzes). Together with "7 days", a player who sticks around finds it in their first week, and nobody meets it on day 1.
 - Put both numbers in `game_config` (`dc.unlock_level`, `dc.unlock_days`) so they can be changed from the dashboard without a release.
 
-Code:
-- `PassportScreen.tsx`: render `<DailyChallengeCard />` only when unlocked (`getLevelInfo(profile.xp).level >= dc.unlock_level` or `profile.created_at` is at least `dc.unlock_days` days ago).
-- Check other entry points into the `DailyChallenge` screen (deep links, notifications, the events banner) and apply the same check.
-- Server: the Daily Challenge RPCs refuse players who aren't unlocked yet, so an old app version or a deep link can't bypass it.
-- Daily Quests: nothing to do. Daily Challenge quests were already removed in `20261020000000_daily_quests_retention.sql`.
+- **Conqueror subscribers always see it.** Playing it every day is one of the perks they pay for.
+
+Implementation notes (checked against the code on 2026-12-21):
+- **There is only one way in:** `<DailyChallengeCard />` on the Passport tab (`PassportScreen.tsx`). Nothing else navigates to the `DailyChallenge` screen.
+- **App:**
+  - Add `'dc.unlock_level': 5, 'dc.unlock_days': 7` to `CONFIG_DEFAULTS` in `app/lib/gameConfig.ts`.
+  - Add a helper `dcUnlockedFor(profile)` in `app/lib/dailyChallenge.ts`: Conqueror, or `getLevelInfo(profile.xp).level >= dc.unlock_level`, or `profile.created_at` at least `dc.unlock_days` days ago. `Profile` already has `created_at`.
+  - `DailyChallengeCard.tsx`: return nothing, and skip fetching the status, when the helper says locked or the server says `too_new`.
+  - `DailyChallengeScreen.tsx`: if the status says `too_new`, go back. This is a safety net only.
+- **Server:** a new migration.
+  - Add the two `game_config` keys, so they can be edited in the dashboard.
+  - Add `private.dc_too_new(uid)`: not a Conqueror AND `level_from_xp(xp) < dc.unlock_level` AND `created_at > now() - dc.unlock_days`.
+  - Extend `private.dc_locked` to `dc_too_new(uid) OR <the existing weekly rule>`. This one change also makes `start_daily_challenge_question` refuse new players, and makes the quest and mission pickers (`20261211…`, `20261217_daily_missions_redesign`) skip `dc_*` quests for them.
+  - Add `'too_new'` to `get_daily_challenge()`, so the app can tell "too new" (hide everything) apart from the weekly free-play lock (the existing "next free challenge in…" screen).
+- **Daily Quests:** nothing else to do.
+- **Size:** about 4 small app files and one migration. Run the migration before the app release; older app versions then simply see the card disappear for new players.
 
 When it unlocks:
 - A one-time "New: Daily Challenge unlocked!" card that says plainly it's the hardest mode: "3 tough questions every day. Can you get all 3?"
