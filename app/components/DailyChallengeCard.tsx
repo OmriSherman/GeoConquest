@@ -5,20 +5,21 @@ import { DcStatus, fetchDcStatus } from '../lib/dailyChallenge';
 import { t, useLocale } from '../lib/i18n';
 
 /** Home-screen entry to the Daily Challenge. Shown (glowing) only while today's challenge is open. */
-export default function DailyChallengeCard() {
+export default function DailyChallengeCard({preview=false}:{preview?:boolean}) {
   useLocale();
   const navigation = useNavigation<any>();
   const [status, setStatus] = useState<DcStatus | null>(null);
   const pulse = useRef(new Animated.Value(0)).current;
 
   useFocusEffect(useCallback(() => {
+    if (__DEV__ && preview) return;
     let alive = true;
     fetchDcStatus().then((s) => { if (alive) setStatus(s); }).catch(() => {});
     return () => { alive = false; };
-  }, []));
+  }, [preview]));
 
-  const locked = !!status?.locked && !status?.done;
-  const open = !status?.done && !locked;
+  const locked = !preview && !!status?.locked && !status?.done;
+  const open = preview || (!status?.done && !locked);
   useEffect(() => {
     if (!open) { pulse.setValue(0); return; }
     const loop = Animated.loop(Animated.sequence([
@@ -34,10 +35,10 @@ export default function DailyChallengeCard() {
   const starTilt = pulse.interpolate({ inputRange: [0, 1], outputRange: ['-8deg', '8deg'] });
 
   // Only shown while a challenge is playable: hidden when locked (not Conqueror), done today, or still loading
-  if (!status || !open) return null;
+  if ((!status && !preview) || !open) return null;
 
   return (
-    <TouchableOpacity activeOpacity={0.85} onPress={() => navigation.navigate('DailyChallenge')} style={styles.wrap}>
+    <TouchableOpacity activeOpacity={0.85} onPress={() => navigation.navigate(preview ? 'ExperienceLab' : 'DailyChallenge')} style={styles.wrap}>
       <View style={[styles.card, open && styles.cardOpen, locked && styles.cardLocked]}>
         {open && <Animated.View pointerEvents="none" style={[styles.ring, { opacity: glow }]} />}
         <View style={styles.iconBox}>

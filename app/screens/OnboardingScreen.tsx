@@ -51,7 +51,7 @@ const FLAG_ITEM_SIZE = (screenWidth - FLAG_PADDING * 2 - FLAG_GAP * (FLAG_COLUMN
 
 type Step = 'username' | 'avatar' | 'flag';
 
-export default function OnboardingScreen() {
+export default function OnboardingScreen({ preview = false, navigation }: {preview?:boolean; navigation?:{navigate:(name:'ExperienceLab')=>void}}) {
   const { setUsername: commitProfile } = useAuth();
   const [step, setStep] = useState<Step | 'referral'>('username');
   useEffect(() => { track('onboarding_step',{step}); }, [step]);
@@ -66,6 +66,7 @@ export default function OnboardingScreen() {
   const [referralMessage, setReferralMessage] = useState('');
 
   useEffect(() => {
+    if (__DEV__ && preview) return;
     AsyncStorage.getItem('@pending_referral_code').then(code => {
       if (code) setReferralCode(code);
     });
@@ -87,6 +88,7 @@ export default function OnboardingScreen() {
       return;
     }
 
+    if (__DEV__ && preview) { setStep('avatar'); return; }
     setLoading(true);
     const { data: existing } = await supabase
       .from('profiles')
@@ -121,6 +123,7 @@ export default function OnboardingScreen() {
       return null;
     }
 
+    if (__DEV__ && preview) { setReferralStatus('success'); return code; }
     const { data, error } = await supabase
       .from('profiles')
       .select('username')
@@ -158,7 +161,7 @@ export default function OnboardingScreen() {
         flagEmojiToCca2(selectedFlag),
         code
       );
-      if (code) await AsyncStorage.removeItem('@pending_referral_code');
+      if (code && !(__DEV__ && preview)) await AsyncStorage.removeItem('@pending_referral_code');
     } catch (err: any) {
       Alert.alert(t('onboarding.error'), err.message ?? 'Failed to create profile');
     } finally {
@@ -196,6 +199,9 @@ export default function OnboardingScreen() {
         {/* ── Username Step ──────────────────────────────────────────────────── */}
         {step === 'username' && (
           <View style={styles.stepContainerUsername}>
+            {__DEV__ && !preview && <TouchableOpacity onPress={() => navigation?.navigate('ExperienceLab')} style={{padding:12}}>
+              <Text style={{color:'#2ae8c8'}}>DEV · Replay first-time experience</Text>
+            </TouchableOpacity>}
             <Text style={styles.stepEmoji}>🌍</Text>
             <Text style={styles.stepTitle}>{t('onboarding.chooseName')}</Text>
             <Text style={styles.stepSubtitle}>{t('onboarding.usernameSubtitle')}</Text>

@@ -53,7 +53,7 @@ function QuestChest({ source, color, ready, dim, onPress }: { source: any; color
   );
 }
 
-export default function DailyQuestsCard({ refreshKey = 0, onOpenChest, onOpenConquerorChest, open = true, onToggle, onUpgrade }: { refreshKey?: number; onOpenChest: () => void; onOpenConquerorChest: (ready: boolean) => void; open?: boolean; onToggle?: () => void; onUpgrade?: () => void }) {
+export default function DailyQuestsCard({ preview, refreshKey = 0, onOpenChest, onOpenConquerorChest, open = true, onToggle, onUpgrade }: { preview?: DailyQuestsState; refreshKey?: number; onOpenChest: () => void; onOpenConquerorChest: (ready: boolean) => void; open?: boolean; onToggle?: () => void; onUpgrade?: () => void }) {
   useLocale();
   const { profile, refreshProfile, syncMaps } = useAuth();
   const { showAlert } = useAlert();
@@ -65,13 +65,19 @@ export default function DailyQuestsCard({ refreshKey = 0, onOpenChest, onOpenCon
   const busy = useRef(false);
 
   const load = useCallback(async () => {
+    if (__DEV__ && preview) {
+      setState(preview);
+      const medium = preview.quests.find(q => q.slot === 2)!;
+      setChest({tier:1,progress:0,available:medium.progress>=medium.target && !medium.claimed,server_date:'demo',last_claim_date:null,reward:null});
+      return;
+    }
     if (!profile?.id) return;
     try {
       const [q, c] = await Promise.all([fetchDailyQuests(), supabase.rpc('get_daily_chest')]);
       setState(q); setFailed(false); setErrMsg('');
       if (c.data) setChest(c.data as ChestState);
     } catch (e) { setFailed(true); setErrMsg(e instanceof Error ? e.message : String(e)); }
-  }, [profile?.id]);
+  }, [profile?.id, preview]);
 
   useFocusEffect(useCallback(() => { void load(); }, [load, refreshKey]));
 
@@ -90,6 +96,11 @@ export default function DailyQuestsCard({ refreshKey = 0, onOpenChest, onOpenCon
     if (busy.current) return;
     busy.current = true;
     try {
+      if (__DEV__ && preview) {
+        setState(prev => prev && {...prev,quests:prev.quests.map(row => row.slot===q.slot ? {...row,claimed:true}:row)});
+        showToast({title:t('dailyQuests.rewardToast'),message:t('dailyQuests.gold',{n:q.reward_gold})});
+        return;
+      }
       const r = await claimDailyQuest(q.slot);
       playPurchasedItem();
       showToast({

@@ -40,7 +40,13 @@ function serialize(work: () => Promise<void>) {
   queue = queue.then(work).catch(() => {});
   return queue;
 }
+export const replayEvents: string[] = [];
 export function track(event: EventName, props: Record<string, string | number | boolean> = {}) {
+  if (typeof __DEV__ !== 'undefined' && __DEV__) {
+    replayEvents.unshift(event + ' ' + JSON.stringify(props));
+    replayEvents.length = Math.min(60, replayEvents.length);
+    return;
+  }
   void serialize(async () => {
     if (!loaded) {
       installation = await AsyncStorage.getItem(INSTALL);

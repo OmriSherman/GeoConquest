@@ -39,6 +39,7 @@ import WondersView, { WonderCarousel } from '../components/WondersView';
 import XpRingDisplay from '../components/XpRingDisplay';
 import { compactNumber } from '../lib/weeklyChallenge';
 import { XpAmount, XpIcon } from '../components/XpIcon';
+import { challengeVisible, useExperiencePreview } from '../lib/experiencePreview';
 import WelcomeChest from '../components/WelcomeChest';
 import { starterCopy } from '../lib/starterCopy';
 import { cfg } from '../lib/gameConfig';
@@ -70,6 +71,7 @@ function MenuRow({ icon, label, value, color = '#fff', onPress }: { icon: React.
 }
 
 export default function PassportScreen({ navigation, route }: any) {
+  const preview = useExperiencePreview();
   const { profile, signOut, user, shareReferralLink, unlockedItems } = useAuth();
   const { ownedCountries, goldBalance } = useGame();
   const { showAlert } = useAlert();
@@ -283,7 +285,7 @@ export default function PassportScreen({ navigation, route }: any) {
       {tab === 'collection' && <CollectionView />}
       {tab === 'main' && (
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        {getLevelInfo(profile?.xp ?? 0).level < 3 && (
+        {(preview?.level ?? getLevelInfo(profile?.xp ?? 0).level) < 3 && (
           <TouchableOpacity style={{backgroundColor:'#ffd75d',borderRadius:16,padding:16,marginBottom:12}}
             onPress={() => navigation.navigate('Quizzes',{screen:'QuizMenu'})}>
             <Text style={{textAlign:'center',color:'#181528',fontSize:18,fontWeight:'900'}}>{starterCopy().play} · {t('quiz.flag')}</Text>
@@ -315,7 +317,7 @@ export default function PassportScreen({ navigation, route }: any) {
         </ViewShot>
         )} />
 
-        {(profile?.is_conquerer || getLevelInfo(profile?.xp ?? 0).level >= cfg('dc.unlock_level')) && <DailyChallengeCard />}
+        {challengeVisible(preview?.level ?? getLevelInfo(profile?.xp ?? 0).level, preview?.conqueror ?? !!profile?.is_conquerer, cfg('dc.unlock_level')) && <DailyChallengeCard preview={!!preview}/>}
 
         <TouchableOpacity style={styles.accBtn} onPress={() => setShowAccomplishments(true)}>
           <Ionicons name="trophy-outline" size={20} color="#FFD700" />

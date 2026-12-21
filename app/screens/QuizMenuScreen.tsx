@@ -1,3 +1,4 @@
+import { useExperiencePreview } from '../lib/experiencePreview';
 import { freeMaps, track } from '../lib/retention';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, Modal, StyleSheet, Text, TouchableOpacity, View, ScrollView } from 'react-native';
@@ -195,11 +196,13 @@ export default function QuizMenuScreen({ navigation }: Props) {
     return { borderColor: pal.badgeBorder, backgroundColor: pal.badgeBorder + '40' };
   };
   const gold = profile?.gold_balance ?? 0;
-  const playerLevel = getLevelInfo(profile?.xp ?? 0).level;
+  const preview = useExperiencePreview();
+  const playerLevel = preview?.level ?? getLevelInfo(profile?.xp ?? 0).level;
   const isConqueror = profile?.is_conquerer ?? false;
   const [showAll,setShowAll] = useState(false);
-  const beginner = !showAll && playerLevel < 3 && !isConqueror && !DEV_MODE;
-  const skipMapCheck = freeMaps(profile) || isConqueror || unlockedItems.has('upgrade_infinite_maps'); // Conqueror or the Unlimited Maps purchase: no maps at all
+  const beginner = !showAll && playerLevel < 3 && (preview ? !preview.conqueror : !isConqueror && !DEV_MODE);
+  useEffect(() => { setShowAll(false); },[preview]);
+  const skipMapCheck = preview ? preview.mapsFree || preview.conqueror : freeMaps(profile) || isConqueror || unlockedItems.has('upgrade_infinite_maps'); // Conqueror or the Unlimited Maps purchase: no maps at all
 
   const TICKET_COST = 2000;
   const PACK_COST = 8500;
@@ -419,7 +422,7 @@ export default function QuizMenuScreen({ navigation }: Props) {
       )}
 
       <ScrollView contentContainerStyle={styles.container}>
-        {DEV_MODE && <TouchableOpacity
+        {DEV_MODE && !preview && <TouchableOpacity
           accessibilityRole="switch"
           accessibilityState={{ checked: previewQuizLocks }}
           accessibilityLabel={t('quizMenu.previewLocks')}
@@ -428,7 +431,7 @@ export default function QuizMenuScreen({ navigation }: Props) {
         >
           <Text style={{ color: '#2ae8c8', textAlign: 'center', fontWeight: '700' }}>DEV · {previewQuizLocks ? 'Quizzes locked — tap to unlock all' : 'Quizzes unlocked — tap to preview locks'}</Text>
         </TouchableOpacity>}
-        {DEV_MODE && <TouchableOpacity
+        {DEV_MODE && !preview && <TouchableOpacity
           accessibilityRole="switch"
           accessibilityState={{ checked: devConquerorEnabled }}
           accessibilityLabel="Toggle Conqueror membership"
@@ -437,7 +440,7 @@ export default function QuizMenuScreen({ navigation }: Props) {
         >
           <Text style={{ color: '#d8b4fe', textAlign: 'center', fontWeight: '700' }}>DEV · Conqueror {devConquerorEnabled ? 'enabled' : 'disabled'} — tap to toggle</Text>
         </TouchableOpacity>}
-        {DEV_MODE && <TouchableOpacity
+        {DEV_MODE && !preview && <TouchableOpacity
           accessibilityRole="switch"
           accessibilityState={{ checked: devOwnAllItems }}
           accessibilityLabel="Toggle owning all avatars and items"

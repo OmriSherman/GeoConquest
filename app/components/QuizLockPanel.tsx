@@ -13,6 +13,7 @@ import { useUpgradeBuy } from '../lib/useUpgradeBuy';
 export type LockedQuiz = 'CapitalsQuiz' | 'BordersQuiz' | 'BorderDrawQuiz' | 'TrailQuiz' | 'CompassQuiz' | 'Gauntlet' | 'PigmentHunt';
 
 // ponytail: module flag for the dev "preview locks" toggle on the quiz menu; dev-only, so no context needed
+import {useExperiencePreview} from '../lib/experiencePreview';
 let devPreviewLocks = false;
 export const setDevPreviewLocks = (v: boolean) => { devPreviewLocks = v; };
 
@@ -23,12 +24,13 @@ export type QuizLock = { locked: boolean; badge: string; title: string; body: st
 export function useQuizLock(quiz: LockedQuiz): QuizLock {
   const { unlockedItems, profile } = useAuth();
   const wonders = useWondersUnlock();
-  const level = getLevelInfo(profile?.xp ?? 0).level;
-  const owns = (id: string) => (DEV_MODE ? !devPreviewLocks : unlockedItems.has(id));
+  const demo = useExperiencePreview();
+  const level = demo?.level ?? getLevelInfo(profile?.xp ?? 0).level;
+  const owns = (id: string) => (demo ? false : DEV_MODE ? !devPreviewLocks : unlockedItems.has(id));
   const byLevel = (key: string, fallback: number | undefined, name: string): QuizLock => {
     const need = cfg(key, fallback);
     return {
-      locked: DEV_MODE ? devPreviewLocks : level < need,
+      locked: DEV_MODE && !demo ? devPreviewLocks : level < need,
       badge: `Lvl ${need}`,
       title: t('quizMenu.quizLocked'),
       body: t('quizMenu.reachLevelBody', { level: need, quiz: name, current: level }),
@@ -52,7 +54,7 @@ export function useQuizLock(quiz: LockedQuiz): QuizLock {
     case 'CompassQuiz': return byLevel('level.compass', undefined, t('compass.title'));
     case 'Gauntlet': return byLevel('level.gauntlet', 90, t('quiz.gauntlet'));
     case 'PigmentHunt': return {
-      locked: DEV_MODE ? devPreviewLocks : !wonders.unlocked,
+      locked: demo ? true : DEV_MODE ? devPreviewLocks : !wonders.unlocked,
       badge: t('wonders.title'),
       title: t('quizMenu.quizLocked'),
       body: t('wonders.huntLockedBody', { level: wonders.levelReq, countries: wonders.countriesReq }),

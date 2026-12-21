@@ -1,3 +1,5 @@
+import { previewExperience, useExperiencePreview } from '../lib/experiencePreview';
+import { listenForTestTap } from '../lib/welcomeReminder';
 import { AppState } from 'react-native';
 import { REGISTERED, INTRO, track } from '../lib/retention';
 import StarterScreen from '../screens/StarterScreen';
@@ -195,6 +197,8 @@ function QuizNavigator() {
 // ─── Main tabs ────────────────────────────────────────────────────────────────
 
 function MainNavigator() {
+  const demo = useExperiencePreview();
+
   const insets = useSafeAreaInsets();
   const bottomPadding = Math.max(insets.bottom, 20);
   const tabBarStyle = {
@@ -261,6 +265,10 @@ function MainNavigator() {
         }}
       />
     </MainTab.Navigator>
+    {__DEV__ && demo && <TouchableOpacity onPress={() => previewExperience(null)}
+      style={{position:'absolute',right:8,top:insets.top+2,backgroundColor:'#145450',borderRadius:10,padding:10}}>
+      <Text style={{color:'white'}}>Lv {demo.level} · End preview</Text>
+    </TouchableOpacity>}
     <StarterTour bottom={tabBarStyle.height} navigate={(screen, params) => {
       navigationRef.dispatch(CommonActions.navigate({name:'Main',params:{screen,params}}));
     }}/>
@@ -274,6 +282,13 @@ export default function AppNavigator() {
   const { session, loading, needsUsername, profile, refreshProfile } = useAuth();
   const { questToast, questHighlightId, clearQuestToast } = useGame();
 
+  useEffect(() => { if (__DEV__ && !session) previewExperience(null); }, [session?.user.id]);
+  useEffect(() => {
+    if (!__DEV__ || loading) return;
+    return listenForTestTap(() => {
+      if (navigationRef.isReady()) navigationRef.navigate('ExperienceLab',{testTap:Date.now()});
+    });
+  },[loading]);
   const launched = React.useRef(false);
   useEffect(() => {
     if (loading) return;
@@ -413,6 +428,7 @@ export default function AppNavigator() {
                 />
               </>
             )}
+            {__DEV__ && <RootStack.Screen name="ExperienceLab" getComponent={() => require('../screens/ExperienceLab').default} />}
           </RootStack.Navigator>
           {session && !needsUsername && (
             <QuestToastBanner

@@ -43,7 +43,7 @@ function quizCount(n: number) {
 }
 
 // conquerorRequest opens this same modal for the Conqueror mission's chest (looks identical; claims the Conqueror chest instead); conquerorReady = the mission is done
-export default function DailyRewardModal({ inventoryRequest = 0, openRequest = 0, conquerorRequest = 0, conquerorReady = false, onClaimed }: { inventoryRequest?: number; openRequest?: number; conquerorRequest?: number; conquerorReady?: boolean; onClaimed?: () => void }) {
+export default function DailyRewardModal({ demoAvailable, inventoryRequest = 0, openRequest = 0, conquerorRequest = 0, conquerorReady = false, onClaimed }: { demoAvailable?: boolean; inventoryRequest?: number; openRequest?: number; conquerorRequest?: number; conquerorReady?: boolean; onClaimed?: () => void }) {
   useLocale();
   const { profile, claimDailyReward, unlockedItems, refreshProfile } = useAuth();
   const { showNotEnoughGoldAlert } = useAlert();
@@ -112,21 +112,30 @@ export default function DailyRewardModal({ inventoryRequest = 0, openRequest = 0
     if (inventoryRequest > 0) { setVisible(false); setInventoryVisible(true); void loadPotions(); }
   }, [inventoryRequest, loadPotions]);
   const load = useCallback(async () => {
+    if (__DEV__ && demoAvailable !== undefined) {
+      setChest({tier:1,progress:0,available:demoAvailable,server_date:'demo',last_claim_date:null,reward:null});
+      return;
+    }
     if (!profile?.id || opening.current) return;
     const { data, error: failure } = await supabase.rpc('get_daily_chest');
     if (!mounted.current || opening.current) return;
     if (failure || !data) { setError(t('errors.loadChest')); return; }
     const state = data as ChestState;
     setChest(state); setError('');
-    // Daily Quests: the chest no longer pops up on its own; it opens from the Hard quest row.
+    // Daily Quests: the chest no longer pops up on its own; it opens from the Medium quest row.
   }, [profile?.id]);
   useEffect(() => {
-    if (openRequest > 0) { setConq(false); setReward(null); setPhase('ready'); setVisible(true); void load(); }
+    if (openRequest > 0) {
+      if (__DEV__ && demoAvailable !== undefined) {
+        setPreviewTier(demoAvailable ? 1 : null); setPreviewAvailable(demoAvailable); setPreviewKind('gold');
+      }
+      setConq(false); setReward(null); setPhase('ready'); setVisible(true); void load(); }
   }, [openRequest, load]);
   useEffect(() => {
     if (conquerorRequest > 0) { setConq(true); setReward(null); setPhase('ready'); setError(''); setVisible(true); void load(); }
   }, [conquerorRequest, load]);
   useFocusEffect(useCallback(() => {
+    if (__DEV__ && demoAvailable !== undefined) { void load(); return; }
     void load(); void loadPotions();
     const sub = AppState.addEventListener('change', state => { if (state === 'active') { void load(); void loadPotions(); } });
     const timer = setInterval(() => { if (AppState.currentState === 'active') void load(); }, 60000);
@@ -189,6 +198,8 @@ export default function DailyRewardModal({ inventoryRequest = 0, openRequest = 0
           ...(previewKind.includes('potion') ? { duration: selectedTier.duration, boost_percent: 50 } : {}),
         };
         state = { tier: previewTier, progress: previewProgress, last_claim_date: null, available: false, reward: got, server_date: new Date().toISOString().slice(0, 10) };
+      } else if (__DEV__ && demoAvailable !== undefined) {
+        throw new Error('Replay is locked');
       } else if (conq) {
         const [r] = await Promise.all([claimConquerorChest(), animation]);
         got = r;
@@ -273,7 +284,7 @@ export default function DailyRewardModal({ inventoryRequest = 0, openRequest = 0
   const daysPerUpgrade = 4; // same pace for everyone: Conquerors already get a second chest a day from their mission
   const remainingDays = Math.max(0, daysPerUpgrade - progress);
   const nextChestText = t('dailyChest.nextChestTomorrow', { tier: tierName(tier.name) });
-  const locked = !conq && !isPreview && !!chest && !chest.available && chest.last_claim_date !== chest.server_date; // today's Hard quest not done yet
+  const locked = !conq && !isPreview && !!chest && !chest.available && chest.last_claim_date !== chest.server_date; // today's Medium quest not done yet
   const conqLocked = conq && !conquerorReady && phase !== 'revealed';
   const canOpen = isPreview ? previewAvailable : conq ? conquerorReady && phase !== 'revealed' : !!chest?.available;
   const selectPreview = (update: () => void) => { update(); setReward(null); setPhase('ready'); setError(''); };
@@ -292,7 +303,7 @@ export default function DailyRewardModal({ inventoryRequest = 0, openRequest = 0
         ))}
       </View>
     )}
-    {__DEV__ && <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('dailyChest.accessibility.openPreview')} style={styles.previewButton} onPress={() => { setPreviewTier(chest?.tier ?? 1); setPreviewProgress(chest?.progress ?? 0); setPreviewKind('gold'); setPreviewAvailable(true); setReward(null); setPhase('ready'); setError(''); setVisible(true); }}><Text style={styles.previewButtonText}>{t('dailyChest.developerPreview')}</Text></TouchableOpacity>}
+    {__DEV__ && demoAvailable === undefined && <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('dailyChest.accessibility.openPreview')} style={styles.previewButton} onPress={() => { setPreviewTier(chest?.tier ?? 1); setPreviewProgress(chest?.progress ?? 0); setPreviewKind('gold'); setPreviewAvailable(true); setReward(null); setPhase('ready'); setError(''); setVisible(true); }}><Text style={styles.previewButtonText}>{t('dailyChest.developerPreview')}</Text></TouchableOpacity>}
     <Modal visible={visible} transparent animationType="fade" onRequestClose={close} statusBarTranslucent>
       <View style={styles.overlay}><View style={[styles.card, { borderColor: tier.color }]}>
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>

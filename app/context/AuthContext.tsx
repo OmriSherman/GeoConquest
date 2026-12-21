@@ -1436,6 +1436,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
 // ─── Hook ─────────────────────────────────────────────────────────────────────
 
+// Local to the developer replay route. The actual Supabase session stays mounted.
+export function ReplayAccount({children, onSignUp, onSaved}: {
+  children: React.ReactNode; onSignUp:()=>void; onSaved:()=>void;
+}) {
+  const real = useAuth();
+  if (!__DEV__) return null;
+  const login = async () => onSignUp();
+  return <AuthContext.Provider value={{
+    ...real,
+    profile: {id:'replay',xp:100,gold_balance:500,is_conquerer:false,created_at:new Date().toISOString()} as Profile,
+    signIn:login, signInWithGoogle:login, signInWithApple:login,
+    signUp:async () => { onSignUp(); return {user:null,session:null}; },
+    setUsername:async () => onSaved(),
+  }}>{children}</AuthContext.Provider>;
+}
+
 export function useAuth() {
   const ctx = useContext(AuthContext);
   if (!ctx) throw new Error('useAuth must be used within AuthProvider');

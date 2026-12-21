@@ -77,6 +77,9 @@ export default function SettingsScreen({ navigation }: any) {
         <View style={{ width: 26 }} />
       </View>
       <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }}>
+        {__DEV__ && <TouchableOpacity style={styles.card} onPress={() => navigation.navigate('ExperienceLab')}>
+          <Text style={{color:'#2ae8c8',padding:16,fontWeight:'800'}}>DEV · Replay first-time experience</Text>
+        </TouchableOpacity>}
         <TouchableOpacity style={{paddingVertical:14}} onPress={async () => {
           if (!profile) return;
           await AsyncStorage.setItem(tourKey(profile.id),'0');

@@ -28,7 +28,7 @@ const { PGlite } = require('@electric-sql/pglite'),
  create function private.quest_progress(uuid,date,user_daily_quests) returns int language sql as $$select 10$$;
  create function private.daily_chest(boolean) returns jsonb language sql as $$select '{"available":true,"reward":{"kind":"gold","quantity":1}}'::jsonb$$;
  `);
-  for (const f of fs.readdirSync('supabase/migrations').filter((f) => f.startsWith('20261225')))
+  for (const f of fs.readdirSync('supabase/migrations').filter((f) => /^2026122[57]0[123]0000_(starter|medium_chest|retention_report)/.test(f)))
     await run(fs.readFileSync('supabase/migrations/' + f, 'utf8'));
   await run(
     "set role authenticated; insert into app_events(id,install_id,event,props) values(gen_random_uuid(),gen_random_uuid(),'first_open','{}')",

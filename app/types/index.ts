@@ -105,6 +105,7 @@ export interface QuizSession {
 // ─── Navigation ───────────────────────────────────────────────────────────────
 
 export type RootStackParamList = {
+  ExperienceLab: {testTap:number} | undefined;
   Auth: undefined;
   ChooseUsername: undefined;
   Main: undefined;

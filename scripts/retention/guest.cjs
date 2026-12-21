@@ -64,9 +64,9 @@ const lib = (mock['../lib/retention'] = load('lib/retention.ts'));
 const Screen = load('screens/StarterScreen.tsx').default;
 (async () => {
   let root;
-  const mount = () =>
+  const mount = (replay) =>
     act(async () => {
-      root = create(React.createElement(Screen, { navigation: { navigate: (n) => nav.push(n) } }));
+      root = create(React.createElement(Screen, { replay, navigation: { navigate: (n) => nav.push(n) } }));
     });
   const click = async (i = -1) =>
     act(async () => {
@@ -117,7 +117,45 @@ const Screen = load('screens/StarterScreen.tsx').default;
     ],
   );
   assert.deepEqual([0, 1, 2, 3, 4, 5].map(lib.starterCountry), ['PL', 'PL', 'JP', 'ES', 'TR', 'EG']);
-  console.log('Guest flow and event order passed');
+  global.__DEV__ = true;
+  const saved = JSON.stringify([...data]);
+  const uploads = events.length;
+  for (const score of [0, 1, 2, 3, 4, 5, 0]) {
+    await act(() => root.unmount());
+    await mount({start:'country',score});
+    await click();
+    assert.equal(root.root.findByType('Map').props.ownedCountries[0],lib.starterCountry(score));
+    await click();
+    assert.equal(root.root.findAllByType('Button').length,5);
+  }
+  await act(() => root.unmount());
+  await mount({start:'save',score:2});
+  await click();
+  assert.equal(nav.at(-1),'SignUp');
+  assert.equal(JSON.stringify([...data]), saved);
+  assert.equal(events.length,uploads);
+  assert.equal(lib.replayEvents.filter(e=>e.startsWith('country_conquered')).length,7);
+  mock['@react-navigation/native']={useFocusEffect:fn=>React.useEffect(fn,[fn])};
+  mock['react-native'].Image='Image';
+  mock['../context/AuthContext']={useAuth:()=>({user:null})};
+  mock['../context/GameContext']={useGame:()=>({})};
+  mock['../lib/supabase']={supabase:{rpc:()=>assert.fail('Unexpected RPC')}};
+  mock['../lib/welcomeReminder']={};
+  mock['../lib/dailyChest']={CHEST_TIERS:[{},{},{open:1,closed:2}]};
+  const Chest=load('components/WelcomeChest.tsx').default;
+  for(const day of [1,2,2,3,4,5,6,7]){
+    await act(()=>root.unmount());
+    await act(async()=>{root=create(React.createElement(Chest,{preview:{day,streak:day,claimed:false}}))});
+    await click();
+    if(day>1) assert.ok(JSON.stringify(root.toJSON()).includes('+'+[0,0,500,100,150,200,250,500][day]));
+  }
+  assert.equal(JSON.stringify([...data]), saved);
+  assert.equal(events.length, uploads);
+  const {challengeVisible}=load('lib/experiencePreview.ts');
+  assert.equal(challengeVisible(9,false,10),false);
+  assert.equal(challengeVisible(10,false,10),true);
+  assert.equal(challengeVisible(1,true,10),true);
+  console.log('Guest flow, reward previews, challenge gate, event order and replay isolation passed');
 })().catch((e) => {
   console.error(e);
   process.exitCode = 1;

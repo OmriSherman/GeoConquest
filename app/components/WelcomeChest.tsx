@@ -1,5 +1,6 @@
-import React, { useCallback, useState } from 'react';
-import { Alert, AppState, Image, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import * as Haptics from 'expo-haptics';
+import { Alert, Animated, AppState, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '../context/AuthContext';
@@ -10,8 +11,11 @@ import { starterCopy } from '../lib/starterCopy';
 import { cancelWelcome, enableWelcome, reminderEnabled } from '../lib/welcomeReminder';
 import { CHEST_TIERS } from '../lib/dailyChest';
 import { t } from '../lib/i18n';
+import { playChestBurst, playChestRumble, playXpGain } from '../lib/audio';
+import TopFallConfetti from './TopFallConfetti';
 
-export default function WelcomeChest() {
+export default function WelcomeChest({preview}: {preview?: {day:number;streak:number;claimed:boolean}}) {
+  const demo = __DEV__ ? preview : undefined;
   const { user, refreshProfile } = useAuth();
   const { loadGameData } = useGame();
   const [ready, setReady] = useState<boolean>();
@@ -21,10 +25,57 @@ export default function WelcomeChest() {
   const [reward, setReward] = useState(0);
   const [failed, setFailed] = useState(false);
   const copy = starterCopy();
-  const uid = user!.id;
+  const uid = demo ? 'replay' : user!.id;
+  const wobble = useRef(new Animated.Value(0)).current;
+  const [shown, setShown] = useState(0);
+
+  // Chest pops open: burst sound, success buzz, confetti and the gold ticking up.
+  useEffect(() => {
+    if (!reward) return;
+    setShown(0);
+    void playChestBurst(reward >= 500);
+    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    let stop = false;
+    const start = Date.now();
+    void playXpGain(900, 12, () => stop);
+    const id = setInterval(() => {
+      const p = Math.min(1, (Date.now() - start) / 900);
+      setShown(Math.round(reward * p));
+      if (p === 1) clearInterval(id);
+    }, 30);
+    return () => {
+      stop = true;
+      clearInterval(id);
+    };
+  }, [reward]);
+
+  async function openChest() {
+    setBusy(true);
+    try {
+      void playChestRumble();
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+      await new Promise<void>((done) =>
+        Animated.sequence([0.6, -0.6, 0.9, -0.9, 1, -1, 0].map((toValue) => Animated.timing(wobble, { toValue, duration: 90, useNativeDriver: true }))).start(() => done()),
+      );
+      await check(true);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   const check = useCallback(
     async (open = false) => {
+      if (demo) {
+        const {day,streak,claimed} = demo;
+        const gold = open && !claimed ? [0,0,500,100,150,200,250,500][day] : 0;
+        setReady(day === 1 ? false : day === 2 && !claimed && !open ? true : undefined);
+        setWeek({days:day,streak,bonus:day > 2 && !claimed && !open});
+        if (gold) {
+          setReward(gold);
+          if (day === 2) track('welcome_chest',{gold});
+        }
+        return;
+      }
       setBusy(true);
       try {
         const raw = await AsyncStorage.getItem(starterKey(uid));
@@ -61,6 +112,7 @@ export default function WelcomeChest() {
   useFocusEffect(
     useCallback(() => {
       void check();
+      if (demo) return;
       const sub = AppState.addEventListener('change', (state) => {
         if (state === 'active') void check();
       });
@@ -72,7 +124,10 @@ export default function WelcomeChest() {
   return (
     <View style={s.panel}>
       {(ready !== undefined || reward > 0) && (
-        <Image source={reward ? CHEST_TIERS[2].open : CHEST_TIERS[2].closed} style={s.image} />
+        <Animated.Image
+          source={reward ? CHEST_TIERS[2].open : CHEST_TIERS[2].closed}
+          style={[s.image, { transform: [{ rotate: wobble.interpolate({ inputRange: [-1, 1], outputRange: ['-12deg', '12deg'] }) }] }]}
+        />
       )}
       <View style={{ flex: 1 }}>
         {week && (
@@ -99,7 +154,7 @@ export default function WelcomeChest() {
           {failed
             ? t('common.error')
             : reward
-              ? '🪙  +' + reward
+              ? '🪙  +' + shown
               : ready
                 ? copy.ready
                 : ready === false
@@ -112,13 +167,16 @@ export default function WelcomeChest() {
                         ? copy.play + '  →  🪙 +' + [0, 0, 100, 150, 200, 250, 500][week.days]
                         : ''}
         </Text>
+        {reward > 0 && <TopFallConfetti key={reward} />}
         {(failed || ready || week?.bonus || canRemind || reward > 0) && (
           <TouchableOpacity
             disabled={busy}
             style={s.button}
             onPress={async () => {
-              if (failed || ready || week?.bonus) return check(!!ready || !!week?.bonus);
+              if (ready || week?.bonus) return openChest();
+              if (failed) return check();
               if (reward) return setReward(0);
+              if (demo) { setEnabled(!enabled); track('notif_permission',{status:enabled?'cancelled':'granted'}); return; }
               setBusy(true);
               try {
                 if (enabled) {

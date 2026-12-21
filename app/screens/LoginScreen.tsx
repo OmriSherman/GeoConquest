@@ -23,7 +23,7 @@ type Props = {
   navigation: StackNavigationProp<AuthStackParamList, 'Login'>;
 };
 
-export default function LoginScreen({ navigation }: Props) {
+export default function LoginScreen({ navigation, preview }: Props & {preview?:boolean}) {
   const { signIn, signInWithGoogle, signInWithApple } = useAuth();
   const bgSource = require('../../assets/login screen bg.gif');
   const [email, setEmail] = useState('');
@@ -65,6 +65,7 @@ export default function LoginScreen({ navigation }: Props) {
       Alert.alert(t('login.error'), t('login.enterEmail'));
       return;
     }
+    if (__DEV__ && preview) { setForgotSent(true); return; }
     setForgotLoading(true);
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(forgotEmail.trim(), {
@@ -116,6 +117,9 @@ export default function LoginScreen({ navigation }: Props) {
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
           <View style={styles.inner}>
+            {__DEV__ && !preview && <TouchableOpacity style={{padding:12}} onPress={() => navigation.getParent()?.navigate('ExperienceLab')}>
+              <Text style={{color:'#2ae8c8',textAlign:'center'}}>DEV · Replay first-time experience</Text>
+            </TouchableOpacity>}
             {/* Hero text — floats over the animated map */}
             <View style={styles.heroSection}>
               <Text style={styles.title}>GeoConquest</Text>
