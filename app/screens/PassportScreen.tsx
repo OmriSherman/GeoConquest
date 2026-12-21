@@ -39,6 +39,9 @@ import WondersView, { WonderCarousel } from '../components/WondersView';
 import XpRingDisplay from '../components/XpRingDisplay';
 import { compactNumber } from '../lib/weeklyChallenge';
 import { XpAmount, XpIcon } from '../components/XpIcon';
+import WelcomeChest from '../components/WelcomeChest';
+import { starterCopy } from '../lib/starterCopy';
+import { cfg } from '../lib/gameConfig';
 import { getLevelInfo } from '../lib/xpSystem';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
@@ -280,6 +283,13 @@ export default function PassportScreen({ navigation, route }: any) {
       {tab === 'collection' && <CollectionView />}
       {tab === 'main' && (
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        {getLevelInfo(profile?.xp ?? 0).level < 3 && (
+          <TouchableOpacity style={{backgroundColor:'#ffd75d',borderRadius:16,padding:16,marginBottom:12}}
+            onPress={() => navigation.navigate('Quizzes',{screen:'QuizMenu'})}>
+            <Text style={{textAlign:'center',color:'#181528',fontSize:18,fontWeight:'900'}}>{starterCopy().play} · {t('quiz.flag')}</Text>
+          </TouchableOpacity>
+        )}
+        {user && <WelcomeChest key={user.id}/>}
         {/* World Map */}
         <WonderCarousel map={(
         <ViewShot ref={mapCaptureRef} style={styles.mapSection}>
@@ -305,7 +315,7 @@ export default function PassportScreen({ navigation, route }: any) {
         </ViewShot>
         )} />
 
-        <DailyChallengeCard />
+        {(profile?.is_conquerer || getLevelInfo(profile?.xp ?? 0).level >= cfg('dc.unlock_level')) && <DailyChallengeCard />}
 
         <TouchableOpacity style={styles.accBtn} onPress={() => setShowAccomplishments(true)}>
           <Ionicons name="trophy-outline" size={20} color="#FFD700" />

@@ -1,3 +1,4 @@
+import { freeMaps, track } from '../lib/retention';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, Modal, StyleSheet, Text, TouchableOpacity, View, ScrollView } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -135,7 +136,7 @@ export default function QuizMenuScreen({ navigation }: Props) {
   const [showTicketModal, setShowTicketModal] = useState(false);
   const [showMapsModal, setShowMapsModal] = useState(false);
   useEffect(() => { if (showTicketModal && ticketAdsRemaining > 0) logAdEvent('ticket_menu', 'offered'); }, [showTicketModal]);
-  useEffect(() => { if (showMapsModal) logAdEvent('map_menu', 'offered'); }, [showMapsModal]);
+  useEffect(() => { if (showMapsModal && maps <= 0) track('maps_empty_shown'); if (showMapsModal) logAdEvent('map_menu', 'offered'); }, [showMapsModal]);
   const [foundFrag, setFoundFrag] = useState<{ frag: Frag; count?: number; already?: boolean } | null>(null);
   const buzzTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const buzzLoop = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -196,7 +197,9 @@ export default function QuizMenuScreen({ navigation }: Props) {
   const gold = profile?.gold_balance ?? 0;
   const playerLevel = getLevelInfo(profile?.xp ?? 0).level;
   const isConqueror = profile?.is_conquerer ?? false;
-  const skipMapCheck = isConqueror || unlockedItems.has('upgrade_infinite_maps'); // Conqueror or the Unlimited Maps purchase: no maps at all
+  const [showAll,setShowAll] = useState(false);
+  const beginner = !showAll && playerLevel < 3 && !isConqueror && !DEV_MODE;
+  const skipMapCheck = freeMaps(profile) || isConqueror || unlockedItems.has('upgrade_infinite_maps'); // Conqueror or the Unlimited Maps purchase: no maps at all
 
   const TICKET_COST = 2000;
   const PACK_COST = 8500;
@@ -402,7 +405,7 @@ export default function QuizMenuScreen({ navigation }: Props) {
         </View>
       </View>
 
-      {!profile?.is_conquerer && (
+      {!beginner && !profile?.is_conquerer && (
         <TouchableOpacity
           style={styles.commanderBanner}
           onPress={() => navigation.getParent()?.navigate('Premium')}
@@ -518,9 +521,18 @@ export default function QuizMenuScreen({ navigation }: Props) {
             <View style={styles.regularGrid}>{QUIZZES.map((q, i) => q.category === cat ? renderQuiz(q, i) : null)}</View>
           </React.Fragment>
         );
+        if (beginner) return <>
+          <View style={styles.regularGrid}>
+            {QUIZZES.map((quiz,i) => quiz.category === 'regular' ? renderQuiz(quiz,i) : null)}
+          </View>
+          <TouchableOpacity onPress={() => setShowAll(true)} style={{padding:16}}>
+            <Text style={{textAlign:'center',color:'#ffd75d',fontWeight:'700'}}>{t('quizMenu.uniqueQuizzes')}  +</Text>
+          </TouchableOpacity>
+        </>;
         return [renderQuiz(QUIZZES[0], 0), grid('regular', 'quizMenu.regularQuizzes'), grid('unique', 'quizMenu.uniqueQuizzes')];
         })()}
 
+        {!beginner && <>
         <Text style={styles.quizCategoryTitle}>{t('quizMenu.legendaryQuizzes')}</Text>
         {(() => {
           const gauntletLocked = !!locks.Gauntlet?.locked;
@@ -619,6 +631,7 @@ export default function QuizMenuScreen({ navigation }: Props) {
           );
         })()}
 
+        </>}
       </ScrollView>
 
       {/* Gold shop */}

@@ -22,6 +22,7 @@ const EMPIRE_THRESHOLDS: Record<number, string> = {
 
 interface GameContextValue {
   goldBalance: number;
+  loadGameData: () => Promise<void>;
   ownedCountries: string[]; // array of cca2 codes
   loadingGame: boolean;
   questToast: string | null;
@@ -267,7 +268,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   return (
     <GameContext.Provider
       value={{
-        goldBalance, ownedCountries, loadingGame,
+        goldBalance, ownedCountries, loadingGame, loadGameData,
         addGold, purchaseCountry, bulkPurchaseCountries, isOwned, canAfford,
         questToast, questHighlightId, clearQuestToast, triggerQuestToast,
       }}

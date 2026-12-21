@@ -20,10 +20,10 @@ const CONQ_COLOR = '#C9A2FF'; // Conqueror quest (slot 4)
 const CONQ_ICON = require('../../assets/avatars/conqueror.png');
 const CALENDAR_ICON = require('../../assets/avatars/calendar.png');
 const MAP_ICON = require('../../assets/avatars/ancient_map.png');
-// reward button icon: recolored copies of gold_bag.png in the Easy / Medium tier colors
+// reward button icon: recolored copies of gold_bag.png in the Easy / Hard tier colors
 const REWARD_BAG = { easy: require('../../assets/avatars/gold_bag_easy.png'), medium: require('../../assets/avatars/gold_bag_medium.png') } as const;
 
-// Chest button at the end of the Hard / Conqueror mission (same button as the other missions' rewards).
+// Chest button at the end of the Medium / Conqueror mission (same button as the other missions' rewards).
 // When it can be opened it glows, pulses and wobbles to say "ready".
 function QuestChest({ source, color, ready, dim, onPress }: { source: any; color: string; ready: boolean; dim: boolean; onPress: () => void }) {
   const pulse = useRef(new Animated.Value(0)).current;
@@ -76,8 +76,8 @@ export default function DailyQuestsCard({ refreshKey = 0, onOpenChest, onOpenCon
   useFocusEffect(useCallback(() => { void load(); }, [load, refreshKey]));
 
   if (!profile) return null;
-  // A quest disappears once it is finished and collected: Easy/Medium when claimed, Hard once its chest is opened.
-  const isGone = (q: DailyQuest) => (q.slot === 3 ? q.progress >= q.target && !!chest && !chest.available : q.claimed);
+  // A quest disappears once it is finished and collected: Easy/Hard when claimed, Medium once its chest is opened.
+  const isGone = (q: DailyQuest) => (q.slot === 2 ? q.progress >= q.target && !!chest && !chest.available : q.claimed);
   // the Conqueror quest (slot 4) shows for everyone; non-Conquerors see it locked (same look as Conqueror-only shop items)
   const visible = state ? state.quests.filter((q) => !isGone(q)) : [];
   const conqLocked = (q: DailyQuest) => q.slot === 4 && !profile.is_conquerer;
@@ -110,11 +110,11 @@ export default function DailyQuestsCard({ refreshKey = 0, onOpenChest, onOpenCon
     } finally { busy.current = false; }
   };
 
-  // Easy / Medium: the reward button opens a small pop-up in the mission's tier color showing what it pays
+  // Easy / Hard: the reward button opens a small pop-up in the mission's tier color showing what it pays
   const [rewardFor, setRewardFor] = useState<DailyQuest | null>(null);
 
-  // What sits at the end of the progress bar: one round reward button per mission (a gift, or the chest for Hard / Conqueror),
-  // or Claim once an Easy / Medium mission is done.
+  // What sits at the end of the progress bar: one round reward button per mission (a gift, or the chest for Medium / Conqueror),
+  // or Claim once an Easy / Hard mission is done.
   const end = (q: DailyQuest, color: string) => {
     const done = q.progress >= q.target;
     if (q.claimed) return <Text style={styles.claimedText}>{t('dailyQuests.claimed')}</Text>;
@@ -125,8 +125,8 @@ export default function DailyQuestsCard({ refreshKey = 0, onOpenChest, onOpenCon
       </View>
     );
     if (q.slot === 4) return <QuestChest source={conqTier.closed} color={CONQ_COLOR} ready={done} dim={false} onPress={() => onOpenConquerorChest(done)} />;
-    // The chest can always be tapped: the popup says it is locked until the Hard quest is finished.
-    if (q.slot === 3) return <QuestChest source={chestTier.closed} color={color} ready={done && !!chest?.available} dim={done && !!chest && !chest.available} onPress={onOpenChest} />;
+    // The chest can always be tapped: the popup says it is locked until the Medium quest is finished.
+    if (q.slot === 2) return <QuestChest source={chestTier.closed} color={color} ready={done && !!chest?.available} dim={done && !!chest && !chest.available} onPress={onOpenChest} />;
     if (done) return <TouchableOpacity style={[styles.rbtn, styles.claimBtn, { borderColor: color, backgroundColor: color }]} onPress={() => void claim(q)}><Text style={styles.btnText}>{t('dailyQuests.claim')}</Text></TouchableOpacity>;
     return (
       <TouchableOpacity activeOpacity={0.8} style={[styles.rbtn, { borderColor: color }]} onPress={() => setRewardFor(q)}>
@@ -158,7 +158,7 @@ export default function DailyQuestsCard({ refreshKey = 0, onOpenChest, onOpenCon
               <Text style={[styles.questTitle, title.length > 42 && { fontSize: 12.5 }, title.length > 70 && { fontSize: 11.5 }]}>{title}</Text>
               <View style={styles.tierCol}>
                 {q.slot !== 4 && <Text style={[styles.tier, { color }]}>{t('dailyQuests.' + q.tier)}</Text>}
-                {q.tier === 'hard' && ((q.bonus_gold ?? 0) > 0 || (q.bonus_tickets ?? 0) > 0) && <QuestBonusRow gold={(q.bonus_gold ?? 0) * mult} xp={(q.bonus_xp ?? 0) * mult} tickets={q.bonus_tickets ?? 0} size={11} />}
+                {q.slot === 2 && ((q.bonus_gold ?? 0) > 0 || (q.bonus_tickets ?? 0) > 0) && <QuestBonusRow gold={(q.bonus_gold ?? 0) * mult} xp={(q.bonus_xp ?? 0) * mult} tickets={q.bonus_tickets ?? 0} size={11} />}
               </View>
             </View>
             <View style={styles.barRow}>

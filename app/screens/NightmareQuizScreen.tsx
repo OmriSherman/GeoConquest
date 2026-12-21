@@ -1,3 +1,4 @@
+import { track } from '../lib/retention';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -572,7 +573,7 @@ export default function NightmareQuizScreen({ navigation }: Props) {
             elapsedIntervalRef.current = setInterval(() => {
               setElapsedSec(Math.floor((Date.now() - quizStartRef.current) / 1000));
             }, 1000);
-            setReady(true);
+            track('quiz_start', { mode: 'nightmare' }); setReady(true);
             applyNewCurse(questionsRef.current[0]); // calls startTimer after reveal
           }}
         >

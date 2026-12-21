@@ -1,3 +1,4 @@
+import { track } from '../lib/retention';
 import ExpeditionPicker from '../components/ExpeditionPicker';
 import EventStartNote from '../components/EventStartNote';
 import QuizLockPanel, { useQuizLock } from '../components/QuizLockPanel';
@@ -501,7 +502,7 @@ export default function CompassQuizScreen({ navigation }: Props) {
         {lock.locked ? <QuizLockPanel lock={lock} /> : (
         <TouchableOpacity
           style={styles.readyBtn}
-          onPress={() => { startRef.current = Date.now(); setReady(true); }}
+          onPress={() => { startRef.current = Date.now(); track('quiz_start', { mode: 'compass' }); setReady(true); }}
         >
           <Text style={styles.readyBtnText}>{t('quizCommon.letsGo')}</Text>
         </TouchableOpacity>

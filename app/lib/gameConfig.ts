@@ -8,6 +8,7 @@ import { supabase } from './supabase';
 // Changes apply on next app open / return to foreground.
 
 export const CONFIG_DEFAULTS: Record<string, number> = {
+  'dc.unlock_level': 10,
   'quiz.gold.flag': 10, 'quiz.gold.shape': 15, 'quiz.gold.capitals': 18, 'quiz.gold.borders': 20, 'quiz.gold.trail': 20, 'quiz.gold.compass': 50, 'compass.w.good': 0.4, 'compass.w.close': 0.15, 'level.compass': 60,
   'quiz.xp.flag': 5, 'quiz.xp.shape': 7, 'quiz.xp.capitals': 12, 'quiz.xp.borders': 15, 'quiz.xp.trail': 16, 'quiz.xp.compass': 30,
   'quiz.mult.easy': 0.75, 'quiz.mult.medium': 1, 'quiz.mult.hard': 1.25,

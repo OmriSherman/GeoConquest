@@ -1,3 +1,4 @@
+import { track } from '../lib/retention';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import QuizLockPanel, { useQuizLock } from '../components/QuizLockPanel';
 import Svg, { Circle, Defs, Polygon, RadialGradient, Stop } from 'react-native-svg';
@@ -275,7 +276,7 @@ export default function PigmentHuntScreen({ navigation }: any) {
   const enter = async () => {
     if (busy) return;
     setBusy(true); setMsg('');
-    try { const r = await startPigmentHunt(); if (!r.resumed) playPurchasedItem(); void refreshProfile().catch(() => {}); } catch (e) {
+    try { const r = await startPigmentHunt(); if (!r.resumed) { track('quiz_start',{mode:'PigmentHunt'}); playPurchasedItem(); } void refreshProfile().catch(() => {}); } catch (e) {
       setMsg(e instanceof Error ? e.message : t('wonders.error')); setBusy(false); return;
     }
     setBusy(false);
@@ -287,6 +288,7 @@ export default function PigmentHuntScreen({ navigation }: any) {
     sent.current = true; setBusy(true);
     try {
       const r = await answerHuntQuestion(guess);
+      if (r.done) track('quiz_finish',{mode:'PigmentHunt'});
       setResult(r); setPhase('feedback');
       void Haptics.notificationAsync(r.correct ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Error).catch(() => {});
       if (r.correct) playCompassBullseye(); else playWrong();

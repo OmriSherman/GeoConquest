@@ -1,3 +1,4 @@
+import { track } from '../lib/retention';
 import { useStampDrop } from '../lib/useStampDrop';
 import QuizLockPanel, { useQuizLock } from '../components/QuizLockPanel';
 import React, { useEffect, useRef, useState } from 'react';
@@ -989,7 +990,7 @@ export default function GauntletScreen({ navigation }: Props) {
         {lock.locked ? <QuizLockPanel lock={lock} /> : (
         <TouchableOpacity
           style={styles.readyBtn}
-          onPress={() => { startTimeRef.current = Date.now(); setPhase('playing'); beginRound(0); }}
+          onPress={() => { startTimeRef.current = Date.now(); track('quiz_start', { mode: 'gauntlet' }); setPhase('playing'); beginRound(0); }}
         >
           <Text style={styles.readyBtnText}>{t('quizCommon.letsGo')}</Text>
         </TouchableOpacity>

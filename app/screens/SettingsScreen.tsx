@@ -1,3 +1,6 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { tourKey } from '../lib/retention';
+import { starterCopy } from '../lib/starterCopy';
 import React, { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -61,6 +64,13 @@ export default function SettingsScreen({ navigation }: any) {
         <View style={{ width: 26 }} />
       </View>
       <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }}>
+        <TouchableOpacity style={{paddingVertical:14}} onPress={async () => {
+          if (!profile) return;
+          await AsyncStorage.setItem(tourKey(profile.id),'0');
+          navigation.reset({index:0,routes:[{name:'Main'}]});
+        }}>
+          <Text style={styles.label}>{starterCopy().tour}</Text>
+        </TouchableOpacity>
         <Text style={styles.section}>{t('settings.sound')}</Text>
         <View style={styles.card}>
           <View style={styles.row}>

@@ -1,0 +1,124 @@
+const React = require(require.resolve('react', { paths: [require.resolve('react-test-renderer')] })),
+  { act, create } = require('react-test-renderer'),
+  fs = require('fs'),
+  path = require('path'),
+  assert = require('assert/strict');
+const ts = require(path.resolve('node_modules/typescript'));
+global.IS_REACT_ACT_ENVIRONMENT = true;
+const data = new Map(),
+  events = [],
+  nav = [];
+const storage = {
+  multiSet: async (a) => a.forEach(([k, v]) => data.set(k, v)),
+  removeItem: async (k) => data.delete(k),
+  getItem: async (k) => data.get(k),
+  setItem: async (k, v) => data.set(k, v),
+};
+const mock = {
+  react: React,
+  'react-native': {
+    StyleSheet: { create: (o) => o },
+    Text: 'Text',
+    TouchableOpacity: 'Button',
+    View: 'View',
+    ScrollView: 'ScrollView',
+    Platform: { OS: 'android' },
+  },
+  'react-native-safe-area-context': { SafeAreaView: 'Safe' },
+  '@react-native-async-storage/async-storage': storage,
+  'expo-constants': {},
+  'expo-crypto': require('crypto'),
+  './supabase': {
+    supabase: {
+      from: () => ({
+        insert: (row) => {
+          events.push(row);
+          return { error: null };
+        },
+      }),
+    },
+  },
+  './i18n': { getLocale: () => 'en', t: (k) => k },
+  '../components/WorldMapView': 'Map',
+  '../types': { cca2ToFlagEmoji: (s) => s },
+};
+function load(f) {
+  const file = path.resolve('app', f),
+    out = {};
+  const js = ts.transpileModule(fs.readFileSync(file, 'utf8'), {
+    compilerOptions: {
+      jsx: ts.JsxEmit.React,
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2021,
+      esModuleInterop: true,
+    },
+  }).outputText;
+  new Function('exports', 'require', js)(out, (k) => mock[k] || require(path.resolve(path.dirname(file), k)));
+  return out;
+}
+mock['./countryExclusions'] = load('lib/countryExclusions.ts');
+mock['../lib/countryData'] = load('lib/countryData.ts');
+mock['../lib/i18n'] = mock['./i18n'];
+mock['../lib/starterCopy'] = load('lib/starterCopy.ts');
+const lib = (mock['../lib/retention'] = load('lib/retention.ts'));
+const Screen = load('screens/StarterScreen.tsx').default;
+(async () => {
+  let root;
+  const mount = () =>
+    act(async () => {
+      root = create(React.createElement(Screen, { navigation: { navigate: (n) => nav.push(n) } }));
+    });
+  const click = async (i = -1) =>
+    act(async () => {
+      root.root.findAllByType('Button').at(i).props.onPress();
+    });
+  const run = () => JSON.parse(data.get(lib.INTRO));
+  lib.track('app_open', { signed_in: false });
+  await mount();
+  for (let round of [5, 10]) {
+    for (let i = 0; i < round; i++) {
+      const q = run().questions[i];
+      assert.equal(new Set(q.options.map((c) => c.cca2)).size, 4);
+      await click(1 + q.correctIndex);
+      if (i === 2) {
+        await act(() => root.unmount());
+        await mount();
+        assert.equal(run().picked, q.correctIndex);
+      }
+      await click();
+    }
+    if (round === 5) {
+      assert.equal(run().score, 5);
+      await click();
+      assert.equal(root.root.findByType('Map').props.ownedCountries[0], 'EG');
+      await click();
+    }
+  }
+  assert.equal(run().second, 10);
+  await act(() => root.unmount());
+  await mount();
+  await click();
+  assert.deepEqual(nav, ['SignUp']);
+  await lib.bindStarter('u');
+  assert.deepEqual(JSON.parse(data.get(lib.starterKey('u'))), { score: 5, second: 10 });
+  assert.deepEqual(
+    events.map((e) => e.event),
+    [
+      'first_open',
+      'app_open',
+      'quiz_start',
+      'first_answer',
+      'quiz_finish',
+      'country_conquered',
+      'quiz_start',
+      'first_answer',
+      'quiz_finish',
+      'auth_prompt',
+    ],
+  );
+  assert.deepEqual([0, 1, 2, 3, 4, 5].map(lib.starterCountry), ['PL', 'PL', 'JP', 'ES', 'TR', 'EG']);
+  console.log('Guest flow and event order passed');
+})().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

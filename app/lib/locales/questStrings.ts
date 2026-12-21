@@ -9,7 +9,7 @@ const S: Record<string, Record<string, any>> = {
     claim: 'Claim', claimed: 'Claimed', openChest: 'Open chest', swap: 'Swap', swapTitle: 'Swap this mission?',
     swapBody: 'You get one free swap a day. The new mission replaces this one.', cancel: 'Cancel',
     loadError: 'Could not load your missions.', retry: 'Retry', conqueror: 'Conqueror: rewards doubled',
-    chestLocked: "Finish today's Hard mission to open your Daily Chest.", dailyChest: 'Daily Chest',
+    chestLocked: "Finish today's Medium mission to open your Daily Chest.", dailyChest: 'Daily Chest',
     rewardToast: 'Mission reward', gold: '%{n} gold', xp: '%{n} XP',
     metric: {
       quizzes: { one: 'Complete %{n} quiz', other: 'Complete %{n} quizzes' },
@@ -28,7 +28,7 @@ const S: Record<string, Record<string, any>> = {
     claim: 'Reclamar', claimed: 'Reclamada', openChest: 'Abrir cofre', swap: 'Cambiar', swapTitle: '¿Cambiar esta misión?',
     swapBody: 'Tienes un cambio gratis al día. La nueva misión reemplaza a esta.', cancel: 'Cancelar',
     loadError: 'No se pudieron cargar tus misiones.', retry: 'Reintentar', conqueror: 'Conquistador: recompensas dobles',
-    chestLocked: 'Termina la misión Difícil de hoy para abrir tu Cofre diario.', dailyChest: 'Cofre diario',
+    chestLocked: 'Termina la misión Media de hoy para abrir tu Cofre diario.', dailyChest: 'Cofre diario',
     rewardToast: 'Recompensa de misión', gold: '%{n} de oro', xp: '%{n} XP',
     metric: {
       quizzes: { one: 'Completa %{n} quiz', other: 'Completa %{n} quizzes' },
@@ -47,7 +47,7 @@ const S: Record<string, Record<string, any>> = {
     claim: 'Récupérer', claimed: 'Récupérée', openChest: 'Ouvrir le coffre', swap: 'Changer', swapTitle: 'Changer cette mission ?',
     swapBody: 'Vous avez un changement gratuit par jour. La nouvelle mission remplace celle-ci.', cancel: 'Annuler',
     loadError: 'Impossible de charger vos missions.', retry: 'Réessayer', conqueror: 'Conquérant : récompenses doublées',
-    chestLocked: "Terminez la mission Difficile du jour pour ouvrir votre Coffre quotidien.", dailyChest: 'Coffre quotidien',
+    chestLocked: "Terminez la mission Moyenne du jour pour ouvrir votre Coffre quotidien.", dailyChest: 'Coffre quotidien',
     rewardToast: 'Récompense de mission', gold: '%{n} or', xp: '%{n} XP',
     metric: {
       quizzes: { one: 'Terminez %{n} quiz', other: 'Terminez %{n} quiz' },
@@ -66,7 +66,7 @@ const S: Record<string, Record<string, any>> = {
     claim: 'पाएँ', claimed: 'प्राप्त', openChest: 'चेस्ट खोलें', swap: 'बदलें', swapTitle: 'यह मिशन बदलें?',
     swapBody: 'रोज़ एक बार मुफ़्त बदलाव मिलता है। नया मिशन इसकी जगह लेगी।', cancel: 'रद्द करें',
     loadError: 'आपके मिशन लोड नहीं हो सके।', retry: 'फिर कोशिश करें', conqueror: 'कॉन्कर्र: इनाम दोगुने',
-    chestLocked: 'दैनिक चेस्ट खोलने के लिए आज की कठिन मिशन पूरी करें।', dailyChest: 'दैनिक चेस्ट',
+    chestLocked: 'दैनिक चेस्ट खोलने के लिए आज की मध्यम मिशन पूरी करें।', dailyChest: 'दैनिक चेस्ट',
     rewardToast: 'मिशन इनाम', gold: '%{n} सोना', xp: '%{n} XP',
     metric: {
       quizzes: { one: '%{n} क्विज़ पूरा करें', other: '%{n} क्विज़ पूरे करें' },
@@ -85,7 +85,7 @@ const S: Record<string, Record<string, any>> = {
     claim: '领取', claimed: '已领取', openChest: '打开宝箱', swap: '更换', swapTitle: '更换此任务？',
     swapBody: '每天可免费更换一次，新任务将替换当前任务。', cancel: '取消',
     loadError: '无法加载你的任务。', retry: '重试', conqueror: '征服者：奖励翻倍',
-    chestLocked: '完成今天的困难任务即可打开每日宝箱。', dailyChest: '每日宝箱',
+    chestLocked: '完成今天的中等任务即可打开每日宝箱。', dailyChest: '每日宝箱',
     rewardToast: '任务奖励', gold: '%{n} 金币', xp: '%{n} 经验',
     metric: {
       quizzes: { one: '完成 %{n} 次测验', other: '完成 %{n} 次测验' },
@@ -104,7 +104,7 @@ const S: Record<string, Record<string, any>> = {
     claim: 'קבל', claimed: 'התקבל', openChest: 'פתח תיבה', swap: 'החלף', swapTitle: 'להחליף את המשימה?',
     swapBody: 'יש החלפה חינם אחת ביום. המשימה החדשה תחליף את זו.', cancel: 'ביטול',
     loadError: 'לא ניתן לטעון את המשימות.', retry: 'נסה שוב', conqueror: 'כובש: פרסים כפולים',
-    chestLocked: 'סיימו את המשימה הקשה של היום כדי לפתוח את התיבה היומית.', dailyChest: 'תיבה יומית',
+    chestLocked: 'סיימו את המשימה הבינונית של היום כדי לפתוח את התיבה היומית.', dailyChest: 'תיבה יומית',
     rewardToast: 'פרס משימה', gold: '%{n} זהב', xp: '%{n} XP',
     metric: {
       quizzes: { one: 'השלם חידון %{n}', other: 'השלם %{n} חידונים' },
@@ -123,7 +123,7 @@ const S: Record<string, Record<string, any>> = {
     claim: 'استلام', claimed: 'تم الاستلام', openChest: 'افتح الصندوق', swap: 'استبدال', swapTitle: 'استبدال هذه المهمة؟',
     swapBody: 'لديك استبدال مجاني واحد يوميًا. ستحل المهمة الجديدة محل هذه.', cancel: 'إلغاء',
     loadError: 'تعذّر تحميل مهامك.', retry: 'أعد المحاولة', conqueror: 'الفاتح: المكافآت مضاعفة',
-    chestLocked: 'أكمل مهمة اليوم الصعبة لفتح الصندوق اليومي.', dailyChest: 'الصندوق اليومي',
+    chestLocked: 'أكمل مهمة اليوم المتوسطة لفتح الصندوق اليومي.', dailyChest: 'الصندوق اليومي',
     rewardToast: 'مكافأة المهمة', gold: '%{n} ذهب', xp: '%{n} خبرة',
     metric: {
       quizzes: { one: 'أكمل اختبارًا واحدًا', other: 'أكمل %{n} اختبارات' },

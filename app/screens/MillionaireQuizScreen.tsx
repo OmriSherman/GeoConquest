@@ -1,3 +1,4 @@
+import { track } from '../lib/retention';
 import { useStampDrop } from '../lib/useStampDrop';
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -661,7 +662,7 @@ export default function MillionaireQuizScreen({ navigation }: Props) {
               setBoughtSwap(true);
               void refreshProfile();
             }
-            quizStartRef.current = Date.now(); setReady(true); startTimer();
+            quizStartRef.current = Date.now(); track('quiz_start', { mode: 'millionaire' }); setReady(true); startTimer();
           }}
         >
           <Text style={styles.readyBtnText}>{t('quizCommon.letsGo')}</Text>

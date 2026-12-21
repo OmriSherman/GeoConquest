@@ -1,3 +1,4 @@
+import { track } from '../lib/retention';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import GoldCoinIcon from '../components/GoldCoinIcon';
 import { XpIcon } from '../components/XpIcon';
@@ -129,6 +130,7 @@ export default function DailyChallengeScreen({ navigation }: Props) {
     setBusy(true);
     try {
       const data = await startDcQuestion(q);
+      if (q === 1) track('quiz_start',{mode:'DailyChallenge'});
       sent.current = false; setText(''); setPicked(null); setHint(''); setResult(null); setTimedOut(false); setHintInfo(null);
       if ((data.hints ?? 0) > 0) void getDcHint(q, data.hints!).then(setHintInfo).catch(() => {});
       setStartAt(Date.now() - (limitMs - data.remaining_ms));
@@ -143,6 +145,7 @@ export default function DailyChallengeScreen({ navigation }: Props) {
     sent.current = true; setBusy(true);
     try {
       const r = await answerDcQuestion(question.q, guess);
+      if (r.done) track('quiz_finish',{mode:'DailyChallenge'});
       setResult(r); setPhase('feedback');
       void Haptics.notificationAsync(r.correct ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Error).catch(() => {});
       if (r.correct) playCompassBullseye(); else playWrong();

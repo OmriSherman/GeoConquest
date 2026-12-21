@@ -158,7 +158,7 @@ export default function SignUpScreen({ navigation }: Props) {
               </TouchableOpacity>
             </View>
 
-            <TouchableOpacity onPress={() => navigation.goBack()}>
+            <TouchableOpacity onPress={() => navigation.navigate('Login')}>
               <Text style={styles.link}>{t('signup.haveAccount')}</Text>
             </TouchableOpacity>
 

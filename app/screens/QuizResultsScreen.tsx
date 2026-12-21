@@ -1,3 +1,4 @@
+import { freeMaps, track } from '../lib/retention';
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Dimensions, Easing, Image, Modal, ScrollView, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
@@ -100,6 +101,7 @@ function achIconNode(key: string | undefined, fallbackKey: string) {
 
 export default function QuizResultsScreen({ navigation, route }: Props) {
   const { score, total, goldEarned, quizType, elapsedSeconds, tierAccent, tierLabel, tierBg, rewardMultiplier = 1, comboExtra = 0, serverExtra, millionairePowerUpsUsed, xpOverride, penaltyPercent, difficulty, repeatWin } = route.params;
+  useEffect(() => { track('quiz_finish', {mode:quizType,score,total}); }, [route.key]);
   const percentage = Math.round((score / total) * 100);
   const { showToast } = useToast();
   const { user, addXP, addGold, profile, refreshProfile, incrementQuizCount, nextQuizBoostActive, setNextQuizBoostActive, consumeNextQuizBoost, maps, deductMap, mapsNextRefillAt, mapsAdsUsedToday, grantAdMap, unlockedItems } = useAuth();
@@ -108,7 +110,7 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
 
   const tickets = profile?.tickets ?? 0;
   const isConqueror = profile?.is_conquerer ?? false;
-  const skipMapCheck = isConqueror || unlockedItems.has('upgrade_infinite_maps'); // Unlimited Maps purchase
+  const skipMapCheck = freeMaps(profile) || isConqueror || unlockedItems.has('upgrade_infinite_maps'); // Unlimited Maps purchase
 
   const [xpEarned, setXpEarned] = useState(0);
   const [potionsUsed, setPotionsUsed] = useState<PotionEffect[]>([]);
@@ -122,7 +124,7 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
   const [showCoinBurst, setShowCoinBurst] = useState(false);
   const [coinBurstNonce, setCoinBurstNonce] = useState(0);
   const [showMapsModal, setShowMapsModal] = useState(false);
-  useEffect(() => { if (showMapsModal) logAdEvent('map_results', 'offered'); }, [showMapsModal]);
+  useEffect(() => { if (showMapsModal && maps <= 0) track('maps_empty_shown'); if (showMapsModal) logAdEvent('map_results', 'offered'); }, [showMapsModal]);
   const [boostAdsUsed, setBoostAdsUsed] = useState(MAX_BOOST_ADS_PER_DAY); // start "used up" so the button never flashes before the count loads
   const boostUid = user?.id ?? profile?.id;
   const [boostAdsMax, setBoostAdsMax] = useState(MAX_BOOST_ADS_PER_DAY);

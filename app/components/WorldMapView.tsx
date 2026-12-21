@@ -10,13 +10,14 @@ import Animated, {
   Easing,
 } from 'react-native-reanimated';
 import { getMapFeatures } from '../lib/mapData';
-import { fetchCountries, getCcn3ToCca2Map, getCca3ToCca2Map } from '../lib/countryData';
+import { getOfflineFullCountries, fetchCountries, getCcn3ToCca2Map, getCca3ToCca2Map } from '../lib/countryData';
 import { t } from '../lib/i18n';
 
 const AnimatedG = Animated.createAnimatedComponent(G) as any;
 const AnimatedLine = Animated.createAnimatedComponent(Line) as any;
 
 interface WorldMapViewProps {
+  offline?: boolean;
   ownedCountries: string[];
   focusCountry?: string; // a cca2 code
   height?: number;
@@ -129,6 +130,7 @@ function AnimatedTrailSegment({
 }
 
 export default function WorldMapView({
+  offline = false,
   ownedCountries,
   focusCountry,
   height = 200,
@@ -225,7 +227,7 @@ export default function WorldMapView({
 
   useEffect(() => {
     // We must ensure countries are fetched so maps are populated
-    fetchCountries().then((countries) => {
+    (offline ? Promise.resolve(getOfflineFullCountries()) : fetchCountries()).then((countries) => {
       // Build a fallback map from Country common names to CCA2
       const fallback: Record<string, string> = {};
       countries.forEach((c) => {
@@ -392,7 +394,7 @@ export default function WorldMapView({
                   ? '#FFD700'
                   : (isOwn ? getCountryColor(cca2) : '#1a1a2e');
 
-                const fillOpacity = isFoc ? 0.475 : (isOwn ? 0.75 : 0.35);
+                const fillOpacity = isFoc ? (offline && isOwn ? 1 : 0.475) : (isOwn ? 0.75 : 0.35);
                 const color = isFoc ? '#FFD700' : '#7a7a9c';
                 const weight = isFoc ? 1.25 : 0.25;
 

@@ -115,6 +115,7 @@ export type RootStackParamList = {
 };
 
 export type AuthStackParamList = {
+  Starter: undefined;
   Login: undefined;
   SignUp: undefined;
 };

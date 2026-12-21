@@ -1,3 +1,4 @@
+import { track } from '../lib/retention';
 import { useStampDrop } from '../lib/useStampDrop';
 import ExpeditionPicker from '../components/ExpeditionPicker';
 import QuizLockPanel, { useQuizLock } from '../components/QuizLockPanel';
@@ -364,7 +365,7 @@ export default function CapitalsQuizScreen({ navigation }: Props) {
             elapsedIntervalRef.current = setInterval(() => {
               setElapsedSec(Math.floor((Date.now() - quizStartRef.current) / 1000));
             }, 1000);
-            setReady(true);
+            track('quiz_start', { mode: 'capitals' }); setReady(true);
           }}
         >
           <Text style={styles.readyBtnText}>{t('quizCommon.letsGo')}</Text>

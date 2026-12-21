@@ -1,3 +1,4 @@
+import { track } from '../lib/retention';
 import EventStartNote from '../components/EventStartNote';
 import ExpeditionPicker from '../components/ExpeditionPicker';
 import { XpIcon } from '../components/XpIcon';
@@ -523,7 +524,7 @@ export default function BorderDrawQuizScreen({ navigation }: Props) {
         </View>
         {!lock.locked && <ExpeditionPicker />}
         {lock.locked ? <QuizLockPanel lock={lock} /> : (
-        <TouchableOpacity style={styles.readyBtn} onPress={() => { quizStartRef.current = Date.now(); setPhase('quiz'); }}>
+        <TouchableOpacity style={styles.readyBtn} onPress={() => { quizStartRef.current = Date.now(); track('quiz_start', { mode: 'draw' }); setPhase('quiz'); }}>
           <Text style={styles.readyBtnText}>{t('quizCommon.letsGo')}</Text>
         </TouchableOpacity>
         )}

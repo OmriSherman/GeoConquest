@@ -1,3 +1,4 @@
+import { track } from '../lib/retention';
 import { useStampDrop } from '../lib/useStampDrop';
 import ExpeditionPicker from '../components/ExpeditionPicker';
 import QuizLockPanel, { useQuizLock } from '../components/QuizLockPanel';
@@ -487,7 +488,7 @@ export default function TrailQuizScreen({ navigation }: Props) {
         </View>
         {!lock.locked && <ExpeditionPicker />}
         {lock.locked ? <QuizLockPanel lock={lock} /> : (
-        <TouchableOpacity style={styles.readyBtn} onPress={() => { quizStartRef.current = Date.now(); setReady(true); }}>
+        <TouchableOpacity style={styles.readyBtn} onPress={() => { quizStartRef.current = Date.now(); track('quiz_start', { mode: 'trail' }); setReady(true); }}>
           <Text style={styles.readyBtnText}>{t('quizCommon.letsGo')}</Text>
         </TouchableOpacity>
         )}

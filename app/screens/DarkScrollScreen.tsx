@@ -1,3 +1,4 @@
+import { track } from '../lib/retention';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
@@ -150,7 +151,7 @@ export default function DarkScrollScreen() {
       <FragmentFoundModal frag={justFound} count={justFound && have.has(justFound) ? have.size : have.size + 1} onClose={() => setJustFound(null)} />
       <AssemblyRitual active={!!ritual} task={ritualTask}
         onError={(msg) => { setRitual(null); setBusy(false); playReject(); showAlert({ title: t('shop.purchaseFailed'), message: msg }); }}
-        onDone={() => { const real = ritual === 'real'; setRitual(null); setBusy(false); if (real) navigation.replace('NightmareQuiz'); }} /> {/* Descend: straight into the first run, free (maps are only charged from the menu card) */}
+        onDone={() => { const real = ritual === 'real'; setRitual(null); setBusy(false); if (real) { track('scroll_assembled'); navigation.replace('NightmareQuiz'); } }} /> {/* Descend: straight into the first run, free (maps are only charged from the menu card) */}
     </View>
   );
 }

@@ -1,3 +1,4 @@
+import { track } from '../lib/retention';
 // Remix (Conqueror only). Layout, colours and flow mirror the basic quizzes (FlagQuizScreen and friends).
 import ExpeditionPicker from '../components/ExpeditionPicker';
 import React, { useEffect, useRef, useState } from 'react';
@@ -146,7 +147,7 @@ export default function RemixQuizScreen({ navigation }: Props) {
     questionsRef.current = qs; setQuestions(qs);
     quizStartRef.current = Date.now();
     elapsedIntervalRef.current = setInterval(() => setElapsedSec(Math.floor((Date.now() - quizStartRef.current) / 1000)), 1000);
-    setReady(true);
+    track('quiz_start', { mode: 'remix' }); setReady(true);
   }
 
   function handleAnswer(selectedIndex: number) {

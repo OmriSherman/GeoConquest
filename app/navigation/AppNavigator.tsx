@@ -1,3 +1,7 @@
+import { AppState } from 'react-native';
+import { REGISTERED, INTRO, track } from '../lib/retention';
+import StarterScreen from '../screens/StarterScreen';
+import StarterTour from '../components/StarterTour';
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -82,8 +86,14 @@ function TabIcon({ source, focused }: { source: any; focused: boolean }) {
 // ─── Auth flow ────────────────────────────────────────────────────────────────
 
 function AuthNavigator() {
+  const [initial, setInitial] = useState<'Login'|'Starter'>();
+  useEffect(() => {
+    AsyncStorage.getItem(REGISTERED).then(known => setInitial(known ? 'Login' : 'Starter')).catch(() => setInitial('Login'));
+  }, []);
+  if (!initial) return <ActivityIndicator/>;
   return (
-    <AuthStack.Navigator screenOptions={{ headerShown: false }}>
+    <AuthStack.Navigator initialRouteName={initial} screenOptions={{ headerShown: false }}>
+      <AuthStack.Screen name="Starter" component={StarterScreen} />
       <AuthStack.Screen name="Login" component={LoginScreen} />
       <AuthStack.Screen name="SignUp" component={SignUpScreen} />
     </AuthStack.Navigator>
@@ -195,6 +205,7 @@ function MainNavigator() {
   const saleDot = useEvents().some(e => e.kind === 'sale');   // Feature 10: a shop sale is on
   const weeklyDot = !!useWeeklyAnnouncement();   // unseen Weekly Challenge results: red dot on the Leaderboard tab
   return (
+    <>
     <MainTab.Navigator
       screenListeners={({ route }) => ({ tabPress: (e) => runQuizTabGuard(e, route.name) })}
       screenOptions={{
@@ -248,14 +259,30 @@ function MainNavigator() {
         }}
       />
     </MainTab.Navigator>
+    <StarterTour bottom={tabBarStyle.height} navigate={(screen, params) => {
+      navigationRef.dispatch(CommonActions.navigate({name:'Main',params:{screen,params}}));
+    }}/>
+    </>
   );
 }
 
 
 
 export default function AppNavigator() {
-  const { session, loading, needsUsername } = useAuth();
+  const { session, loading, needsUsername, profile } = useAuth();
   const { questToast, questHighlightId, clearQuestToast } = useGame();
+
+  const launched = React.useRef(false);
+  useEffect(() => {
+    if (loading) return;
+    const opened = () => track('app_open', {signed_in: !!session});
+    if (!launched.current) { launched.current = true; opened(); }
+    if (session && !needsUsername && profile?.id === session.user.id && profile.has_onboarded) {
+      void AsyncStorage.setItem(REGISTERED,'1').then(() => AsyncStorage.removeItem(INTRO)).catch(() => {});
+    }
+    const sub = AppState.addEventListener('change', state => { if (state === 'active') opened(); });
+    return () => sub.remove();
+  }, [loading, session?.user.id, needsUsername, profile?.id, profile?.has_onboarded]);
 
   const [showResetModal, setShowResetModal] = useState(false);
   const [newPassword, setNewPassword] = useState('');

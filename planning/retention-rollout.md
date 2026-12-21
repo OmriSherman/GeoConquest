@@ -1,0 +1,48 @@
+# New player rollout
+
+## What a player experiences
+
+A fresh install starts in five Flags questions. Sign In stays available. The guest saves each answer on the device. The first claim costs no gold. The map zooms in when the player claims the country.
+
+| Correct | Country |
+| --- | --- |
+| 0–1 | Poland |
+| 2 | Japan |
+| 3 | Spain |
+| 4 | Türkiye |
+| 5 | Egypt |
+
+The second round uses the normal random Flags question builder with 10 questions. It uses the guest interface and a fixed reward schedule. A new account keeps the country, 100 starter XP, 5 XP and 10 gold per second-round correct answer. These rounds count in the retention funnel. They do not generate competitive quiz records. Existing accounts keep their existing progress. Clearing local data before registration loses guest progress.
+
+The server accepts a bounded, client-reported guest score once per account created within the past seven days. It does not verify individual offline answers. The pending package is bound to the user ID at profile creation and retried from Passport. Test with a new account in a non-development build since DEV_MODE overrides balance, level and locks.
+
+## Rewards and unlocks
+
+- The free Silver chest pays 500 gold once from the next UTC date after saving progress. It stays available even after a missed day. It does not consume the mission chest.
+- The first saved conquest starts a play streak. Subsequent days count after finishing a recorded quiz, Daily Challenge or Pigment Hunt. Missed days reset the streak and preserve welcome-week progress. The third through seventh distinct days unlock 100, 150, 200, 250 and 500 gold, respectively. Unclaimed bonuses accumulate. No new avatar is required.
+- Medium awards the regular Daily Chest. Hard takes over the former Medium gold and XP amounts, including level scaling. The existing quest.medium.gold and quest.medium.xp config keys still determine that payout. The Conqueror chest stays separate.
+- Daily Challenge opens at level 10 for free players. Conquerors keep daily access. Change dc.unlock_level in game_config to tune this.
+- The welcome reminder is opt-in on Passport. Tapping the checked button cancels it. It is a single local notification at the first 10am local time after the UTC reset. Sign-out cancels it.
+
+## Release checks
+
+1. Apply the three 20261225 migrations in order to staging. Verify against a copy of the full game schema and the deployed privileges. The smoke tests use limited fixtures.
+2. Coordinate the Medium chest migration with a client update at a UTC reset. The old app still treats slot 3 as the chest and will call the wrong claim function. Existing missions keep their payout snapshot. Require an updated client before switching claims in production or introduce a versioned compatibility path.
+3. Deploy the sibling admin-dashboard with the existing administrator access controls. Only the service role can call retention_report. Keep privileged credentials out of the game. Review analytics disclosures and retention periods before collection.
+4. Build new native clients for expo-crypto and expo-notifications. Check existing sign-in, new email, Apple and Google sign-up, interrupted registration, logout and account switching. Verify the reminder on Android and iOS with permission granted and denied, a cold start, a timezone change and an early manual claim.
+5. Validate all four tour steps on small screens and in RTL. Verify Settings replays it. Confirm a real level 9 player cannot be assigned a Daily Challenge mission, then test level 10 and Conqueror access.
+6. Check the Retention tab after a fresh installation. The funnel uses 24 hours after first open. D1, D3 and D7 use exact UTC days with completed quizzes and exclude unfinished observation days. The denominator is new observed signed-out installations. Reinstalls can count again. Offline events are buffered up to 64 rows and dated by server receipt, so delays across UTC midnight can shift cohorts.
+
+## Local regression checks
+
+Run from the game directory with the project dependencies installed. These commands keep the test-only dependencies outside the app.
+
+```powershell
+npm install --prefix "$env:TEMP/geo-dbcheck" @electric-sql/pglite@0.6.3 react@19.1.0 react-test-renderer@19.1.0 --no-audit --no-fund
+$env:NODE_PATH = "$env:TEMP/geo-dbcheck/node_modules"
+node scripts/retention/guest.cjs
+node scripts/retention/database.cjs
+node node_modules/typescript/bin/tsc --noEmit
+```
+
+The guest test mounts the actual screen with mocked native views and storage. The database test runs the migrations in temporary PGlite with stub dependencies and tests duplicate rewards, mission claims, play streaks, map deductions, challenge gating and report permissions.

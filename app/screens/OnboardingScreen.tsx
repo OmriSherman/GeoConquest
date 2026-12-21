@@ -1,3 +1,4 @@
+import { track } from '../lib/retention';
 import React, { useEffect, useState } from 'react';
 import {
   Alert,
@@ -53,6 +54,7 @@ type Step = 'username' | 'avatar' | 'flag';
 export default function OnboardingScreen() {
   const { setUsername: commitProfile } = useAuth();
   const [step, setStep] = useState<Step | 'referral'>('username');
+  useEffect(() => { track('onboarding_step',{step}); }, [step]);
   const [username, setUsernameInput] = useState('');
   const [selectedAvatar, setSelectedAvatar] = useState('png_explorer_male');
   const [selectedFlag, setSelectedFlag] = useState('🏴‍☠️');
@@ -255,12 +257,15 @@ export default function OnboardingScreen() {
               {t('onboarding.avatarHint')}
             </Text>
 
+            <TouchableOpacity disabled={loading} style={styles.nextButton} onPress={handleFinish}>
+              <Text style={styles.nextButtonText}>{t('onboarding.finish')}</Text>
+            </TouchableOpacity>
             <View style={styles.navRow}>
               <TouchableOpacity style={styles.backButton} onPress={() => setStep('username')}>
                 <Text style={styles.backButtonText}>{t('onboarding.back')}</Text>
               </TouchableOpacity>
               <TouchableOpacity style={[styles.nextButton, styles.navNextButton]} onPress={() => setStep('flag')}>
-                <Text style={styles.nextButtonText}>{t('onboarding.next')}</Text>
+                <Text style={styles.nextButtonText}>{t('onboarding.chooseFlag')}</Text>
               </TouchableOpacity>
             </View>
           </View>

@@ -1,3 +1,5 @@
+import { cancelWelcome } from '../lib/welcomeReminder';
+import { bindStarter, tourKey, track } from '../lib/retention';
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { Alert, Platform, Share } from 'react-native';
 import { Session, User } from '@supabase/supabase-js';
@@ -685,6 +687,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   async function signOut() {
+    await cancelWelcome().catch(() => {});
     try {
       if (profile?.id) {
         AsyncStorage.multiRemove([PROFILE_CACHE_KEY(profile.id), MUTATIONS_KEY(profile.id), NEXT_QUIZ_BOOST_KEY(profile.id)]).catch(() => {});
@@ -717,6 +720,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       throw new Error('This avatar is locked. Complete and claim its quest reward first.');
     }
 
+    await bindStarter(userId);
     // Check if profile exists
     const { data: existing } = await supabase
       .from('profiles')
@@ -762,6 +766,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       referred_by: referralCode ?? prev?.referred_by ?? null,
       referral_bonus_claimed: prev?.referral_bonus_claimed ?? false,
     } as Profile));
+    track('auth_completed');
+    await AsyncStorage.setItem(tourKey(userId),'0').catch(() => {});
     setNeedsUsername(false);
   }
 

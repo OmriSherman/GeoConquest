@@ -45,6 +45,7 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
+      "expo-notifications",
       "expo-web-browser",
       "expo-apple-authentication",
       "react-native-iap",
