@@ -39,7 +39,8 @@ export default function AnalogCountdownClock({
   const groups = label.split(':');
 
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 1 }}>
+    // direction 'ltr': digits read left to right in RTL languages too (a row would put 12:34 as 43:21)
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 1, direction: 'ltr' }}>
       {groups.map((group, gi) => (
         <React.Fragment key={gi}>
           {gi > 0 && (

@@ -32,11 +32,6 @@ export function isRTL(): boolean {
   return I18nManager.isRTL;
 }
 
-/** Icons don't mirror on their own: add this style to a directional icon (chevron, arrow) so it points the reading way in RTL. */
-export const rtlFlip = () => (I18nManager.isRTL ? { transform: [{ scaleX: -1 }] } : undefined);
-/** Text glyphs for "forward" (› →), mirrored in RTL. */
-export const fwdChevron = () => (I18nManager.isRTL ? '‹' : '›');
-export const fwdArrow = () => (I18nManager.isRTL ? '←' : '→');
 
 // Native names for the language picker.
 export const LOCALE_LABELS: Record<AppLocale, string> = {

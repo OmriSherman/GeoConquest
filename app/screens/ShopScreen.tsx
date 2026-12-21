@@ -32,7 +32,7 @@ import { ACHIEVEMENTS_DATA } from '../lib/achievementsData';
 import { CARD_PALETTES, resolveCardState } from '../lib/cardStates';
 import { useToast } from '../context/ToastContext';
 import { useAlert } from '../context/AlertContext';
-import { t, rtlFlip, fwdChevron } from '../lib/i18n';
+import { t } from '../lib/i18n';
 import { cfg, useGameConfig } from '../lib/gameConfig';
 import { getDisplayFlagEmoji } from '../lib/flagDisplay';
 import { GemShop } from '../components/GemShop';
@@ -74,7 +74,6 @@ function MythicChestPromoCard({ onPress }: { onPress: () => void }) {
         <Text style={styles.mythicChestTitle}>{t('store.mythicTitle')}</Text>
         <Text style={styles.mythicChestSubtitle}>{t('shop.mythicChestSubtitle')}</Text>
       </View>
-      <Text style={styles.mythicChestArrow}>{fwdChevron()}</Text>
     </TouchableOpacity>
   );
 }
@@ -287,19 +286,15 @@ export default function ShopScreen() {
 
   // ── Avatar of the Day ──────────────────────────────────────────────────────
 
+  // The regular avatar on today's server sale: the server charges exactly this sale price.
   const featuredAvatar = useMemo(() => {
-    const candidates = AVATAR_CHARACTERS.filter(a =>
-      a.isPremium &&
-      !(a as any).questOnly &&
-      !(a as any).isPremiumSubscription &&
-      (a.price ?? 0) > 0,
-    );
-    if (candidates.length === 0) return null;
-    const dayIndex = Math.floor(Date.now() / 86400000) % candidates.length;
-    const avatar = candidates[dayIndex];
-    const discountedPrice = Math.floor((avatar.price ?? 0) * 0.8);
-    return { ...avatar, discountedPrice };
-  }, []);
+    for (const a of AVATAR_CHARACTERS) {
+      if (!a.isPremium || (a as any).questOnly || (a as any).isPremiumSubscription || !(a.price ?? 0)) continue;
+      const sale = saleFor(events, 'avatars', 'avatar:' + a.emoji);
+      if (sale) return { ...a, discountedPrice: salePrice(a.price ?? 0, sale), pct: sale.discount_pct };
+    }
+    return null;
+  }, [events]);
 
   // ── Tier chain builder ─────────────────────────────────────────────────────
 
@@ -944,7 +939,7 @@ export default function ShopScreen() {
           {subTab === 'buy' && featuredAvatar && !unlockedItems.has(featuredAvatar.emoji) && (
             <TouchableOpacity
               style={styles.featuredAvatarCard}
-              onPress={() => handleItemPress('avatar', featuredAvatar.emoji, featuredAvatar.discountedPrice, featuredAvatar.isPremium, featuredAvatar.label)}
+              onPress={() => handleItemPress('avatar', featuredAvatar.emoji, featuredAvatar.price ?? 0, featuredAvatar.isPremium, featuredAvatar.label)}
               disabled={actionLoading}
               activeOpacity={0.85}
             >
@@ -958,7 +953,7 @@ export default function ShopScreen() {
                 <AvatarDisplay avatarId={featuredAvatar.emoji} size={64} />
                 <View style={styles.featuredAvatarInfo}>
                   <Text style={styles.featuredAvatarName}>{featuredAvatar.label}</Text>
-                  <Text style={styles.featuredAvatarSub}>{t('shop.todayOff')}</Text>
+                  <Text style={styles.featuredAvatarSub}>{t('shop.todayOff', { pct: featuredAvatar.pct })}</Text>
                   <View style={styles.featuredPriceRow}>
                     <Text style={styles.featuredOldPrice}>{(featuredAvatar.price ?? 0).toLocaleString()}</Text>
                     <View style={styles.goldRow}>
@@ -1115,7 +1110,7 @@ export default function ShopScreen() {
                                     )}
                                   </TouchableOpacity>
                                   {i < chain.length - 1 && (
-                                    <Ionicons name="arrow-forward" size={18} color="#FFD700" style={[{ alignSelf: 'center', marginHorizontal: 2 }, rtlFlip()]} />
+                                    <View style={{ width: 8 }} />
                                   )}
                                 </React.Fragment>
                               );
@@ -1828,7 +1823,6 @@ const styles = StyleSheet.create({
   mythicChestEyebrow: { color: '#d8a8ff', fontSize: 9, fontWeight: '900', letterSpacing: 1.1 },
   mythicChestTitle: { color: '#fff', fontSize: 15, fontWeight: '900', marginTop: 1 },
   mythicChestSubtitle: { color: '#a89bb9', fontSize: 11, marginTop: 2 },
-  mythicChestArrow: { color: '#d8a8ff', fontSize: 28, fontWeight: '300', paddingLeft: 6 },
   featuredAvatarBadge: {
     position: 'absolute',
     top: 0,

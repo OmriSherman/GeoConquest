@@ -3,7 +3,7 @@ import { ActivityIndicator, Image, Modal, ScrollView, Share, StyleSheet, Text, T
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
 import { useAlert } from '../context/AlertContext';
-import { t, fwdChevron } from '../lib/i18n';
+import { t } from '../lib/i18n';
 import { cfg } from '../lib/gameConfig';
 import { saveDifficulty } from '../lib/quizDifficulty';
 import { getLevelInfo } from '../lib/xpSystem';
@@ -171,7 +171,7 @@ export default function WeeklyChallengeTab() {
                 : t('weekly.progress', { played: data.played, min: data.min_n })}</Text>
             </>
           )}
-          <View style={styles.playPill}><Text style={styles.playPillText}>{t('weekly.play')} {fwdChevron()}</Text></View>
+          <View style={styles.playPill}><Text style={styles.playPillText}>{t('weekly.play')}</Text></View>
         </View>
       </TouchableOpacity>
 

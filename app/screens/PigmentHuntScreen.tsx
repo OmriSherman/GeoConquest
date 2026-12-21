@@ -21,7 +21,7 @@ import CountryShapeView, { hasCountryShape } from '../components/CountryShapeVie
 import QuitConfirmModal from '../components/QuitConfirmModal';
 import { XpIcon } from '../components/XpIcon';
 import HuntBackdrop, { HUNT_STAGES } from '../components/HuntBackdrop';
-import { t, useLocale, rtlFlip } from '../lib/i18n';
+import { t, useLocale } from '../lib/i18n';
 import { playCompassBullseye, playHuntLose, playHuntWin, playPurchasedItem, playWrong } from '../lib/audio';
 
 type Phase = 'intro' | 'interlude' | 'playing' | 'feedback' | 'over';
@@ -351,7 +351,7 @@ export default function PigmentHuntScreen({ navigation }: any) {
 
   const header = (
     <View style={s.header}>
-      <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={12}><Ionicons name="chevron-back" size={26} color="#fff" style={rtlFlip()} /></TouchableOpacity>
+      <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={12} accessibilityLabel={t('quizCommon.goBack')}><Ionicons name="close" size={26} color="#fff" /></TouchableOpacity>
       <Text style={s.title}>{t('wonders.huntTitle')}</Text>
     </View>
   );

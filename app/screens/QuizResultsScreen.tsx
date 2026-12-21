@@ -1,5 +1,6 @@
 import { freeMaps, track } from '../lib/retention';
 import React, { useEffect, useRef, useState } from 'react';
+import { maybeAskForReview } from '../lib/storeReview';
 import { Animated, Dimensions, Easing, Image, Modal, ScrollView, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 const { width: SCREEN_W, height: SCREEN_H } = Dimensions.get('window');
@@ -40,7 +41,7 @@ import { isMissingRpc } from '../lib/gameConfig';
 import { MAX_BOOST_ADS_PER_DAY, getBoostAdsUsed, addBoostAdUsed } from '../lib/boostAds';
 import { supabase } from '../lib/supabase';
 import { STORE_NAME, STORE_URL } from '../lib/storeLinks';
-import { t, fwdArrow } from '../lib/i18n';
+import { t } from '../lib/i18n';
 import { DEV_MODE } from '../lib/devMode';
 import { consumePotionPreview, PotionEffect } from '../lib/potionPreview';
 import { REWARD_IMAGES } from '../lib/dailyChest';
@@ -438,6 +439,10 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
 
     if (percentage === 100) {
       setTimeout(() => setShowConfetti(true), 350);
+    }
+    // Rating prompt at a happy moment: a strong result (a Nightmare loss is not one). Delayed past the confetti.
+    if (percentage >= 80 && !(quizType === 'nightmare' && percentage < 100)) {
+      setTimeout(() => void maybeAskForReview(), 2500);
     }
 
     incrementQuizCount().then(({ claimed, goldAwarded }) => {
@@ -912,7 +917,7 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
                   <>
                     <Text style={[styles.rowValue, styles.rowValueHighlight]}>{displayGoldTotal.toLocaleString()}</Text>
                     <Image source={require('../../assets/avatars/gold_coin.png')} style={{ width: 16, height: 16 }} resizeMode="contain" />
-                    <Text style={styles.rowValueSmall}>{fwdArrow()}</Text>
+                    <Text style={styles.rowValueSmall}>·</Text>
                     <Text style={[styles.rowValue, styles.rowValueNegative]}>
                       {displayGoldGain.toLocaleString()}
                     </Text>
@@ -922,7 +927,7 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
                     <Text style={[styles.rowValue, displayGoldGain >= 0 ? styles.rowValueHighlight : styles.rowValueNegative]}>
                       {displayGoldGain > 0 ? `+${displayGoldGain.toLocaleString()}` : displayGoldGain.toLocaleString()}
                     </Text>
-                    <Text style={styles.rowValueSmall}>{fwdArrow()}</Text>
+                    <Text style={styles.rowValueSmall}>·</Text>
                     <Text style={[styles.rowValue, styles.rowValueHighlight]}>{displayGoldTotal.toLocaleString()}</Text>
                     <Image source={require('../../assets/avatars/gold_coin.png')} style={{ width: 16, height: 16 }} resizeMode="contain" />
                   </>

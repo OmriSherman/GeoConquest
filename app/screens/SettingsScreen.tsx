@@ -2,16 +2,18 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { tourKey } from '../lib/retention';
 import { starterCopy } from '../lib/starterCopy';
 import React, { useCallback, useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { t, rtlFlip } from '../lib/i18n';
+import { t } from '../lib/i18n';
 import { getSoundSettings, setSoundSettings, playQuestComplete } from '../lib/audio';
 import { useAuth } from '../context/AuthContext';
 import { useAlert } from '../context/AlertContext';
 import { supabase } from '../lib/supabase';
 import { DEV_MODE } from '../lib/devMode';
 import { adsPrivacyOptionsRequired, showAdsPrivacyOptions } from '../lib/rewardedAds';
+import { redeemWebReward } from '../lib/webReward';
+import { openStoreListing } from '../lib/storeReview';
 
 let RevenueCatUI: any = null;
 try { RevenueCatUI = require('react-native-purchases-ui').default; } catch {}
@@ -22,8 +24,19 @@ export default function SettingsScreen({ navigation }: any) {
   const [sound, setSound] = useState(getSoundSettings());
   const [adPrivacy, setAdPrivacy] = useState(false); // Google requires this entry point where its consent form applies (EEA/UK)
   useEffect(() => { void adsPrivacyOptionsRequired().then(setAdPrivacy); }, []);
-  const { profile, signOut } = useAuth();
+  const { profile, signOut, refreshProfile } = useAuth();
   const { showAlert } = useAlert();
+  const [rewardCode, setRewardCode] = useState('');
+  const [redeeming, setRedeeming] = useState(false);
+
+  async function handleRedeem() {
+    if (!rewardCode.trim() || redeeming) return;
+    setRedeeming(true);
+    const res = await redeemWebReward(rewardCode);
+    setRedeeming(false);
+    if (res.ok) { setRewardCode(''); void refreshProfile(); }
+    showAlert({ title: res.title, message: res.message, buttons: [{ text: t('common.ok') }] });
+  }
 
   function handleDeleteAccount() {
     showAlert({
@@ -58,7 +71,7 @@ export default function SettingsScreen({ navigation }: any) {
     <SafeAreaView style={styles.safe}>
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={12}>
-          <Ionicons name="chevron-back" size={26} color="#FFD700" style={rtlFlip()} />
+          <Ionicons name="close" size={26} color="#FFD700" />
         </TouchableOpacity>
         <Text style={styles.title}>{t('settings.title')}</Text>
         <View style={{ width: 26 }} />
@@ -90,12 +103,33 @@ export default function SettingsScreen({ navigation }: any) {
           </View>
         </View>
 
+        <Text style={styles.section}>{t('reward.title')}</Text>
+        <View style={styles.card}>
+          <Text style={[styles.label, { color: '#aaa', fontSize: 13 }]}>{t('reward.hint')}</Text>
+          <View style={styles.row}>
+            <TextInput
+              style={styles.codeInput}
+              value={rewardCode}
+              onChangeText={setRewardCode}
+              placeholder="WEB-XXXX"
+              placeholderTextColor="#555"
+              autoCapitalize="characters"
+              autoCorrect={false}
+              maxLength={12}
+              onSubmitEditing={handleRedeem}
+              accessibilityLabel={t('reward.title')}
+            />
+            <TouchableOpacity style={[styles.redeemBtn, (!rewardCode.trim() || redeeming) && { opacity: 0.5 }]} onPress={handleRedeem} disabled={!rewardCode.trim() || redeeming}>
+              {redeeming ? <ActivityIndicator color="#0a0a1a" /> : <Text style={styles.redeemTxt}>{t('reward.redeem')}</Text>}
+            </TouchableOpacity>
+          </View>
+        </View>
+
         <Text style={styles.section}>{t('settings.account')}</Text>
         <View style={[styles.card, { paddingVertical: 4, gap: 0 }]}>
           {!!profile?.is_conquerer && (
             <TouchableOpacity style={[styles.row, styles.accountRow, styles.accountDivider]} onPress={() => (DEV_MODE ? navigation.navigate('Premium') : RevenueCatUI?.presentCustomerCenter?.())}>
               <Text style={[styles.label, { color: '#b57edc' }]}>{t('home.manageSubscription')}</Text>
-              <Ionicons name="chevron-forward" size={18} color="#666" style={rtlFlip()} />
             </TouchableOpacity>
           )}
           {adPrivacy && (
@@ -104,6 +138,10 @@ export default function SettingsScreen({ navigation }: any) {
               <Ionicons name="shield-checkmark-outline" size={18} color="#666" />
             </TouchableOpacity>
           )}
+          <TouchableOpacity style={[styles.row, styles.accountRow, styles.accountDivider]} onPress={openStoreListing}>
+            <Text style={styles.label}>{t('settings.rateApp')}</Text>
+            <Ionicons name="star-outline" size={18} color="#FFD700" />
+          </TouchableOpacity>
           <TouchableOpacity style={[styles.row, styles.accountRow]} onPress={handleDeleteAccount}>
             <Text style={[styles.label, { color: '#ff4d4d' }]}>{t('menu.deleteAccount')}</Text>
             <Ionicons name="trash-outline" size={18} color="#ff4d4d" />
@@ -127,4 +165,7 @@ const styles = StyleSheet.create({
   volBtn: { paddingHorizontal: 9, paddingVertical: 6, borderRadius: 8, backgroundColor: '#25254a' },
   volBtnOn: { backgroundColor: '#FFD700' },
   volTxt: { color: '#ccc', fontSize: 12, fontWeight: '600' },
+  codeInput: { flex: 1, backgroundColor: '#25254a', color: '#fff', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 16, letterSpacing: 1 },
+  redeemBtn: { backgroundColor: '#FFD700', borderRadius: 10, paddingHorizontal: 16, paddingVertical: 11, minWidth: 90, alignItems: 'center' },
+  redeemTxt: { color: '#0a0a1a', fontWeight: '700', fontSize: 15 },
 });

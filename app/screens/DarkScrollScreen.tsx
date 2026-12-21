@@ -17,6 +17,9 @@ import { playPurchasedItem, playReject } from '../lib/audio';
 const FRAGS: Frag[] = ['level', 'gold', 'tickets', 'hidden', 'quest'];
 const SCROLL = require('../../assets/avatars/dark_scroll.png');
 const ICONS = FRAG_ICONS;
+// price buttons show the currency itself, not the fragment art
+const GOLD_ICON = require('../../assets/avatars/gold_coin.png');
+const TICKET_ICON = require('../../assets/avatars/raffle_ticket.png');
 
 /** Start page of the Nightmare quiz while it is locked: five fragments, one per way of finding them, then the assembly ritual. */
 export default function DarkScrollScreen() {
@@ -124,7 +127,7 @@ export default function DarkScrollScreen() {
                 <Text style={s.fHint}>{got ? t('scroll.found') : t(`scroll.${f}.hint`, { n: f === 'gold' ? cost.gold.toLocaleString() : f === 'tickets' ? cost.tickets : cost.level })}</Text>
                 {a && (
                   <TouchableOpacity style={[s.btn, a.dim && s.btnDim]} onPress={a.onPress} disabled={busy || a.dim} activeOpacity={0.8}>
-                    {a.coin && <Image source={ICONS[a.coin]} style={s.btnIcon} resizeMode="contain" />}
+                    {a.coin && <Image source={a.coin === 'gold' ? GOLD_ICON : TICKET_ICON} style={s.btnIcon} resizeMode="contain" />}
                     <Text style={s.btnText}>{a.label}</Text>
                   </TouchableOpacity>
                 )}

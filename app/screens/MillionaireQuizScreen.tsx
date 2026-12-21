@@ -35,7 +35,7 @@ import QuitConfirmModal from '../components/QuitConfirmModal';
 import CountryShapeView from '../components/CountryShapeView';
 import { playDing, playWrong, playTick, playTextToSpeech, playMillionaireSwap } from '../lib/audio';
 import * as Speech from 'expo-speech';
-import { t, fwdArrow } from '../lib/i18n';
+import { t } from '../lib/i18n';
 import { cfg } from '../lib/gameConfig';
 import { addQuizTabGuard } from '../lib/quizTabGuard';
 
@@ -886,7 +886,6 @@ export default function MillionaireQuizScreen({ navigation }: Props) {
                   <Text style={styles.prizeCompareAmount}>{walkOrContinuePrize.toLocaleString()}</Text>
                 </View>
               </View>
-              <Text style={styles.prizeCompareArrow}>{fwdArrow()}</Text>
               <View style={styles.prizeCompareItem}>
                 <Text style={styles.prizeCompareLabel}>{t('millionaireQuiz.prizeNext')}</Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
@@ -1240,7 +1239,6 @@ const styles = StyleSheet.create({
   prizeCompareItem: { alignItems: 'center', gap: 4 },
   prizeCompareLabel: { color: '#888', fontSize: 11, textTransform: 'uppercase', letterSpacing: 1 },
   prizeCompareAmount: { color: '#FFD700', fontSize: 18, fontWeight: 'bold' },
-  prizeCompareArrow: { color: '#4CAF50', fontSize: 22, fontWeight: 'bold' },
   dimBtn: { paddingVertical: 12, paddingHorizontal: 20, alignItems: 'center', borderWidth: 1, borderColor: '#3a3a5e', borderRadius: 10, width: '100%' },
   dimBtnText: { color: '#ccc', fontSize: 15, fontWeight: '500' },
 

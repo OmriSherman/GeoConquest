@@ -16,7 +16,7 @@ import {
 } from '../lib/dailyChallenge';
 import { formatCountdown } from '../lib/dailyQuests';
 import { NeighbourTiles, PaletteChart, TimerBar, ZoomMap, useExpiry } from '../components/DailyChallengeViews';
-import { t, useLocale, rtlFlip } from '../lib/i18n';
+import { t, useLocale } from '../lib/i18n';
 import { playCompassBullseye, playVictory, playWrong } from '../lib/audio';
 
 type Props = { navigation: StackNavigationProp<RootStackParamList, 'DailyChallenge'> };
@@ -191,7 +191,7 @@ export default function DailyChallengeScreen({ navigation }: Props) {
   const canHint = phase === 'playing' && (hintInfo?.level ?? 0) < 2;
   const header = (
     <View style={styles.header}>
-      <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={12}><Ionicons name="chevron-back" size={26} color="#fff" style={rtlFlip()} /></TouchableOpacity>
+      <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={12} accessibilityLabel={t('quizCommon.goBack')}><Ionicons name="close" size={26} color="#fff" /></TouchableOpacity>
       <Text style={[styles.title, { flex: 1 }]}>{t('dailyChallenge.title')}</Text>
       {phase === 'playing' && (
         <TouchableOpacity style={[styles.hintBtn, !canHint && { opacity: 0.4 }]} disabled={!canHint} onPress={() => void askHint()}

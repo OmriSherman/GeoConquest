@@ -19,6 +19,7 @@ import {
 } from 'react-native';
 import { supabase } from '../lib/supabase';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import Constants from 'expo-constants';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CommonActions, createNavigationContainerRef, NavigationContainer } from '@react-navigation/native';
 import { createStackNavigator } from '@react-navigation/stack';
@@ -26,6 +27,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useEvents } from '../lib/events';
 import { useAuth } from '../context/AuthContext';
 import { runQuizTabGuard } from '../lib/quizTabGuard';
+import { PENDING_WEB_REWARD_KEY, redeemPendingWebReward, webRewardCodeFromUrl } from '../lib/webReward';
 import {
   RootStackParamList,
   AuthStackParamList,
@@ -269,7 +271,7 @@ function MainNavigator() {
 
 
 export default function AppNavigator() {
-  const { session, loading, needsUsername, profile } = useAuth();
+  const { session, loading, needsUsername, profile, refreshProfile } = useAuth();
   const { questToast, questHighlightId, clearQuestToast } = useGame();
 
   const launched = React.useRef(false);
@@ -289,8 +291,32 @@ export default function AppNavigator() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [resetLoading, setResetLoading] = useState(false);
 
+  // Report this build's version once per launch/sign-in, so update adoption is visible server-side.
+  const userId = session?.user?.id;
+  useEffect(() => {
+    if (!userId || needsUsername) return;
+    void supabase.rpc('report_app_version', { p_version: Constants.expoConfig?.version ?? 'unknown', p_platform: Platform.OS }).then(() => {}, () => {});
+  }, [userId, needsUsername]);
+
+  const [webRewardTick, setWebRewardTick] = useState(0);
+  // Website reward: redeem a code saved from geoconquest://reward once the player is signed in with a profile.
+  useEffect(() => {
+    if (!session || needsUsername) return;
+    void redeemPendingWebReward().then(res => {
+      if (!res) return;
+      if (res.ok) void refreshProfile();
+      Alert.alert(res.title, res.message);
+    });
+  }, [session, needsUsername, webRewardTick]);
+
   useEffect(() => {
     async function handleUrl(url: string) {
+      const rewardCode = webRewardCodeFromUrl(url);
+      if (rewardCode) {
+        await AsyncStorage.setItem(PENDING_WEB_REWARD_KEY, rewardCode);
+        setWebRewardTick(n => n + 1);
+        return;
+      }
       if (url.includes('reset-password')) {
         // The reset link must become a real session before updateUser can work
         // (detectSessionInUrl is off), so only open the modal once it has.

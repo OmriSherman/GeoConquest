@@ -163,13 +163,13 @@ for (const locale of Object.keys(SEC)) {
 
 // Purchase pop-ups now point to Passport > Collection (the Shop has no Owned page any more)
 const COLL: Record<string, { equip: string; open: string; reward: string }> = {
-  en: { equip: 'Equip it in Passport → Collection.', open: 'Open Collection', reward: 'Unlocked! Equip it in Passport → Collection.' },
-  es: { equip: 'Equípalo en Pasaporte → Colección.', open: 'Abrir Colección', reward: '¡Desbloqueado! Equípalo en Pasaporte → Colección.' },
-  fr: { equip: 'Équipez-le dans Passeport → Collection.', open: 'Ouvrir la Collection', reward: 'Débloqué ! Équipez-le dans Passeport → Collection.' },
-  hi: { equip: 'इसे पासपोर्ट → संग्रह में लगाएँ।', open: 'संग्रह खोलें', reward: 'अनलॉक हुआ! इसे पासपोर्ट → संग्रह में लगाएँ।' },
-  'zh-Hans': { equip: '请在“护照 → 收藏”中装备。', open: '打开收藏', reward: '已解锁！请在“护照 → 收藏”中装备。' },
-  he: { equip: 'צייד אותו בדרכון ← אוסף.', open: 'פתח את האוסף', reward: 'נפתח! צייד אותו בדרכון ← אוסף.' },
-  ar: { equip: 'جهّزه من جواز السفر ← المجموعة.', open: 'افتح المجموعة', reward: 'تم الفتح! جهّزه من جواز السفر ← المجموعة.' },
+  en: { equip: 'Equip it in Passport / Collection.', open: 'Open Collection', reward: 'Unlocked! Equip it in Passport / Collection.' },
+  es: { equip: 'Equípalo en Pasaporte / Colección.', open: 'Abrir Colección', reward: '¡Desbloqueado! Equípalo en Pasaporte / Colección.' },
+  fr: { equip: 'Équipez-le dans Passeport / Collection.', open: 'Ouvrir la Collection', reward: 'Débloqué ! Équipez-le dans Passeport / Collection.' },
+  hi: { equip: 'इसे पासपोर्ट / संग्रह में लगाएँ।', open: 'संग्रह खोलें', reward: 'अनलॉक हुआ! इसे पासपोर्ट / संग्रह में लगाएँ।' },
+  'zh-Hans': { equip: '请在“护照 / 收藏”中装备。', open: '打开收藏', reward: '已解锁！请在“护照 / 收藏”中装备。' },
+  he: { equip: 'צייד אותו בדרכון / אוסף.', open: 'פתח את האוסף', reward: 'נפתח! צייד אותו בדרכון / אוסף.' },
+  ar: { equip: 'جهّزه من جواز السفر / المجموعة.', open: 'افتح المجموعة', reward: 'تم الفتح! جهّزه من جواز السفر / المجموعة.' },
 };
 for (const locale of Object.keys(COLL)) {
   const tr = translations[locale] as any;

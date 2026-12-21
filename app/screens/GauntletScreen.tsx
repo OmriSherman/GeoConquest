@@ -31,7 +31,7 @@ import {
 import { supabase } from '../lib/supabase';
 import { Country, QuizStackParamList } from '../types';
 import TierBackground, { TierLabel } from '../components/TierBackground';
-import { t, fwdArrow } from '../lib/i18n';
+import { t } from '../lib/i18n';
 import { filterQuizCountries } from '../lib/quizCountryFilters';
 import { addQuizTabGuard } from '../lib/quizTabGuard';
 import { serverRewardsFor } from '../lib/gameConfig';
@@ -343,9 +343,9 @@ function buildQuestion(
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
-// "flag" → FLAG, "t2_flag_capital" → FLAG→CAPITAL, translated, arrow following the reading direction.
+// "flag" -> FLAG, "t2_flag_capital" -> FLAG · CAPITAL, translated (a dot, not an arrow: no direction to get wrong in RTL).
 const typeLabel = (type: QType) =>
-  type.replace(/^t2_/, '').split('_').map((w) => t(`gauntlet.badge.${w}`)).join(fwdArrow());
+  type.replace(/^t2_/, '').split('_').map((w) => t(`gauntlet.badge.${w}`)).join(' · ');
 const TYPE_COLOR: Record<QType, string> = {
   flag: '#4d96ff',
   capital: '#ffd700',

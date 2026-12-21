@@ -4,6 +4,7 @@ import { trimToMainland } from './mainland';
 
 // We import the huge JSON directly so it bundles offline
 import worldAtlas from '../assets/map/countries-50m.json';
+import shapeOverrides from '../assets/map/shape-overrides.json';
 
 let cachedFeatures: any[] | null = null;
 let cachedBounds: Record<string, any> | null = null;
@@ -14,7 +15,12 @@ export function getMapFeatures() {
     const topo = worldAtlas as any;
     const geojson = feature(topo, topo.objects.countries) as any;
 
-    const filteredFeatures = geojson.features.filter((f: any) => f.properties.name !== 'Antarctica');
+    // Territories with no 50m feature at all (Tokelau, Bouvet...) come from the detailed outlines.
+    const atlasIds = new Set(geojson.features.map((f: any) => String(f.id)));
+    const extra = Object.entries(shapeOverrides as Record<string, any>)
+        .filter(([id, f]) => !atlasIds.has(id) && f.properties?.name)
+        .map(([id, f]) => ({ ...f, id }));
+    const filteredFeatures = [...geojson.features, ...extra].filter((f: any) => f.properties.name !== 'Antarctica');
     const filteredGeojson = { type: 'FeatureCollection', features: filteredFeatures };
 
     // Use fitSize directly on the filtered feature collection, ensuring
