@@ -240,20 +240,15 @@ function Tomorrow({ v }: { v: Animated.Value }) {
       />
       <View style={s.week}>
         {[1, 2, 3, 4, 5, 6, 7].map((n) => (
-          <View style={s.day} key={n}>
-            <Text style={{ textAlign: 'center', fontWeight: '900', color: n <= 2 ? '#ffdb68' : '#939ab9' }}>
-              {n === 1 ? '✓' : n}
-            </Text>
-            <View style={s.rail}>
-              {n <= 2 && (
-                <Animated.View
-                  style={[
-                    s.gold,
-                    { transform: [{ translateX: n === 1 ? 0 : tween(v, [0.24, 0.75], [-60, 0]) }] },
-                  ]}
-                />
-              )}
-            </View>
+          <View style={s.rail} key={n}>
+            {n <= 2 && (
+              <Animated.View
+                style={[
+                  s.gold,
+                  { transform: [{ translateX: n === 1 ? 0 : tween(v, [0.24, 0.75], [-60, 0]) }] },
+                ]}
+              />
+            )}
           </View>
         ))}
       </View>
@@ -477,8 +472,7 @@ const s = StyleSheet.create({
     gap: 5,
   },
   cardLabel: { fontSize: 12, textAlign: 'center', fontWeight: '800', paddingHorizontal: 3 },
-  week: { width: '92%', flexDirection: 'row', gap: 6, height: 43 },
-  day: { flex: 1, alignItems: 'stretch', gap: 7 },
+  week: { width: '92%', flexDirection: 'row', gap: 6, marginTop: 16 },
   gift: { position: 'absolute', right: 0, bottom: -10, width: '33%', height: '44%' },
   hint: { color: '#a3a9cb', fontSize: 15 },
   primary: { backgroundColor: '#ffd75d', padding: 17, borderRadius: 16, width: '100%', maxWidth: 460 },
