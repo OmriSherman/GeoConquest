@@ -151,6 +151,15 @@ const playDays = {
   he: 'ימי משחק',
   ar: 'أيام اللعب',
 };
+const revealCopy = {
+ en: ['Reveal my reward','Your empire starts here','You earned your first country. Claim it for free and watch your map grow.','Your first country is yours!','Play quizzes to earn gold, then use it to claim more countries.','Claim this country'],
+ es: ['Ver mi premio','Tu imperio empieza aquí','Has ganado tu primer país. Reclámalo gratis y amplía tu mapa.','¡Tu primer país ya es tuyo!','Gana oro jugando y úsalo para conquistar más países.','Reclamar este país'],
+ fr: ['Découvrir ma récompense','Ton empire commence ici','Tu as gagné ton premier pays. Obtiens-le gratuitement et agrandis ta carte.','Ton premier pays est à toi !','Gagne de l’or aux quiz pour obtenir davantage de pays.','Obtenir ce pays'],
+ hi: ['मेरा इनाम देखें','आपका साम्राज्य यहाँ शुरू होता है','आपने अपना पहला देश जीता है। इसे मुफ़्त पाएं और नक्शा बढ़ाएं।','पहला देश अब आपका है!','क्विज़ में सोना जीतें और उससे नए देश खरीदें।','यह देश पाएं'],
+ 'zh-Hans': ['揭晓奖励','你的帝国从这里开始','你赢得了第一个国家。免费领取，扩展你的地图。','第一个国家属于你了！','答题赢金币，再用金币购买更多国家。','领取这个国家'],
+ he: ['גלו את הפרס שלי','האימפריה שלכם מתחילה כאן','הרווחתם את המדינה הראשונה שלכם. קבלו אותה בחינם והרחיבו את המפה.','המדינה הראשונה שלכם!','שחקו בחידונים כדי להרוויח זהב ולקנות מדינות נוספות.','קבלו את המדינה'],
+ ar: ['اكشف مكافأتي','إمبراطوريتك تبدأ هنا','ربحت دولتك الأولى. احصل عليها مجانًا ووسّع خريطتك.','دولتك الأولى أصبحت لك!','اربح الذهب في الاختبارات واشترِ به المزيد من الدول.','احصل على هذه الدولة'],
+};
 export function starterCopy() {
   const [
     conquest,
@@ -172,7 +181,9 @@ export function starterCopy() {
     day2,
     account,
   ] = copy[getLocale() as keyof typeof copy] ?? copy.en;
+  const [reveal,empire,earned,claimed,grow,claimCountry] = revealCopy[getLocale() as keyof typeof revealCopy] ?? revealCopy.en;
   return {
+    reveal,empire,earned,claimed,grow,claimCountry,
     days: playDays[getLocale() as keyof typeof playDays] ?? playDays.en,
     conquest,
     claim,

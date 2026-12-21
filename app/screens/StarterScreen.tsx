@@ -94,8 +94,16 @@ export default function StarterScreen({ navigation, replay }: StackScreenProps<A
   const shake = useRef(new Animated.Value(0)).current;
   const [goldFx, setGoldFx] = useState(0);
   const [burst, setBurst] = useState(0);
+  const claimFade = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    claimFade.setValue(0);
+    if (!run?.claimed) return;
+    const animation = Animated.timing(claimFade,{toValue:1,delay:reducedMotion?0:650,duration:reducedMotion?0:550,useNativeDriver:true});
+    animation.start();
+    return () => animation.stop();
+  },[run?.claimed,reducedMotion,claimFade]);
   const done = !!run && !run.questions[run.index];
-  const xp = useCountUp(100 + 5 * (run?.second ?? 0), done, false);
+  const xp = useCountUp(100 + 5 * (run?.second ?? 0), done && run?.second !== undefined, false);
   const gold = useCountUp(10 * (run?.second ?? 0), done && run?.second !== undefined, true);
 
   useEffect(() => {
@@ -233,7 +241,7 @@ export default function StarterScreen({ navigation, replay }: StackScreenProps<A
             </View>
             <View style={s.next}>
             {run.picked !== undefined &&
-              action(t('onboarding.next'), () => {
+              action(!second && run.index === run.questions.length - 1 ? '🎁  '+copy.reveal : t('onboarding.next'), () => {
                 if (busy.current) return;
                 const score = (run.second ?? run.score) + Number(run.picked === q.correctIndex);
                 const index = run.index + 1;
@@ -248,17 +256,17 @@ export default function StarterScreen({ navigation, replay }: StackScreenProps<A
           </>
         ) : (
           <>
-            <Text style={s.label}>
-              {run.second ?? run.score} / {run.questions.length}
-            </Text>
-            <Text style={s.title}>{second ? copy.save : copy.conquest}</Text>
+            {second && <Text style={s.label}>{run.second} / {run.questions.length}</Text>}
+            <Text style={s.title}>{second ? copy.save : copy.empire}</Text>
+            {!second && <Text style={s.explanation}>{run.claimed ? copy.grow : copy.earned}</Text>}
             <WorldMapView
               offline
-              key={String(run.claimed)}
               ownedCountries={run.claimed ? [code] : []}
               height={215}
               focusCountry={code}
               zoomToFocusCountry={!!run.claimed}
+              focusDurationMs={reducedMotion ? 0 : 1100}
+              focusDelayMs={0}
               interactive={false}
             />
             <Animated.View style={[s.row, { transform: [{ scale: pop }] }]}>
@@ -267,11 +275,12 @@ export default function StarterScreen({ navigation, replay }: StackScreenProps<A
                 {run.claimed ? '✓ ' : ''}{target?.name}
               </Text>
             </Animated.View>
-            <Text style={s.label}>
-              +{xp} XP · {second ? '🪙 +' + gold : t('home.level', { n: 2 })}
-            </Text>
+            {second && <Text style={s.label}>+{xp} XP · 🪙 +{gold}</Text>}
+            {!second && run.claimed && <Animated.View accessibilityLiveRegion="polite" style={[s.claimed,{opacity:claimFade,transform:[{translateY:claimFade.interpolate({inputRange:[0,1],outputRange:[12,0]})}]}]}>
+              <Text style={s.claimedText}>✓  {copy.claimed}</Text>
+            </Animated.View>}
             {!run.claimed ? (
-              action(copy.claim, () => {
+              action(copy.claimCountry, () => {
                 if (busy.current) return;
                 save({ ...run, claimed: true });
                 track('country_conquered', { country: code, round: 1 });
@@ -326,6 +335,9 @@ const s = StyleSheet.create({
   track: { height: 6, borderRadius: 6, backgroundColor: '#262640' },
   fill: { height: 6, borderRadius: 6, backgroundColor: '#ffd75d' },
   title: { color: 'white', fontSize: 26, fontWeight: '900', textAlign: 'center', marginTop: 8 },
+  explanation: {color:'#c4c9e0',fontSize:17,lineHeight:25,textAlign:'center',paddingHorizontal:8},
+  claimed: {backgroundColor:'#123d36',borderColor:'#55dbb0',borderWidth:1,borderRadius:16,padding:16},
+  claimedText: {color:'#8bf4ca',fontSize:19,fontWeight:'800',textAlign:'center'},
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
   choice: {
     borderWidth: 1,
