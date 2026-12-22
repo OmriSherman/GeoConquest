@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '../context/AuthContext';
@@ -14,15 +14,17 @@ export default function StarterTour({ bottom, navigate }: Props) {
   const uid = user?.id;
   const [step, setStep] = useState(-1);
   const copy = starterCopy();
+  const writes = useRef(Promise.resolve());
   useEffect(() => {
+    setStep(-1);
     if (!uid) return;
     let active = true;
     void AsyncStorage.getItem(tourKey(uid))
       .then((v) => {
         if (active && v !== null) {
           const index = Number(v);
-          if (index > 0 && routes[index])
-            navigate(routes[index], index === 1 ? { tab: 'quests' } : undefined);
+          if (!Number.isInteger(index) || !routes[index]) return;
+          navigate(routes[index], index < 2 ? { tab: index === 1 ? 'quests' : 'main' } : undefined);
           setStep(index);
         }
       })
@@ -40,7 +42,7 @@ export default function StarterTour({ bottom, navigate }: Props) {
   function advance(next: number) {
     const done = !routes[next];
     setStep(done ? -1 : next);
-    void (
+    writes.current = writes.current.then(() =>
       done ? AsyncStorage.removeItem(tourKey(uid!)) : AsyncStorage.setItem(tourKey(uid!), String(next))
     ).catch(() => {});
     if (done) navigate('Passport', { tab: 'main' });
@@ -49,14 +51,14 @@ export default function StarterTour({ bottom, navigate }: Props) {
   return (
     <View style={[s.panel, { bottom: bottom + 6 }]}>
       <Text style={s.title}>
-        {step + 1} / 4 · {t(['tabs.passport', 'passport.quests', 'tabs.quizzes', 'tabs.challenges'][step])}
+        {step + 1} / {routes.length} · {t(['tabs.passport', 'passport.quests', 'tabs.quizzes', 'tabs.challenges'][step])}
       </Text>
       <Text style={s.body}>{[copy.map, copy.goals, copy.locks, copy.challenges][step]}</Text>
       <View style={s.row}>
-        <TouchableOpacity style={s.button} onPress={() => advance(4)}>
+        <TouchableOpacity accessibilityRole="button" style={s.button} onPress={() => advance(routes.length)}>
           <Text style={s.body}>{copy.skip}</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={s.button} onPress={() => advance(step + 1)}>
+        <TouchableOpacity accessibilityRole="button" style={s.button} onPress={() => advance(step + 1)}>
           <Text style={s.title}>{step === 3 ? t('login.done') : t('onboarding.next')}</Text>
         </TouchableOpacity>
       </View>

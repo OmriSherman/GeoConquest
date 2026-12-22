@@ -1,5 +1,5 @@
 import { cancelWelcome } from '../lib/welcomeReminder';
-import { bindStarter, tourKey, track } from '../lib/retention';
+import { bindStarter, starterKey, tourKey, track } from '../lib/retention';
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { Alert, Platform, Share } from 'react-native';
 import { Session, User } from '@supabase/supabase-js';
@@ -755,6 +755,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (error) throw error;
     }
 
+    // Persist the conquest before entering the app. Keep the pending reward on
+    // network failure so WelcomeChest can retry safely on the Passport.
+    try {
+      const raw = await AsyncStorage.getItem(starterKey(userId));
+      if (raw) {
+        const pending = JSON.parse(raw);
+        await supabase.rpc('starter_reward', {
+          p_score: pending.score,
+          p_second: pending.second ?? 0,
+          p_open: false,
+        });
+        // WelcomeChest confirms the saved country, refreshes game data, then clears the pending entry.
+      }
+    } catch {
+      // Registration can complete offline after profile creation.
+    }
+    await AsyncStorage.setItem(tourKey(userId), '0').catch(() => {});
+
     setProfile((prev) => ({
       ...(prev || { id: userId, gold_balance: 500, created_at: new Date().toISOString(), has_onboarded: false }),
       username,
@@ -767,7 +785,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       referral_bonus_claimed: prev?.referral_bonus_claimed ?? false,
     } as Profile));
     track('auth_completed');
-    await AsyncStorage.setItem(tourKey(userId),'0').catch(() => {});
     setNeedsUsername(false);
   }
 

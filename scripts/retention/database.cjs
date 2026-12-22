@@ -35,6 +35,8 @@ const { PGlite } = require('@electric-sql/pglite'),
   );
   assert.equal((await one('starter_reward(5,7,false)')).country, 'EG');
   assert.equal((await one('starter_reward(4,9,true)')).gold, 0);
+  assert.equal(await one('(select count(*) from owned_countries)'), 1);
+  assert.equal(await one('(select country_code from owned_countries)'), 'EG');
   await assert.rejects(one('retention_report()'), /permission denied/);
   await run('reset role');
   await run("set role service_role");
