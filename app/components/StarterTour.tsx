@@ -4,6 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '../context/AuthContext';
 import { tourKey, track } from '../lib/retention';
 import { t } from '../lib/i18n';
+import { playTick } from '../lib/audio';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import DailyRewardModal from './DailyRewardModal';
 import {listenTourStart, setTourFocus} from '../lib/tourControl';
@@ -101,7 +102,7 @@ export default function StarterTour({ bottom, navigate }: Props) {
         {!closing && <TouchableOpacity accessibilityRole="button" style={s.secondary} onPress={()=>setConfirmSkip(true)}><Text style={s.secondaryText}>Skip</Text></TouchableOpacity>}
         <View style={{flex:1}}/>
         {!opening && !closing && <TouchableOpacity accessibilityRole="button" style={s.secondary} onPress={()=>advance(step-1)}><Text style={s.secondaryText}>{t('onboarding.back')}</Text></TouchableOpacity>}
-        <TouchableOpacity accessibilityRole="button" style={s.next} onPress={()=>advance(step+1)}><Text style={s.nextText}>{opening ? "Let's go" : closing ? 'Play' : t('onboarding.next')}</Text></TouchableOpacity>
+        <TouchableOpacity accessibilityRole="button" style={s.next} onPress={()=>{void playTick(); advance(step+1);}}><Text style={s.nextText}>{opening ? "Let's go" : closing ? 'Play' : t('onboarding.next')}</Text></TouchableOpacity>
       </>}
     </View>
   </>;

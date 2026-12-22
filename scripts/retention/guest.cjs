@@ -185,6 +185,7 @@ const Screen = load('screens/StarterScreen.tsx').default;
   let restartTour, tourFocus;
   mock['../lib/tourControl']={setTourFocus:v=>{tourFocus=v},listenTourStart:fn=>{restartTour=fn;return ()=>{}}};
   mock['./DailyRewardModal']=({tourFooter})=>React.createElement('ChestTour',{},tourFooter);
+  mock['../lib/audio'].playTick=()=>{};
   const Tour=load('components/StarterTour.tsx').default;
   for(let repeat=0;repeat<3;repeat++){
     data.set(lib.tourKey('tour-test'),'0');
