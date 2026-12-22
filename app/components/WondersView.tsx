@@ -60,28 +60,41 @@ export function WonderCarousel({ map }: { map: React.ReactNode }) {
   useLocale();
   const { unlocked } = useWondersUnlock();
   const [state, setState] = useState<Record<string, WonderState> | null>(null);
-  const [i, setI] = useState<number | null>(null); // null = the default stop (wonder in progress, else the map)
+  const [selected, setSelected] = useState<string | null>(null);
+  const { user } = useAuth();
+  const reload = useCallback(async () => {
+    setState(await fetchMyWonders());
+  }, []);
   useFocusEffect(useCallback(() => {
-    if (!unlocked) { setState(null); return; }
-    fetchMyWonders().then(setState);
-  }, [unlocked]));
-  const active = state ? activeWonder(state) : null;
-  const done = state ? ORDERED_WONDERS.filter((w) => state[w.id]?.completed && w.id !== active?.id) : [];
-  // Stops: empire map, finished wonders, and the wonder in progress last. It is also the one that opens by default.
-  const stops: string[] = ['map', ...done.map((w) => w.id), ...(active ? ['active'] : [])];
+    let current = true;
+    fetchMyWonders().then((next) => { if (current) setState(next); });
+    return () => { current = false; };
+  }, [user?.id, unlocked]));
+  useEffect(() => { setState(null); setSelected(null); }, [user?.id]);
+  const hasProgress = state && Object.values(state).some((w) => w.completed || w.colors || w.pigments);
+  const active = state && (unlocked || hasProgress) ? activeWonder(state) : null;
+  const done = state ? ORDERED_WONDERS.filter((w) => state[w.id]?.completed) : [];
+  const stops = ['map', ...done.map((w) => w.id), ...(active ? [active.id] : [])];
   const n = stops.length;
   if (n === 1) return <>{map}</>;
-  const at = Math.min(i ?? (active ? n - 1 : 0), n - 1);
-  const cur = stops[at];
+  const cur = selected && stops.includes(selected) ? selected : active?.id ?? 'map';
   const fin = done.find((w) => w.id === cur);
   return (
     <View style={{ gap: 8 }}>
-      <View style={s.navRow}>
-        {/* tap a dot to switch page (no left/right chevrons: they pointed the wrong way in RTL) */}
-        <View style={{ flexDirection: 'row', gap: 14 }}>{stops.map((k, j) => <TouchableOpacity key={k} onPress={() => setI(j)} hitSlop={10}><View style={[s.navDot, j === at && s.navDotOn]} /></TouchableOpacity>)}</View>
-      </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ flexGrow: 0 }}>
+        {stops.map((key) => {
+          const label = key === 'map' ? t('home.empire') : ORDERED_WONDERS.find((w) => w.id === key)!.name;
+          const chosen = key === cur;
+          return <TouchableOpacity key={key} accessibilityRole="button" accessibilityLabel={label}
+            accessibilityState={{ selected: chosen }} onPress={() => setSelected(key)}
+            style={{ minHeight: 48, paddingHorizontal: 16, justifyContent: 'center', borderRadius: 14,
+              borderWidth: 1, borderColor: chosen ? '#FFD700' : '#41415b', backgroundColor: chosen ? '#343022' : '#17172c' }}>
+            <Text style={{ color: chosen ? '#FFD700' : '#ddd', fontWeight: '700' }}>{label}</Text>
+          </TouchableOpacity>;
+        })}
+      </ScrollView>
       <View style={{ display: cur === 'map' ? 'flex' : 'none' }}>{map}</View>
-      {cur === 'active' && <WonderPanel />}
+      {cur === active?.id && <WonderPanel onChanged={reload} />}
       {!!fin && (
         <View style={[s.panel, { backgroundColor: '#0d0d20', borderRadius: 16, padding: 12, borderWidth: 1, borderColor: '#1a1a3e', gap: 8 }]}>
           <Text style={s.name}>{fin.name}</Text>
