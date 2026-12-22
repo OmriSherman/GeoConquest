@@ -57,3 +57,12 @@ Live verification exercised scores 0 through 5 as the authenticated role with te
 In the development client, reload from Metro, open Settings, then First-time experience. Use Replay full tour to restart at Passport as often as needed. Check saved starter country reads the server reward and owned-country records for the signed-in account. Simulated guest replays do not create real accounts or award countries. A real signup after the intro is needed to exercise the complete account handoff.
 
 The mounted walkthrough regression completes Passport, Quests, Quizzes and Challenges three consecutive times and verifies that each replay starts at Passport and clears its completion state. TypeScript and the Android Metro bundle passed.
+
+
+## Final Captain Compass tour
+
+The tour uses the supplied English script in 12 manually advanced bubbles across 11 stops, including a full-screen opening, two Daily Missions bubbles, separate Countries and Avatars shop stops, two weekly challenge explanations and a closing Play action that starts standard Flags. The optional Daily Challenge line is omitted. These new script strings still need localization before a multilingual release.
+
+Skip requires confirmation. Keep going preserves the current step. Passport Main shows Take the tour below level 5, and Passport's profile menu offers replay at every level. Replays restart from the opening without changing rewards.
+
+The Medium Daily Chest wording requires the pending medium_chest migration and a compatible client rollout. That migration was not deployed as part of the tour UI work.

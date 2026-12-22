@@ -40,6 +40,7 @@ import XpRingDisplay from '../components/XpRingDisplay';
 import { compactNumber } from '../lib/weeklyChallenge';
 import { XpAmount, XpIcon } from '../components/XpIcon';
 import { challengeVisible, useExperiencePreview } from '../lib/experiencePreview';
+import {startTour} from '../lib/tourControl';
 import WelcomeChest from '../components/WelcomeChest';
 import { starterCopy } from '../lib/starterCopy';
 import { cfg } from '../lib/gameConfig';
@@ -285,6 +286,9 @@ export default function PassportScreen({ navigation, route }: any) {
       {tab === 'collection' && <CollectionView />}
       {tab === 'main' && (
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        {(preview?.level ?? getLevelInfo(profile?.xp ?? 0).level) < 5 && user && <TouchableOpacity accessibilityRole="button" onPress={()=>void startTour(user.id)} style={{alignSelf:'flex-start',paddingHorizontal:12,minHeight:44,justifyContent:'center'}}>
+          <Text style={{color:'#ffd75d',fontWeight:'700'}}>{starterCopy().tour}</Text>
+        </TouchableOpacity>}
         {(preview?.level ?? getLevelInfo(profile?.xp ?? 0).level) < 3 && (
           <TouchableOpacity style={{backgroundColor:'#ffd75d',borderRadius:16,padding:16,marginBottom:12}}
             onPress={() => navigation.navigate('Quizzes',{screen:'QuizMenu'})}>
@@ -433,6 +437,11 @@ export default function PassportScreen({ navigation, route }: any) {
               label={t('menu.invite')}
               value={<View style={styles.inviteBonus}><GoldCoinIcon size={13} /><Text style={styles.inviteBonusText}>+1,500</Text></View>}
               onPress={() => { setShowUserMenu(false); shareReferralLink(); }}
+            />
+            <MenuRow
+              icon={<Ionicons name="compass-outline" size={22} color="#FFD700"/>}
+              label={starterCopy().tour}
+              onPress={()=>{setShowUserMenu(false); if(user) void startTour(user.id);}}
             />
             <MenuRow
               icon={<Image source={require('../../assets/avatars/language_translation.png')} style={{ width: 24, height: 24 }} resizeMode="contain" />}

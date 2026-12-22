@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '../context/AuthContext';
 import { tourKey, track } from '../lib/retention';
-import { starterCopy } from '../lib/starterCopy';
 import { t } from '../lib/i18n';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import {listenTourStart} from '../lib/tourControl';
 import { listenWelcome } from '../lib/welcomeReminder';
 
 const portraits = [
@@ -14,20 +15,25 @@ const portraits = [
   require('../../assets/mascots/captain_compass_urgent.png'),
 ];
 const slides = [
-  { route: 'Passport', params: {tab:'main'}, title: 'tabs.passport', body: 'map', portrait: 0 },
-  { route: 'Passport', params: {tab:'quests'}, title: 'passport.quests', body: 'goals', portrait: 1 },
-  { route: 'Passport', params: {tab:'collection'}, title: 'passport.collection', body: 'collection', portrait: 0 },
-  { route: 'Quizzes', params: {screen:'QuizMenu',params:{tourSection:'missions'}}, title: 'dailyQuests.title', body: 'missions', portrait: 1 },
-  { route: 'Quizzes', params: {screen:'QuizMenu',params:{tourSection:'locks'}}, title: 'tabs.quizzes', body: 'locks', portrait: 2 },
-  { route: 'Shop', params: {initialTab:'countries'}, title: 'shop.countries', body: 'countries', portrait: 0 },
-  { route: 'Leaderboard', params: undefined, title: 'tabs.challenges', body: 'challenges', portrait: 3 },
+  {route:'Passport',params:{tab:'main'},title:'Your conquest begins.',body:"There's a lot going on in here. I'm Captain Compass, and I'll show you around in about a minute.",portrait:0},
+  {route:'Passport',params:{tab:'main'},title:'Passport: Your Empire',body:'Win gold in quizzes, then spend it on new countries. The bigger the empire, the bigger the glory.',portrait:0},
+  {route:'Passport',params:{tab:'quests'},title:'Passport: Quests',body:'Quests unlock as you play. Try new modes and reach new milestones, and more appear.',portrait:1},
+  {route:'Passport',params:{tab:'collection'},title:'Passport: Collection',body:'Your trophies, stamps and finds are kept here. Fill the shelves and show off.',portrait:0},
+  {route:'Quizzes',params:{screen:'QuizMenu',params:{tourSection:'missions'}},title:'Daily Missions',body:'Three new missions every day: easy, medium and hard. Finish the medium one to open your free Daily Chest.',portrait:1},
+  {route:'Quizzes',params:{screen:'QuizMenu',params:{tourSection:'missions'}},title:'Daily Missions',body:'Open your Daily Chest every day and it climbs to a better tier. Miss a day and it drops back.',portrait:3},
+  {route:'Quizzes',params:{screen:'QuizMenu',params:{tourSection:'locks'}},title:'Locked Quizzes',body:'Some quizzes are locked. Tap a padlock to see exactly what it takes to open it.',portrait:2},
+  {route:'Shop',params:{initialTab:'countries'},title:'Shop: Countries',body:"Here's where your gold becomes land. Pick a country and claim it.",portrait:0},
+  {route:'Shop',params:{initialTab:'avatars'},title:'Shop: Avatars',body:'Pick your style. Your avatar shows on the leaderboards and in the challenges, so make it yours.',portrait:0},
+  {route:'Leaderboard',params:undefined,title:'Weekly Challenges: Compete',body:'Every week, a new contest. Climb the leaderboard and earn rewards.',portrait:1},
+  {route:'Leaderboard',params:undefined,title:'Weekly Challenges: Qualify',body:'To get ranked, you need to play a minimum first. Your progress shows right on the card.',portrait:3},
+  {route:'Passport',params:{tab:'main'},title:"That's the tour!",body:"Play your first quiz and your empire starts growing. I'll be around if you need me.",portrait:1},
 ] as const;
 type Props = { bottom: number; navigate: (screen: string, params?: object) => void };
 export default function StarterTour({ bottom, navigate }: Props) {
   const { user } = useAuth();
   const uid = user?.id;
   const [step, setStep] = useState(-1);
-  const copy = starterCopy();
+  const [confirmSkip,setConfirmSkip] = useState(false);
   const writes = useRef(Promise.resolve());
   useEffect(() => {
     setStep(-1);
@@ -43,10 +49,16 @@ export default function StarterTour({ bottom, navigate }: Props) {
         }
       })
       .catch(() => {});
+    const stopTour = listenTourStart(() => {
+      setConfirmSkip(false);
+      setStep(0);
+      navigate('Passport',{tab:'main'});
+    });
     const stop = listenWelcome(() => navigate('Passport', { tab: 'main' }));
     return () => {
       active = false;
       stop?.();
+      stopTour();
     };
   }, [uid]);
   useEffect(() => {
@@ -54,38 +66,52 @@ export default function StarterTour({ bottom, navigate }: Props) {
   }, [step]);
   if (!uid || !slides[step]) return null;
   function advance(next: number) {
+    setConfirmSkip(false);
     const done = !slides[next];
     setStep(done ? -1 : next);
     writes.current = writes.current.then(() =>
       done ? AsyncStorage.removeItem(tourKey(uid!)) : AsyncStorage.setItem(tourKey(uid!), String(next))
     ).catch(() => {});
-    if (done) navigate('Passport', { tab: 'main' });
+    if (done) navigate(step === slides.length - 1 && !confirmSkip ? 'Quizzes' : 'Passport', step === slides.length - 1 && !confirmSkip ? {screen:'FlagQuiz',params:{mode:'standard'}} : {tab:'main'});
     else navigate(slides[next].route, slides[next].params);
   }
-  return (
-    <View style={[s.panel, { bottom: bottom + 6 }]}>
-      <View style={s.header}>
-        <Image source={portraits[slides[step].portrait]} style={s.avatar} accessible={false} resizeMode="contain"/>
-        <Text style={s.title}>{t(slides[step].title)}</Text>
-        <Text style={s.progress}>{step + 1} / {slides.length}</Text>
-      </View>
-      <Text accessibilityLiveRegion="polite" style={s.body}>{copy[slides[step].body]}</Text>
-      <View style={s.controls}>
-      <TouchableOpacity accessibilityRole="button" style={s.secondary} onPress={() => advance(slides.length)}>
-        <Text style={s.secondaryText}>{copy.skip}</Text>
-      </TouchableOpacity>
-      <View style={{flex:1}}/>
-      {step > 0 && <TouchableOpacity accessibilityRole="button" style={s.secondary} onPress={() => advance(step - 1)}>
-        <Text style={s.secondaryText}>{t('onboarding.back')}</Text>
-      </TouchableOpacity>}
-      <TouchableOpacity accessibilityRole="button" style={s.next} onPress={() => advance(step + 1)}>
-        <Text style={s.nextText}>{step === slides.length - 1 ? t('login.done') : t('onboarding.next')}</Text>
-      </TouchableOpacity>
-      </View>
+  const opening = step === 0;
+  const closing = step === slides.length - 1;
+  const content = <>
+    <View style={s.header}>
+      <Image source={portraits[slides[step].portrait]} style={opening ? s.largeAvatar : s.avatar} accessible={false} resizeMode="contain"/>
+      {!opening && <Text style={s.title}>{slides[step].title}</Text>}
+      {!opening && <Text style={s.progress}>{step + 1} / {slides.length}</Text>}
     </View>
-  );
+    {opening && <Text style={s.openingTitle}>{slides[step].title}</Text>}
+    <Text accessibilityLiveRegion="polite" style={[s.body,opening && s.openingBody]}>
+      {confirmSkip ? 'Sure? You can replay this any time from your Passport.' : step === 4 ? <>Three new missions every day: easy, medium and hard. Finish the <Text style={{fontWeight:'800'}}>medium</Text> one to open your <Text style={{fontWeight:'800'}}>free Daily Chest</Text>.</> : slides[step].body}
+    </Text>
+    <View style={s.controls}>
+      {confirmSkip ? <>
+        <TouchableOpacity accessibilityRole="button" style={s.secondary} onPress={()=>advance(slides.length)}><Text style={s.secondaryText}>Skip</Text></TouchableOpacity>
+        <View style={{flex:1}}/>
+        <TouchableOpacity accessibilityRole="button" style={s.next} onPress={()=>setConfirmSkip(false)}><Text style={s.nextText}>Keep going</Text></TouchableOpacity>
+      </> : <>
+        {!closing && <TouchableOpacity accessibilityRole="button" style={s.secondary} onPress={()=>setConfirmSkip(true)}><Text style={s.secondaryText}>Skip</Text></TouchableOpacity>}
+        <View style={{flex:1}}/>
+        {!opening && !closing && <TouchableOpacity accessibilityRole="button" style={s.secondary} onPress={()=>advance(step-1)}><Text style={s.secondaryText}>{t('onboarding.back')}</Text></TouchableOpacity>}
+        <TouchableOpacity accessibilityRole="button" style={s.next} onPress={()=>advance(step+1)}><Text style={s.nextText}>{opening ? "Let's go" : closing ? 'Play' : t('onboarding.next')}</Text></TouchableOpacity>
+      </>}
+    </View>
+  </>;
+  return opening ? <SafeAreaView style={s.opening}>
+    <ScrollView contentContainerStyle={s.openingContent}>{content}</ScrollView>
+  </SafeAreaView> : <View style={[s.panel,{bottom:bottom+6}]}>{content}</View>;
+
 }
 const s = StyleSheet.create({
+  opening: {...StyleSheet.absoluteFillObject, backgroundColor:'#101429',zIndex:30,elevation:20},
+  openingContent: {flexGrow:1,justifyContent:'center',padding:28,gap:20},
+  largeAvatar: {width:180,height:180,borderRadius:90,alignSelf:'center'},
+  openingTitle: {color:'#ffd75d',fontSize:30,fontWeight:'900',textAlign:'center'},
+  openingBody: {fontSize:18,lineHeight:27,textAlign:'center'},
+
   panel: {
     position: 'absolute',
     left: 12,
@@ -99,7 +125,7 @@ const s = StyleSheet.create({
     borderWidth: 1,
     elevation: 10,
   },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent:'center', gap: 10 },
   avatar: { width: 36, height: 36, borderRadius: 18 },
   title: { flex: 1, color: '#ffd75d', fontSize: 15, fontWeight: '800' },
   progress: { color: '#c2c7e0', fontSize: 12, fontWeight: '700' },
