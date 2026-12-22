@@ -181,6 +181,7 @@ const Screen = load('screens/StarterScreen.tsx').default;
   mock['../lib/dailyChest']={CHEST_TIERS:[{},{},{open:1,closed:2}]};
   mock['../context/AuthContext']={useAuth:()=>({user:{id:'tour-test'}})};
   mock['../lib/welcomeReminder']={listenWelcome:()=>()=>{}};
+  for(const mood of ['happy','win','urgent']) mock['../../assets/mascots/captain_compass_'+mood+'.png']=mood;
   const Tour=load('components/StarterTour.tsx').default;
   for(let repeat=0;repeat<3;repeat++){
     data.set(lib.tourKey('tour-test'),'0');
