@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import {useTourFocus} from '../lib/tourControl';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Modal, ScrollView, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
@@ -33,6 +34,15 @@ const MOCK_RESULTS: WeeklyResults = {
 /** Leaderboard > Weekly: this week's challenge + ranking, and last week's champions on top. */
 export default function WeeklyChallengeTab() {
   const navigation = useNavigation<any>();
+  const highlight = useTourFocus() === 'qualification';
+  const scroll = useRef<ScrollView>(null);
+  const [cardY,setCardY] = useState(0);
+  const [rowY,setRowY] = useState(0);
+  useEffect(()=>{
+    if(!highlight) return;
+    const frame=requestAnimationFrame(()=>scroll.current?.scrollTo({y:Math.max(0,cardY+rowY-60),animated:true}));
+    return ()=>cancelAnimationFrame(frame);
+  },[highlight,cardY,rowY]);
   const { user, profile, unlockedItems, refreshProfile } = useAuth();
   const { showAlert } = useAlert();
   const [data, setData] = useState<WeeklyChallenge | null>(null);
@@ -115,7 +125,7 @@ export default function WeeklyChallengeTab() {
   const qualified = !!data.me;
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+    <ScrollView ref={scroll} contentContainerStyle={{ padding: 12, paddingBottom: highlight ? 320 : 40 }} showsVerticalScrollIndicator={false}>
       {__DEV__ && (
         <TouchableOpacity style={styles.share} onPress={() => setPreview(true)}><Text style={styles.shareText}>Developer: preview winners announcement</Text></TouchableOpacity>
       )}
@@ -145,7 +155,7 @@ export default function WeeklyChallengeTab() {
         </View>
       )}
 
-      <TouchableOpacity style={[styles.card, { padding: 10 }]} onPress={() => play(data)} activeOpacity={0.9}>
+      <TouchableOpacity onLayout={e=>setCardY(e.nativeEvent.layout.y)} style={[styles.card, { padding: 10 }]} onPress={() => play(data)} activeOpacity={0.9}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <Image source={FORMAT_ICON[data.format]} style={{ width: 36, height: 36 }} resizeMode="contain" />
           <View style={{ flex: 1 }}>
@@ -157,15 +167,15 @@ export default function WeeklyChallengeTab() {
           </TouchableOpacity>
         </View>
         <Text style={[styles.muted, { marginTop: 4 }]}>{weeklyDescription(data)}</Text>
-        <View style={styles.mineRow}>
-          {qualified ? (
+        <View onLayout={e=>setRowY(e.nativeEvent.layout.y)} style={[styles.mineRow,highlight && {borderWidth:2,borderColor:'#FFD700',backgroundColor:'#393016',borderRadius:12,padding:10}]}>
+          {qualified && !highlight ? (
             <>
               <Text style={[styles.mineText, { flex: 1 }]}>{t('weekly.yourRank', { rank: data.me!.rank, total: data.total })}</Text>
               <Text style={styles.score}>{formatWeeklyValue(data.format, data.me!.value)}</Text>
             </>
           ) : (
             <>
-              <Text style={[styles.mineText, { flex: 1 }]}>{t('weekly.notRanked')}</Text>
+              <Text style={[styles.mineText, { flex: 1 }]}>{qualified ? t('weekly.yourRank', {rank:data.me!.rank,total:data.total}) : t('weekly.notRanked')}</Text>
               <Text style={styles.muted}>{data.format === 'B'
                 ? t('weekly.progressGold', { played: data.played.toLocaleString(), min: data.min_gold.toLocaleString() })
                 : t('weekly.progress', { played: data.played, min: data.min_n })}</Text>

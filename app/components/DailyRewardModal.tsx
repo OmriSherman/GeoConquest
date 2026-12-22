@@ -43,7 +43,7 @@ function quizCount(n: number) {
 }
 
 // conquerorRequest opens this same modal for the Conqueror mission's chest (looks identical; claims the Conqueror chest instead); conquerorReady = the mission is done
-export default function DailyRewardModal({ demoAvailable, inventoryRequest = 0, openRequest = 0, conquerorRequest = 0, conquerorReady = false, onClaimed }: { demoAvailable?: boolean; inventoryRequest?: number; openRequest?: number; conquerorRequest?: number; conquerorReady?: boolean; onClaimed?: () => void }) {
+export default function DailyRewardModal({ tourFooter, onTourClose, demoAvailable, inventoryRequest = 0, openRequest = 0, conquerorRequest = 0, conquerorReady = false, onClaimed }: { tourFooter?: React.ReactNode; onTourClose?:()=>void; demoAvailable?: boolean; inventoryRequest?: number; openRequest?: number; conquerorRequest?: number; conquerorReady?: boolean; onClaimed?: () => void }) {
   useLocale();
   const { profile, claimDailyReward, unlockedItems, refreshProfile } = useAuth();
   const { showNotEnoughGoldAlert } = useAlert();
@@ -279,7 +279,7 @@ export default function DailyRewardModal({ demoAvailable, inventoryRequest = 0, 
   const multiplier = profile.is_conquerer ? 3 : 1;
   const eligibleAvatars = CHEST_AVATARS.filter(a => a.tier <= tierIndex + 1);
   const remainingAvatars = eligibleAvatars.filter(a => !unlockedItems.has(a.id));
-  const close = () => { if (!opening.current) { setVisible(false); setOddsVisible(false); setPreviewTier(null); } };
+  const close = () => { if (tourFooter) { onTourClose?.(); return; } if (!opening.current) { setVisible(false); setOddsVisible(false); setPreviewTier(null); } };
   const progress = isPreview ? previewProgress : chest?.progress ?? 0;
   const daysPerUpgrade = 4; // same pace for everyone: Conquerors already get a second chest a day from their mission
   const remainingDays = Math.max(0, daysPerUpgrade - progress);
@@ -303,9 +303,9 @@ export default function DailyRewardModal({ demoAvailable, inventoryRequest = 0, 
         ))}
       </View>
     )}
-    {__DEV__ && demoAvailable === undefined && <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('dailyChest.accessibility.openPreview')} style={styles.previewButton} onPress={() => { setPreviewTier(chest?.tier ?? 1); setPreviewProgress(chest?.progress ?? 0); setPreviewKind('gold'); setPreviewAvailable(true); setReward(null); setPhase('ready'); setError(''); setVisible(true); }}><Text style={styles.previewButtonText}>{t('dailyChest.developerPreview')}</Text></TouchableOpacity>}
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={close} statusBarTranslucent>
-      <View style={styles.overlay}><View style={[styles.card, { borderColor: tier.color }]}>
+    {!tourFooter && __DEV__ && demoAvailable === undefined && <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('dailyChest.accessibility.openPreview')} style={styles.previewButton} onPress={() => { setPreviewTier(chest?.tier ?? 1); setPreviewProgress(chest?.progress ?? 0); setPreviewKind('gold'); setPreviewAvailable(true); setReward(null); setPhase('ready'); setError(''); setVisible(true); }}><Text style={styles.previewButtonText}>{t('dailyChest.developerPreview')}</Text></TouchableOpacity>}
+    <Modal visible={!!tourFooter || visible} transparent animationType="fade" onRequestClose={close} statusBarTranslucent>
+      <View style={[styles.overlay,tourFooter ? {paddingTop:40,paddingBottom:28,gap:12} : null]}><View style={[styles.card, { borderColor: tier.color },tourFooter ? {flexShrink:1,maxHeight:'65%'} : null]}>
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
           <View style={styles.header}><Text style={[styles.eyebrow, { color: tier.color }]}>{t('dailyChest.eyebrow')}</Text><TouchableOpacity accessibilityRole="button" accessibilityLabel={t('dailyChest.accessibility.closeDailyChest')} disabled={phase === 'opening'} onPress={close} style={styles.close}><Text style={styles.closeText}>×</Text></TouchableOpacity></View>
           <Text style={styles.title}>{phase === 'revealed' ? t('dailyChest.yoursToKeep') : chestLabel(tier.name)}</Text>
@@ -345,9 +345,9 @@ export default function DailyRewardModal({ demoAvailable, inventoryRequest = 0, 
             <Text style={styles.rules}>{t('dailyQuests.chestDropRule')}</Text>
           </>}
           {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
-          {phase === 'revealed' ? <TouchableOpacity accessibilityRole="button" style={[styles.primary, { backgroundColor: tier.color }]} onPress={close}><Text style={styles.primaryText}>{t('dailyChest.letsPlay')}</Text></TouchableOpacity> : <TouchableOpacity accessibilityRole="button" accessibilityState={{ disabled: phase === 'opening' || !canOpen, busy: phase === 'opening' }} disabled={phase === 'opening'} style={[styles.primary, { backgroundColor: tier.color, opacity: phase === 'opening' || !canOpen ? 0.7 : 1 }]} onPress={() => canOpen ? void openChest() : isPreview ? undefined : locked || conqLocked ? shakeLocked() : chest ? close() : void load()}>
+          {!tourFooter && (phase === 'revealed' ? <TouchableOpacity accessibilityRole="button" style={[styles.primary, { backgroundColor: tier.color }]} onPress={close}><Text style={styles.primaryText}>{t('dailyChest.letsPlay')}</Text></TouchableOpacity> : <TouchableOpacity accessibilityRole="button" accessibilityState={{ disabled: phase === 'opening' || !canOpen, busy: phase === 'opening' }} disabled={phase === 'opening'} style={[styles.primary, { backgroundColor: tier.color, opacity: phase === 'opening' || !canOpen ? 0.7 : 1 }]} onPress={() => canOpen ? void openChest() : isPreview ? undefined : locked || conqLocked ? shakeLocked() : chest ? close() : void load()}>
             {phase === 'opening' ? <View style={styles.row}><ActivityIndicator color="#20172B" /><Text style={styles.primaryText}>{t('dailyChest.opening')}</Text></View> : <Text style={styles.primaryText}>{!chest && !isPreview ? t('dailyChest.retry') : canOpen ? (isPreview ? t('dailyChest.previewChest') : t('dailyChest.openChest')) : locked || conqLocked ? t('dailyChest.lockedBtn') : t('dailyChest.comeBackTomorrow')}</Text>}
-          </TouchableOpacity>}
+          </TouchableOpacity>)}
           {phase !== 'opening' && <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded: oddsVisible }} style={styles.oddsButton} onPress={() => setOddsVisible(v => !v)}><Text style={styles.small}>{oddsVisible ? t('dailyChest.hideOdds') : t('dailyChest.viewOdds')}</Text></TouchableOpacity>}
           {oddsVisible && <View style={styles.odds}>
             <Text style={styles.oddsTitle}>{t('dailyChest.oneRewardPerChest')}</Text>
@@ -359,7 +359,7 @@ export default function DailyRewardModal({ demoAvailable, inventoryRequest = 0, 
           </View>}
         </ScrollView>
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFillObject, { backgroundColor: '#FFF6DA', opacity: flash }]} />
-      </View></View>
+      </View>{tourFooter && <View style={{width:'100%',maxWidth:480}}>{tourFooter}</View>}</View>
     </Modal>
     <Modal visible={inventoryVisible} transparent animationType="fade" onRequestClose={() => setInventoryVisible(false)}>
       <View style={styles.overlay}><View style={[styles.card, { borderColor: '#9F8AE8' }]}><ScrollView contentContainerStyle={styles.content}>

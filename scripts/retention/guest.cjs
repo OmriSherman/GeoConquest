@@ -182,8 +182,9 @@ const Screen = load('screens/StarterScreen.tsx').default;
   mock['../context/AuthContext']={useAuth:()=>({user:{id:'tour-test'}})};
   mock['../lib/welcomeReminder']={listenWelcome:()=>()=>{}};
   for(const mood of ['happy','win','urgent']) mock['../../assets/mascots/captain_compass_'+mood+'.png']=mood;
-  let restartTour;
-  mock['../lib/tourControl']={listenTourStart:fn=>{restartTour=fn;return ()=>{}}};
+  let restartTour, tourFocus;
+  mock['../lib/tourControl']={setTourFocus:v=>{tourFocus=v},listenTourStart:fn=>{restartTour=fn;return ()=>{}}};
+  mock['./DailyRewardModal']=({tourFooter})=>React.createElement('ChestTour',{},tourFooter);
   const Tour=load('components/StarterTour.tsx').default;
   for(let repeat=0;repeat<3;repeat++){
     data.set(lib.tourKey('tour-test'),'0');
@@ -191,6 +192,12 @@ const Screen = load('screens/StarterScreen.tsx').default;
     await act(()=>root.unmount());
     await act(async()=>{root=create(React.createElement(Tour,{bottom:60,navigate:(name,params)=>visited.push([name,params])}))});
     for(let step=0;step<12;step++) {
+      assert.equal(root.root.findAllByType('ChestTour').length,step===5?1:0);
+      assert.equal(tourFocus,step===10?'qualification':'general');
+      if(step===0) assert.ok(!JSON.stringify(root.toJSON()).includes("I'm Captain Compass"));
+      if(step===4) assert.ok(JSON.stringify(root.toJSON()).includes('two chests per day'));
+      if(step===8) assert.ok(JSON.stringify(root.toJSON()).includes('exclusive to Conqueror'));
+
       assert.equal(root.root.findAllByType('Button').length,step===0?2:step===11?1:3);
       await click();
     }
@@ -204,6 +211,7 @@ const Screen = load('screens/StarterScreen.tsx').default;
     assert.deepEqual(visited.at(-1),['Quizzes',{screen:'FlagQuiz',params:{mode:'standard'}}]);
     assert.equal(data.has(lib.tourKey('tour-test')),false);
     assert.equal(root.toJSON(),null);
+    assert.equal(tourFocus,null);
   }
   data.set(lib.tourKey('tour-test'),'4');
   const resumed=[];

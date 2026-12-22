@@ -1,3 +1,4 @@
+import {useTourFocus} from '../lib/tourControl';
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '../context/AuthContext';
@@ -9,6 +10,7 @@ import { markWeeklySeen, setAnnouncement, useWeeklyAnnouncement } from '../lib/w
 // Challenges tab (was Leaderboard). The all-time board and the pre-Weekly-Challenge XP board were removed;
 // WeeklyChallengeTab loads itself and shows its own loading / error states.
 export default function LeaderboardScreen() {
+  const tourFocus=useTourFocus();
   const { user } = useAuth();
   const announcement = useWeeklyAnnouncement(); // unseen last-week results: shown as soon as the tab is opened
   const closeAnnouncement = () => { if (announcement && user?.id) void markWeeklySeen(user.id, announcement.week_start); setAnnouncement(null); };
@@ -16,7 +18,7 @@ export default function LeaderboardScreen() {
     <View style={styles.container}>
       <View style={styles.header}><Text style={styles.title}>{t('tabs.challenges')}</Text></View>
       <WeeklyChallengeTab />
-      {announcement && <WeeklyWinnersModal visible results={announcement} onClose={closeAnnouncement} onPlay={closeAnnouncement} />}
+      {!tourFocus && announcement && <WeeklyWinnersModal visible results={announcement} onClose={closeAnnouncement} onPlay={closeAnnouncement} />}
     </View>
   );
 }
