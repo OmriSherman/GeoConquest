@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Dimensions, Image, ImageSourcePropType, Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Animated, Dimensions, Image, ImageSourcePropType, Modal, PanResponder, I18nManager, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
@@ -76,24 +76,43 @@ export function WonderCarousel({ map }: { map: React.ReactNode }) {
   const done = state ? ORDERED_WONDERS.filter((w) => state[w.id]?.completed) : [];
   const stops = ['map', ...done.map((w) => w.id), ...(active ? [active.id] : [])];
   const n = stops.length;
-  if (n === 1) return <>{map}</>;
   const cur = selected && stops.includes(selected) ? selected : active?.id ?? 'map';
   const fin = done.find((w) => w.id === cur);
+  const at = stops.indexOf(cur);
+  const go = (delta: number) => setSelected(stops[Math.max(0, Math.min(n - 1, at + delta))]);
+  const swipe = PanResponder.create({
+    onMoveShouldSetPanResponder: (_, g) => g.numberActiveTouches === 1 && Math.abs(g.dx) > 18 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
+    onPanResponderRelease: (_, g) => {
+      if (Math.abs(g.dx) > 45) go((g.dx < 0 ? 1 : -1) * (I18nManager.isRTL ? -1 : 1));
+    },
+    onPanResponderTerminationRequest: () => true,
+  });
+  if (n === 1) return <>{map}</>;
+
   return (
     <View style={{ gap: 8 }}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ flexGrow: 0 }}>
-        {stops.map((key) => {
-          const label = key === 'map' ? t('home.empire') : ORDERED_WONDERS.find((w) => w.id === key)!.name;
-          const chosen = key === cur;
-          return <TouchableOpacity key={key} accessibilityRole="button" accessibilityLabel={label}
-            accessibilityState={{ selected: chosen }} onPress={() => setSelected(key)}
-            style={{ minHeight: 48, paddingHorizontal: 16, justifyContent: 'center', borderRadius: 14,
-              borderWidth: 1, borderColor: chosen ? '#FFD700' : '#41415b', backgroundColor: chosen ? '#343022' : '#17172c' }}>
-            <Text style={{ color: chosen ? '#FFD700' : '#ddd', fontWeight: '700' }}>{label}</Text>
-          </TouchableOpacity>;
-        })}
-      </ScrollView>
+      <View style={s.navRow} {...swipe.panHandlers}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('onboarding.back')}
+          accessibilityState={{disabled: at === 0}} disabled={at === 0} onPress={() => go(-1)}
+          style={{width:48,height:48,alignItems:'center',justifyContent:'center'}}>
+          <Ionicons name={I18nManager.isRTL ? 'chevron-forward' : 'chevron-back'} size={26} color={at === 0 ? '#444' : '#FFD700'}/>
+        </TouchableOpacity>
+        <View style={{flex:1,flexDirection:'row',justifyContent:'center'}}>
+          {stops.map((key,j)=><TouchableOpacity key={key} accessibilityRole="button"
+            accessibilityLabel={key === 'map' ? t('home.empire') : ORDERED_WONDERS.find(w=>w.id===key)!.name}
+            accessibilityState={{selected:j===at}} onPress={()=>setSelected(key)}
+            style={{flex:1,maxWidth:24,height:48,alignItems:'center',justifyContent:'center'}}>
+            <View style={[s.navDot,j===at && s.navDotOn]}/>
+          </TouchableOpacity>)}
+        </View>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('onboarding.next')}
+          accessibilityState={{disabled:at===n-1}} disabled={at===n-1} onPress={()=>go(1)}
+          style={{width:48,height:48,alignItems:'center',justifyContent:'center'}}>
+          <Ionicons name={I18nManager.isRTL ? 'chevron-back' : 'chevron-forward'} size={26} color={at===n-1 ? '#444' : '#FFD700'}/>
+        </TouchableOpacity>
+      </View>
       <View style={{ display: cur === 'map' ? 'flex' : 'none' }}>{map}</View>
+      <View {...(cur !== 'map' ? swipe.panHandlers : {})}>
       {cur === active?.id && <WonderPanel onChanged={reload} />}
       {!!fin && (
         <View style={[s.panel, { backgroundColor: '#0d0d20', borderRadius: 16, padding: 12, borderWidth: 1, borderColor: '#1a1a3e', gap: 8 }]}>
@@ -101,6 +120,7 @@ export function WonderCarousel({ map }: { map: React.ReactNode }) {
           <View style={s.card}><Image source={FINAL[fin.id]} resizeMode="stretch" resizeMethod="scale" style={coverStyle(CARD_W, CARD_H)} /></View>
         </View>
       )}
+      </View>
     </View>
   );
 }
