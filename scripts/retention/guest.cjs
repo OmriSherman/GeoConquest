@@ -188,7 +188,10 @@ const Screen = load('screens/StarterScreen.tsx').default;
     const visited=[];
     await act(()=>root.unmount());
     await act(async()=>{root=create(React.createElement(Tour,{bottom:60,navigate:(name,params)=>visited.push([name,params])}))});
-    for(let step=0;step<4;step++) await click(1);
+    for(let step=0;step<4;step++) {
+      assert.equal(root.root.findAllByType('Button').length,1);
+      await click(0);
+    }
     assert.deepEqual(visited.map(x=>x[0]),['Passport','Passport','Quizzes','Leaderboard','Passport']);
     assert.deepEqual(visited[0][1],{tab:'main'});
     assert.deepEqual(visited[1][1],{tab:'quests'});

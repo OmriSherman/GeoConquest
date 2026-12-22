@@ -56,28 +56,15 @@ export default function StarterTour({ bottom, navigate }: Props) {
   }
   return (
     <View style={[s.panel, { bottom: bottom + 6 }]}>
-      <View style={s.guideRow}>
-        <View style={s.guide}>
-          <Image source={guideExpressions[step]}
-            style={s.avatar} accessible={false} resizeMode="contain"/>
-          <Text style={s.guideName}>Captain Compass</Text>
-        </View>
-        <View style={s.bubble}>
-          <View style={s.tail}/>
-          <Text style={s.title}>
-            {step + 1} / {routes.length} · {t(['tabs.passport', 'passport.quests', 'tabs.quizzes', 'tabs.challenges'][step])}
-          </Text>
-          <Text accessibilityLiveRegion="polite" style={s.body}>{[copy.map, copy.goals, copy.locks, copy.challenges][step]}</Text>
-        </View>
+      <View style={s.header}>
+        <Image source={guideExpressions[step]} style={s.avatar} accessible={false} resizeMode="contain"/>
+        <Text style={s.title}>{t(['tabs.passport', 'passport.quests', 'tabs.quizzes', 'tabs.challenges'][step])}</Text>
+        <Text style={s.progress}>{step + 1} / {routes.length}</Text>
       </View>
-      <View style={s.row}>
-        <TouchableOpacity accessibilityRole="button" style={s.button} onPress={() => advance(routes.length)}>
-          <Text style={s.body}>{copy.skip}</Text>
-        </TouchableOpacity>
-        <TouchableOpacity accessibilityRole="button" style={[s.button,s.next]} onPress={() => advance(step + 1)}>
-          <Text style={s.nextText}>{step === 3 ? t('login.done') : t('onboarding.next')}</Text>
-        </TouchableOpacity>
-      </View>
+      <Text accessibilityLiveRegion="polite" style={s.body}>{[copy.map, copy.goals, copy.locks, copy.challenges][step]}</Text>
+      <TouchableOpacity accessibilityRole="button" style={s.next} onPress={() => advance(step + 1)}>
+        <Text style={s.nextText}>{step === 3 ? t('login.done') : t('onboarding.next')}</Text>
+      </TouchableOpacity>
     </View>
   );
 }
@@ -86,24 +73,20 @@ const s = StyleSheet.create({
     position: 'absolute',
     left: 12,
     right: 12,
-    padding: 16,
-    paddingBottom: 4,
-    borderRadius: 20,
+    paddingHorizontal: 12,
+    paddingTop: 8,
+    paddingBottom: 8,
+    borderRadius: 18,
     backgroundColor: '#1b2041',
     borderColor: '#ffd75d',
-    borderWidth: 1.5,
+    borderWidth: 1,
     elevation: 10,
   },
-  guideRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  guide: { width: 72, alignItems: 'center', gap: 6 },
-  avatar: { width: 72, height: 72, borderRadius: 36 },
-  guideName: { color: '#ffd75d', fontSize: 11, fontWeight: '800', textAlign: 'center' },
-  bubble: { flex: 1, backgroundColor: '#30365b', borderRadius: 16, padding: 12 },
-  tail: { position: 'absolute', start: -5, top: 30, width: 12, height: 12, backgroundColor: '#30365b', transform: [{ rotate: '45deg' }] },
-  next: { backgroundColor: '#ffd75d', borderRadius: 12, paddingHorizontal: 24 },
-  nextText: { color: '#17172c', fontSize: 16, fontWeight: '800' },
-  row: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 12, marginBottom: 8 },
-  button: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 6 },
-  title: { color: '#ffd75d', fontSize: 16, fontWeight: '800' },
-  body: { color: 'white', fontSize: 16, lineHeight: 22, marginTop: 5 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  avatar: { width: 36, height: 36, borderRadius: 18 },
+  title: { flex: 1, color: '#ffd75d', fontSize: 15, fontWeight: '800' },
+  progress: { color: '#c2c7e0', fontSize: 12, fontWeight: '700' },
+  body: { color: 'white', fontSize: 15, lineHeight: 21, marginTop: 6 },
+  next: { alignSelf: 'flex-end', marginTop: 6, minHeight: 44, justifyContent: 'center', backgroundColor: '#ffd75d', borderRadius: 12, paddingHorizontal: 20 },
+  nextText: { color: '#17172c', fontSize: 15, fontWeight: '800' },
 });
