@@ -16,6 +16,7 @@ import SignUpScreen from './SignUpScreen';
 import WelcomeChest from '../components/WelcomeChest';
 import DailyQuestsCard from '../components/DailyQuestsCard';
 import DailyRewardModal from '../components/DailyRewardModal';
+import {supabase} from '../lib/supabase';
 import {testWelcome} from '../lib/welcomeReminder';
 
 const Stack = createStackNavigator<AuthStackParamList>();
@@ -73,6 +74,23 @@ export default function ExperienceLab({navigation,route}:StackScreenProps<RootSt
    previewExperience({level,mapsFree:free,conqueror});
    navigation.reset({index:0,routes:[{name:'Main'}]});
  }
+ async function checkSavedCountry() {
+   if (!user) return;
+   try {
+     const {data, error} = await supabase.rpc('starter_reward');
+     if (error) throw error;
+     if (!data?.country) {
+       Alert.alert('No saved starter country', 'Complete the five-question introduction and real sign-up. Simulated replays do not award countries.');
+       return;
+     }
+     const owned = await supabase.from('owned_countries').select('country_code').eq('user_id',user.id).eq('country_code',data.country);
+     if (owned.error) throw owned.error;
+     Alert.alert(owned.data?.length ? 'Country saved on server' : 'Country ownership missing',
+       data.country + (owned.data?.length ? ' is in your account. Replaying the walkthrough will keep it.' : ' has a starter reward record but no owned-country record.'));
+   } catch (error) {
+     Alert.alert('Could not verify country', error instanceof Error ? error.message : String((error as any)?.message ?? error));
+   }
+ }
  async function notify(cancel=false) {
    try {Alert.alert(await testWelcome(cancel));}
    catch(error){Alert.alert('Reminder unavailable',String(error));}
@@ -108,6 +126,8 @@ export default function ExperienceLab({navigation,route}:StackScreenProps<RootSt
          <View style={s.row}><Button title={free?'First 24h':'After 24h'} active={free} run={()=>setFree(!free)}/><Button title={conqueror?'Conqueror':'Free player'} active={conqueror} run={()=>setConqueror(!conqueror)}/></View>
          <Text style={s.note}>Daily Challenge {challengeVisible(level,conqueror,cfg('dc.unlock_level'))?'visible':'hidden'} · Maps {free||conqueror?'unlimited':'metered'}</Text>
          {user && !needsUsername ? <View style={s.row}><Button title="Preview Passport" run={()=>viewTabs(false)}/><Button title="Replay full tour" run={()=>viewTabs(true)}/></View>:<Text style={s.note}>Sign in outside the replay to explore the live tabs.</Text>}
+         {user && !needsUsername && <Button title="Check saved starter country" run={checkSavedCountry}/>}
+         <Text style={s.note}>Repeat the walkthrough through Settings → First-time experience → Replay full tour. Each replay starts at Passport.</Text>
          {current && <Button title="End preview" run={()=>previewExperience(null)}/>}
        </>}
        {page==='missions' && <Missions key={cycle}/>}

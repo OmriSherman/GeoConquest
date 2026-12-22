@@ -46,3 +46,14 @@ node node_modules/typescript/bin/tsc --noEmit
 ```
 
 The guest test mounts the actual screen with mocked native views and storage. The database test runs the migrations in temporary PGlite with stub dependencies and tests duplicate rewards, mission claims, play streaks, map deductions, challenge gating and report permissions.
+
+
+## Starter deployment and developer replay
+
+The GeoConquest project ouuotimrozifispzclxl has the starter migration deployed under remote version 20261222074149, name starter. It corresponds to local 20261225010000_starter.sql. Account for this version mapping before a future CLI migration push. Medium chest and retention report migrations were not deployed in this step.
+
+Live verification exercised scores 0 through 5 as the authenticated role with temporary signup fixtures in a rolled-back transaction. Each produced the expected owned country and exactly 100 XP. Repeating with a different score preserved the original country and did not award additional XP. These checks exercise the deployed RPC and ownership records, not a physical-device signup.
+
+In the development client, reload from Metro, open Settings, then First-time experience. Use Replay full tour to restart at Passport as often as needed. Check saved starter country reads the server reward and owned-country records for the signed-in account. Simulated guest replays do not create real accounts or award countries. A real signup after the intro is needed to exercise the complete account handoff.
+
+The mounted walkthrough regression completes Passport, Quests, Quizzes and Challenges three consecutive times and verifies that each replay starts at Passport and clears its completion state. TypeScript and the Android Metro bundle passed.

@@ -179,6 +179,22 @@ const Screen = load('screens/StarterScreen.tsx').default;
   mock['../lib/supabase']={supabase:{rpc:()=>assert.fail('Unexpected RPC')}};
   mock['../lib/welcomeReminder']={};
   mock['../lib/dailyChest']={CHEST_TIERS:[{},{},{open:1,closed:2}]};
+  mock['../context/AuthContext']={useAuth:()=>({user:{id:'tour-test'}})};
+  mock['../lib/welcomeReminder']={listenWelcome:()=>()=>{}};
+  const Tour=load('components/StarterTour.tsx').default;
+  for(let repeat=0;repeat<3;repeat++){
+    data.set(lib.tourKey('tour-test'),'0');
+    const visited=[];
+    await act(()=>root.unmount());
+    await act(async()=>{root=create(React.createElement(Tour,{bottom:60,navigate:(name,params)=>visited.push([name,params])}))});
+    for(let step=0;step<4;step++) await click(1);
+    assert.deepEqual(visited.map(x=>x[0]),['Passport','Passport','Quizzes','Leaderboard','Passport']);
+    assert.deepEqual(visited[0][1],{tab:'main'});
+    assert.deepEqual(visited[1][1],{tab:'quests'});
+    assert.equal(data.has(lib.tourKey('tour-test')),false);
+    assert.equal(root.toJSON(),null);
+  }
+  mock['../context/AuthContext']={useAuth:()=>({user:null})};
   const Chest=load('components/WelcomeChest.tsx').default;
   for(const day of [1,2,2,3,4,5,6,7]){
     await act(()=>root.unmount());
