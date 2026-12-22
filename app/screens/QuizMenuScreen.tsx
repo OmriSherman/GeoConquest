@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, Modal, StyleSheet, Text, TouchableOpacity, View, ScrollView } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { StackNavigationProp } from '@react-navigation/stack';
-import { useFocusEffect } from '@react-navigation/native';
+import { RouteProp, useFocusEffect } from '@react-navigation/native';
 import { QuizStackParamList } from '../types';
 import QuizCard from '../components/QuizCard';
 import DailyRewardModal from '../components/DailyRewardModal';
@@ -34,6 +34,7 @@ const MAPS_REFILL_SECONDS = 3600;
 const MAX_ADS_PER_DAY = 3;
 
 type Props = {
+  route?: RouteProp<QuizStackParamList, 'QuizMenu'>;
   navigation: StackNavigationProp<QuizStackParamList, 'QuizMenu'>;
 };
 
@@ -125,7 +126,7 @@ const QUIZZES = [
   },
 ];
 
-export default function QuizMenuScreen({ navigation }: Props) {
+export default function QuizMenuScreen({ navigation, route }: Props) {
   const { ticketAdsRemaining, ticketAdReward } = useAuth();
   useGameConfig();
   const events = useEvents();
@@ -170,6 +171,15 @@ export default function QuizMenuScreen({ navigation }: Props) {
   const [conquerorReady, setConquerorReady] = useState(false);
   const [questsRefresh, setQuestsRefresh] = useState(0);
   const [questsOpen, setQuestsOpen] = useState(true);
+  const tourScroll = useRef<ScrollView>(null);
+  const [missionsY, setMissionsY] = useState(0);
+  const tourSection = route?.params?.tourSection;
+  useEffect(() => {
+    if (!tourSection) return;
+    setQuestsOpen(tourSection === 'missions');
+    const frame = requestAnimationFrame(() => tourScroll.current?.scrollTo({y: missionsY, animated: true}));
+    return () => cancelAnimationFrame(frame);
+  }, [tourSection, missionsY]);
   const navigatingRef = useRef(false);
   const tickets = profile?.tickets ?? 0;
   // Locked quizzes still open their start screen (which shows the lock); the menu only badges them.
@@ -421,7 +431,7 @@ export default function QuizMenuScreen({ navigation }: Props) {
         </TouchableOpacity>
       )}
 
-      <ScrollView contentContainerStyle={styles.container}>
+      <ScrollView ref={tourScroll} contentContainerStyle={styles.container}>
         {DEV_MODE && !preview && <TouchableOpacity
           accessibilityRole="switch"
           accessibilityState={{ checked: previewQuizLocks }}
@@ -451,7 +461,9 @@ export default function QuizMenuScreen({ navigation }: Props) {
         </TouchableOpacity>}
         <FragmentFoundModal frag={foundFrag?.frag ?? null} count={foundFrag?.count} already={foundFrag?.already} onClose={() => setFoundFrag(null)} />
         <DailyRewardModal inventoryRequest={inventoryRequest} openRequest={chestRequest} conquerorRequest={conquerorChestRequest} conquerorReady={conquerorReady} onClaimed={() => setQuestsRefresh(n => n + 1)} />
+        <View onLayout={e => setMissionsY(e.nativeEvent.layout.y)}>
         <DailyQuestsCard refreshKey={questsRefresh} onOpenChest={() => setChestRequest(n => n + 1)} onOpenConquerorChest={(ready) => { setConquerorReady(ready); setConquerorChestRequest(n => n + 1); }} open={questsOpen} onToggle={() => setQuestsOpen(o => !o)} onUpgrade={() => navigation.getParent()?.navigate('Premium')} />
+        </View>
         {(() => {
         const renderQuiz = (quiz: (typeof QUIZZES)[number], index: number) => {
           const isRemix = quiz.screen === 'RemixQuiz';

@@ -160,6 +160,15 @@ const revealCopy = {
  he: ['גלו את הפרס שלי','האימפריה שלכם מתחילה כאן','הרווחתם את המדינה הראשונה שלכם. קבלו אותה בחינם והרחיבו את המפה.','{country} על המפה שלכם!','שחקו בחידונים כדי להרוויח זהב ולקנות מדינות נוספות.','קבלו את המדינה'],
  ar: ['اكشف مكافأتي','إمبراطوريتك تبدأ هنا','ربحت دولتك الأولى. احصل عليها مجانًا ووسّع خريطتك.','أصبحت {country} على خريطتك!','اربح الذهب في الاختبارات واشترِ به المزيد من الدول.','احصل على هذه الدولة'],
 };
+const tourExtras = {
+ en: ['Collect avatars, flags and stamps here. Explore the collection to find your next goal.', 'Complete daily missions and claim rewards. The Medium mission earns a chest.', 'Want to expand your empire? Spend quiz gold on countries here.'],
+ es: ['Colecciona avatares, banderas y sellos. Encuentra aquí tu próxima meta.', 'Completa misiones diarias y reclama premios. La misión media da un cofre.', 'Amplía tu imperio comprando países con el oro de los concursos.'],
+ fr: ['Collectionne avatars, drapeaux et tampons. Trouve ici ton prochain objectif.', 'Termine les missions quotidiennes. La mission moyenne rapporte un coffre.', 'Agrandis ton empire en achetant des pays avec l’or des quiz.'],
+ hi: ['अवतार, झंडे और टिकट इकट्ठा करें। यहाँ अपना अगला लक्ष्य खोजें।', 'दैनिक मिशन पूरे करके इनाम लें। मध्यम मिशन से चेस्ट मिलता है।', 'क्विज़ से जीते सोने से देश खरीदें और अपना साम्राज्य बढ़ाएँ।'],
+ 'zh-Hans': ['收集头像、旗帜和印章，在这里寻找下一个目标。', '完成每日任务并领取奖励。中等任务可获得宝箱。', '用答题赚取的金币购买国家，扩大你的帝国。'],
+ he: ['אספו דמויות, דגלים וחותמות. מצאו כאן את היעד הבא שלכם.', 'השלימו משימות יומיות ואספו פרסים. המשימה הבינונית מעניקה תיבה.', 'רוצים להרחיב את האימפריה? קנו כאן מדינות בזהב מהחידונים.'],
+ ar: ['اجمع الشخصيات والأعلام والطوابع. ابحث هنا عن هدفك التالي.', 'أكمل المهام اليومية واستلم المكافآت. المهمة المتوسطة تمنح صندوقًا.', 'وسّع إمبراطوريتك بشراء الدول بالذهب الذي تربحه من الاختبارات.'],
+};
 export function starterCopy() {
   const [
     conquest,
@@ -182,7 +191,9 @@ export function starterCopy() {
     account,
   ] = copy[getLocale() as keyof typeof copy] ?? copy.en;
   const [reveal,empire,earned,claimed,grow,claimCountry] = revealCopy[getLocale() as keyof typeof revealCopy] ?? revealCopy.en;
+  const [collection, missions, countries] = tourExtras[getLocale() as keyof typeof tourExtras] ?? tourExtras.en;
   return {
+    collection, missions, countries,
     reveal,empire,earned,claimed,grow,claimCountry,
     days: playDays[getLocale() as keyof typeof playDays] ?? playDays.en,
     conquest,

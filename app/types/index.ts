@@ -129,7 +129,7 @@ export type MainTabParamList = {
 };
 
 export type QuizStackParamList = {
-  QuizMenu: undefined;
+  QuizMenu: { tourSection?: 'missions' | 'locks' } | undefined;
   FlagQuiz: { mode?: 'standard' | 'easy' } | undefined;
   ShapeQuiz: undefined;
   BordersQuiz: undefined;

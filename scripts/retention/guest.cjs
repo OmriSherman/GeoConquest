@@ -188,16 +188,30 @@ const Screen = load('screens/StarterScreen.tsx').default;
     const visited=[];
     await act(()=>root.unmount());
     await act(async()=>{root=create(React.createElement(Tour,{bottom:60,navigate:(name,params)=>visited.push([name,params])}))});
-    for(let step=0;step<4;step++) {
-      assert.equal(root.root.findAllByType('Button').length,1);
-      await click(0);
+    for(let step=0;step<7;step++) {
+      assert.equal(root.root.findAllByType('Button').length,step===0?2:3);
+      await click();
     }
-    assert.deepEqual(visited.map(x=>x[0]),['Passport','Passport','Quizzes','Leaderboard','Passport']);
+    assert.deepEqual(visited.map(x=>x[0]),['Passport','Passport','Passport','Quizzes','Quizzes','Shop','Leaderboard','Passport']);
     assert.deepEqual(visited[0][1],{tab:'main'});
     assert.deepEqual(visited[1][1],{tab:'quests'});
+    assert.deepEqual(visited[2][1],{tab:'collection'});
+    assert.deepEqual(visited[3][1],{screen:'QuizMenu',params:{tourSection:'missions'}});
+    assert.deepEqual(visited[4][1],{screen:'QuizMenu',params:{tourSection:'locks'}});
+    assert.deepEqual(visited[5][1],{initialTab:'countries'});
     assert.equal(data.has(lib.tourKey('tour-test')),false);
     assert.equal(root.toJSON(),null);
   }
+  data.set(lib.tourKey('tour-test'),'3');
+  const resumed=[];
+  await act(()=>root.unmount());
+  await act(async()=>{root=create(React.createElement(Tour,{bottom:60,navigate:(name,params)=>resumed.push([name,params])}))});
+  assert.equal(resumed[0][1].params.tourSection,'missions');
+  await click(1); // Back to Collection.
+  assert.deepEqual(resumed.at(-1),['Passport',{tab:'collection'}]);
+  await click(0); // Skip the remaining tour.
+  assert.equal(root.toJSON(),null);
+  assert.equal(data.has(lib.tourKey('tour-test')),false);
   mock['../context/AuthContext']={useAuth:()=>({user:null})};
   const Chest=load('components/WelcomeChest.tsx').default;
   for(const day of [1,2,2,3,4,5,6,7]){
