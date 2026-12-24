@@ -10,6 +10,7 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
+import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg';
 import { useIsFocused } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
@@ -207,6 +208,59 @@ function Coins({
     </>
   );
 }
+function ChestLight({ reward, burst, width }: {
+  reward: Animated.Value; burst: boolean; width: number;
+}) {
+  const sparks = React.useMemo(() => new Animated.Value(burst ? 0 : 1), [burst]);
+  useEffect(() => {
+    if (!burst) return;
+    Animated.timing(sparks, {
+      toValue: 1, duration: 1450, easing: Easing.linear, useNativeDriver: true,
+    }).start();
+    return () => sparks.stopAnimation();
+  }, [sparks, burst]);
+
+  const size = Math.min(width * 1.45, 560);
+  return <View pointerEvents="none" style={[StyleSheet.absoluteFillObject, s.stage]}>
+    <Animated.View style={{
+      opacity: tween(reward, [0, .22, 1], [.35, 1, .72]),
+      transform: [{ scale: tween(reward, [0, .32, 1], [.45, 1.18, 1]) }],
+    }}>
+      <Svg width={size} height={size} viewBox="0 0 100 100">
+        <Defs>
+          <RadialGradient id="chestLight" cx="50%" cy="50%" r="50%">
+            <Stop offset="0" stopColor="#fff9bc"/>
+            <Stop offset=".22" stopColor="#ffcf40" stopOpacity={.88}/>
+            <Stop offset=".55" stopColor="#ff9f14" stopOpacity={.32}/>
+            <Stop offset="1" stopColor="#ff8800" stopOpacity={0}/>
+          </RadialGradient>
+        </Defs>
+        <Circle cx={50} cy={50} r={50} fill="url(#chestLight)"/>
+      </Svg>
+    </Animated.View>
+    {burst && Array.from({length: 42}, (_, i) => {
+      const angle = (i * 2.4) % (2 * Math.PI);
+      const radius = (.32 + (i % 7) * .045) * width;
+      const start = (i % 6) * .035;
+      const end = .68 + (i % 5) * .075;
+      const x = Math.cos(angle) * radius;
+      const y = Math.sin(angle) * radius - 90;
+      const color = ['#fff9c0', '#FFD700', '#ffb132'][i % 3];
+      return <Animated.View key={i} style={{
+        position: 'absolute', opacity: tween(sparks,[start,start+.07,end-.23,end],[0,1,1,0]),
+        transform: [
+          {translateX:tween(sparks,[start,start+.3,end],[0,x*.82,x])},
+          {translateY:tween(sparks,[start,start+.3,end],[0,y*.82-38,y+48])},
+          {scale:tween(sparks,[start,start+.12,end],[.2,1.2,.25])},
+        ],
+      }}>
+        {i % 4 === 0 ? <Text style={{color,fontSize:19}}>✦</Text> :
+          <View style={{backgroundColor:color,width:5,height:5,borderRadius:3}}/>}
+      </Animated.View>;
+    })}
+  </View>;
+}
+
 function Tomorrow({ v }: { v: Animated.Value }) {
   return (
     <>
@@ -266,7 +320,7 @@ export default function ConquestPreview({
   const [count, setCount] = useState(0);
   const { width, height } = useWindowDimensions();
   const compact = height < 700;
-  const stageHeight = finished ? (compact ? 125 : 180) : height < 630 ? 230 : 285;
+  const stageHeight = height < 630 ? 230 : 285;
   const reveal = finished && index === 3 && !reduced;
   const reward = React.useMemo(() => new Animated.Value(reveal ? 0 : 1), [reveal]);
   useEffect(() => {
@@ -332,7 +386,7 @@ export default function ConquestPreview({
   }, [step, focused, active, finished, v, reduced]);
   const stage = (
     <View style={[s.stage, { width: w, height: stageHeight }]}>
-      {(step < 2 || finished) && (
+      {step < 2 && (
         <View style={{ width: '100%' }}>
           <ConquestMap country={country} scene={step} reduce={reduced} height={stageHeight} />
         </View>
@@ -365,7 +419,7 @@ export default function ConquestPreview({
     <SafeAreaView style={s.page}>
       {finished ? (
         <View style={[s.content, {gap: compact ? 8 : 14}]}>
-          <Animated.View style={{opacity: tween(reward,[0,.65,1],[0,.6,1])}}>{stage}</Animated.View>
+          <ChestLight reward={reward} burst={reveal} width={w}/>
           <Animated.View style={[s.invite, {width:w, opacity:tween(reward,[.08,.45],[0,1]), transform:[
             {translateY:tween(reward,[0,.7,1],[130,-5,0])},
             {scale:tween(reward,[0,.72,1],[.45,1.03,1])},
@@ -376,8 +430,8 @@ export default function ConquestPreview({
           </TouchableOpacity>
           </Animated.View>
           <Animated.Image source={opened} resizeMode="contain" style={{
-            width:compact?130:175,height:compact?105:150,
-            transform:[{translateY:tween(reward,[0,.7,1],[compact?-126:-161,4,0])},
+            width:compact?175:220,height:compact?150:190,
+            transform:[{translateY:tween(reward,[0,.7,1],[compact?-90:-110,4,0])},
               {scale:tween(reward,[0,.2,.65,1],[1.05,1.26,.96,1])}],
           }}/>
           <TouchableOpacity accessibilityRole="button" style={s.link} onPress={onLogin}>

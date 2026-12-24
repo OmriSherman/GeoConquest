@@ -16,6 +16,7 @@ const storage = {
 };
 const mock = {
   react: React,
+  'react-native-svg':{__esModule:true,default:'Svg',Circle:'Circle',Defs:'Defs',RadialGradient:'Gradient',Stop:'Stop'},
   'expo-haptics':{notificationAsync:async()=>{},NotificationFeedbackType:{}},
   '../components/ConquestMap': {__esModule:true,default:'Conquest',CAPTURE_MS:1},
   '../components/CountryShapeView':'Shape',
@@ -165,7 +166,10 @@ const Screen = load('screens/StarterScreen.tsx').default;
   for (const caption of ['Japan is yours.', 'Earn gold.', '10+ quiz modes.', 'A free chest waits tomorrow.', 'Save Japan and your free chest.']) {
     assert.ok(JSON.stringify(root.toJSON()).includes(caption),caption);
     if(caption.startsWith('A free chest')) assert.ok(JSON.stringify(root.toJSON()).includes('legendary_closed'));
-    if(caption.startsWith('Save Japan')) assert.ok(JSON.stringify(root.toJSON()).includes('legendary_open'));
+    if(caption.startsWith('Save Japan')) {
+      assert.ok(JSON.stringify(root.toJSON()).includes('legendary_open'));
+      assert.equal(root.root.findAllByType('Conquest').length,0);
+    }
     await act(async()=>{await new Promise(resolve=>setTimeout(resolve,3050))});
   }
   assert.equal(root.root.findAllByType('Button').length,2);
