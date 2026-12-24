@@ -17,7 +17,7 @@ import { getLocale, t } from '../lib/i18n';
 import { starterCopy } from '../lib/starterCopy';
 import { Country, cca2ToFlagEmoji } from '../types';
 import { track } from '../lib/retention';
-import { playSuccess, playGoldGain, playChestRumble } from '../lib/audio';
+import { playSuccess, playGoldGain, playChestBurst, playChestRumble } from '../lib/audio';
 import ConquestMap, { CAPTURE_MS } from './ConquestMap';
 import TopFallConfetti from './TopFallConfetti';
 
@@ -87,7 +87,8 @@ const words = {
   ],
 };
 const coin = require('../../assets/avatars/gold_coin.png');
-const chest = require('../../assets/avatars/silver_closed.png');
+const chest = require('../../assets/avatars/legendary_closed.png');
+const opened = require('../../assets/avatars/legendary_open.png');
 const cards = [
   ['flag', require('../../assets/avatars/flags.png'), '#74c7ff'],
   ['shape', require('../../assets/avatars/shape.png'), '#6ce4ac'],
@@ -238,20 +239,6 @@ function Tomorrow({ v }: { v: Animated.Value }) {
           ],
         }}
       />
-      <View style={s.week}>
-        {[1, 2, 3, 4, 5, 6, 7].map((n) => (
-          <View style={s.rail} key={n}>
-            {n <= 2 && (
-              <Animated.View
-                style={[
-                  s.gold,
-                  { transform: [{ translateX: n === 1 ? 0 : tween(v, [0.24, 0.75], [-60, 0]) }] },
-                ]}
-              />
-            )}
-          </View>
-        ))}
-      </View>
     </>
   );
 }
@@ -278,7 +265,16 @@ export default function ConquestPreview({
   const [celebrate, setCelebrate] = useState(false);
   const [count, setCount] = useState(0);
   const { width, height } = useWindowDimensions();
-  const stageHeight = height < 630 ? 230 : 285;
+  const compact = height < 700;
+  const stageHeight = finished ? (compact ? 125 : 180) : height < 630 ? 230 : 285;
+  const reveal = finished && index === 3 && !reduced;
+  const reward = React.useMemo(() => new Animated.Value(reveal ? 0 : 1), [reveal]);
+  useEffect(() => {
+    if (!reveal) return;
+    void playChestBurst(true);
+    Animated.timing(reward, { toValue: 1, duration: 680, easing: Easing.linear, useNativeDriver: true }).start();
+    return () => reward.stopAnimation();
+  }, [reward, reveal]);
   const w = Math.min(460, width - 36);
   const v = React.useMemo(() => new Animated.Value(reduced ? 1 : 0), [step, reduced]);
   const copy = words[getLocale() as keyof typeof words] ?? words.en;
@@ -357,7 +353,7 @@ export default function ConquestPreview({
       {step === 1 && <Coins height={stageHeight} v={v} width={w} count={count} country={country} />}
       {step === 2 && <Fan v={v} width={w} />}
       {step === 3 && <Tomorrow v={v} />}
-      {finished && <Image source={chest} style={s.gift} resizeMode="contain" />}
+
     </View>
   );
   const headline = (
@@ -368,12 +364,22 @@ export default function ConquestPreview({
   return (
     <SafeAreaView style={s.page}>
       {finished ? (
-        <View style={s.content}>
-          {stage}
+        <View style={[s.content, {gap: compact ? 8 : 14}]}>
+          <Animated.View style={{opacity: tween(reward,[0,.65,1],[0,.6,1])}}>{stage}</Animated.View>
+          <Animated.View style={[s.invite, {width:w, opacity:tween(reward,[.08,.45],[0,1]), transform:[
+            {translateY:tween(reward,[0,.7,1],[130,-5,0])},
+            {scale:tween(reward,[0,.72,1],[.45,1.03,1])},
+          ]}]}>
           {headline}
           <TouchableOpacity accessibilityRole="button" style={s.primary} onPress={onSignup}>
             <Text style={s.label}>{t('signup.signUp')}</Text>
           </TouchableOpacity>
+          </Animated.View>
+          <Animated.Image source={opened} resizeMode="contain" style={{
+            width:compact?130:175,height:compact?105:150,
+            transform:[{translateY:tween(reward,[0,.7,1],[compact?-126:-161,4,0])},
+              {scale:tween(reward,[0,.2,.65,1],[1.05,1.26,.96,1])}],
+          }}/>
           <TouchableOpacity accessibilityRole="button" style={s.link} onPress={onLogin}>
             <Text style={s.linkText}>{copy[6]}</Text>
           </TouchableOpacity>
@@ -472,10 +478,9 @@ const s = StyleSheet.create({
     gap: 5,
   },
   cardLabel: { fontSize: 12, textAlign: 'center', fontWeight: '800', paddingHorizontal: 3 },
-  week: { width: '92%', flexDirection: 'row', gap: 6, marginTop: 16 },
-  gift: { position: 'absolute', right: 0, bottom: -10, width: '33%', height: '44%' },
+  invite: { alignItems:'center', gap:12, padding:14, borderRadius:20, borderWidth:2, borderColor:'#FFD700', backgroundColor:'#201b36' },
   hint: { color: '#a3a9cb', fontSize: 15 },
-  primary: { backgroundColor: '#ffd75d', padding: 17, borderRadius: 16, width: '100%', maxWidth: 460 },
+  primary: { backgroundColor: '#FFD700', padding: 17, borderRadius: 16, width: '100%', maxWidth: 460 },
   label: { textAlign: 'center', fontSize: 18, fontWeight: '900', color: '#171327' },
   link: { padding: 14 },
   linkText: { fontSize: 16, fontWeight: '700', color: '#a9d4ff' },

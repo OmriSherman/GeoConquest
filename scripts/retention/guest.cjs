@@ -78,9 +78,9 @@ mock['react-native'].Easing={linear:x=>x};
 Object.assign(mock['react-native'].Animated,{Image:'AnimatedImage',timing:()=>({start(){},stop(){}})});
 mock['./ConquestMap']=mock['../components/ConquestMap'];
 mock['./TopFallConfetti']='Burst';
-Object.assign(mock['../lib/audio'],{playChestRumble(){}});
+Object.assign(mock['../lib/audio'],{playChestRumble(){},playChestBurst(){}});
 Object.assign(mock['expo-haptics'],{impactAsync:async()=>{},ImpactFeedbackStyle:{Heavy:'heavy'}});
-for(const name of ['flags','shape','building','gold_bag','galaxy','crown','globe','silver_closed','silver_open','trophy','castle','gold_coin']) mock['../../assets/avatars/'+name+'.png']=name;
+for(const name of ['flags','shape','building','gold_bag','galaxy','crown','globe','legendary_closed','legendary_open','silver_closed','silver_open','trophy','castle','gold_coin']) mock['../../assets/avatars/'+name+'.png']=name;
 mock['../components/ConquestPreview']=load('components/ConquestPreview.tsx');
 const Screen = load('screens/StarterScreen.tsx').default;
 (async () => {
@@ -164,6 +164,8 @@ const Screen = load('screens/StarterScreen.tsx').default;
   await mount({start:'preview', score:2});
   for (const caption of ['Japan is yours.', 'Earn gold.', '10+ quiz modes.', 'A free chest waits tomorrow.', 'Save Japan and your free chest.']) {
     assert.ok(JSON.stringify(root.toJSON()).includes(caption),caption);
+    if(caption.startsWith('A free chest')) assert.ok(JSON.stringify(root.toJSON()).includes('legendary_closed'));
+    if(caption.startsWith('Save Japan')) assert.ok(JSON.stringify(root.toJSON()).includes('legendary_open'));
     await act(async()=>{await new Promise(resolve=>setTimeout(resolve,3050))});
   }
   assert.equal(root.root.findAllByType('Button').length,2);
