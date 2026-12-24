@@ -87,7 +87,7 @@ export default function ConquestMap({
       ],
     };
   });
-  const neighbor = useAnimatedProps(() => ({ opacity: phase(extra.value, 0.72, 0.23) }));
+  const neighbor = useAnimatedProps(() => ({ opacity: phase(extra.value, 0.32, 0.2) }));
   const fill = useAnimatedProps(() => ({ opacity: phase(clock.value, 680, 420) }));
   const locator = useAnimatedProps(() => ({ opacity: 1 - phase(clock.value, 0, 230) }));
   const marker = useAnimatedProps(() => {
@@ -116,7 +116,7 @@ export default function ConquestMap({
           {feature?.d && (
             <>
               <Layer animatedProps={neighbor}>
-                <Path d={feature.next} fill="#55e7bd" stroke="#dcfff5" strokeWidth={2 / wide} />
+                <Path d={feature.next} fill="#433749" stroke="#ffcd65" strokeDasharray={[6 / wide, 4 / wide]} strokeWidth={2 / wide} />
               </Layer>
               {scene === 4 && (
                 <Layer animatedProps={halo}>

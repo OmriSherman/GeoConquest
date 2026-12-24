@@ -14,8 +14,10 @@ const storage = {
   getItem: async (k) => data.get(k),
   setItem: async (k, v) => data.set(k, v),
 };
+let locale = 'en';
 const mock = {
   react: React,
+  '../lib/events':{useEvents:()=>[],saleFor:()=>undefined,salePrice:n=>n},
   'react-native-svg':{__esModule:true,default:'Svg',Circle:'Circle',Defs:'Defs',RadialGradient:'Gradient',Stop:'Stop'},
   'expo-haptics':{notificationAsync:async()=>{},NotificationFeedbackType:{}},
   '../components/ConquestMap': {__esModule:true,default:'Conquest',CAPTURE_MS:1},
@@ -30,7 +32,7 @@ const mock = {
     useWindowDimensions:()=>({width:360,height:720}),
     Image:Object.assign(()=>null,{prefetch:async()=>true}),
     AccessibilityInfo:{isReduceMotionEnabled:async()=>false,addEventListener:()=>({remove(){}})},
-    Animated:{View:'Animated',Value:class {stopAnimation(){} setValue(){} interpolate(){return 1}},spring:()=>({start(){}}),timing:()=>({start(){}})},
+    Animated:{loop:()=>({start(){},stop(){}}),sequence:()=>({}),multiply:()=>1,View:'Animated',Value:class {stopAnimation(){} setValue(){} interpolate(){return 1}},spring:()=>({start(){}}),timing:()=>({start(){}})},
     TouchableOpacity: 'Button',
     View: 'View',
     ScrollView: 'ScrollView',
@@ -50,9 +52,9 @@ const mock = {
       }),
     },
   },
-  './i18n': { getLocale: () => 'en', t: (k) => k },
+  './i18n': { getLocale: () => locale, useLocale: () => locale, t: (k) => k },
   '../components/WorldMapView': 'Map',
-  '../types': { cca2ToFlagEmoji: (s) => s },
+  '../types': { getCountryPrice:area=>Math.ceil(area*.01), cca2ToFlagEmoji: (s) => s },
 };
 function load(f) {
   const file = path.resolve('app', f),
@@ -71,6 +73,7 @@ function load(f) {
 mock['./countryExclusions'] = load('lib/countryExclusions.ts');
 mock['../lib/countryData'] = load('lib/countryData.ts');
 mock['../lib/i18n'] = mock['./i18n'];
+mock['../lib/locales/firstExperience']=load('lib/locales/firstExperience.ts');
 mock['../lib/starterCopy'] = load('lib/starterCopy.ts');
 const lib = (mock['../lib/retention'] = load('lib/retention.ts'));
 mock['@react-navigation/native']={useIsFocused:()=>true};
@@ -117,7 +120,10 @@ const Screen = load('screens/StarterScreen.tsx').default;
     }
   }
   assert.equal(run().scene,'preview');
-  for(let i=0;i<4;i++) await click(0);
+  await click(0);
+  const offer = JSON.stringify(root.toJSON());
+  assert.ok(offer.includes('Libya') && offer.includes('17,596') && offer.includes('Not enough gold'));
+  for(let i=1;i<4;i++) await click(0);
   assert.equal(run().scene,'save');
   assert.ok(JSON.stringify(root.toJSON()).includes('Egypt'));
   assert.equal(run().second,undefined);
@@ -163,10 +169,10 @@ const Screen = load('screens/StarterScreen.tsx').default;
   assert.equal(lib.replayEvents.filter(e=>e.includes('conquest_preview')).length,7);
   await act(() => root.unmount());
   await mount({start:'preview', score:2});
-  for (const caption of ['Japan is yours.', 'Earn gold.', '10+ quiz modes.', 'A free chest waits tomorrow.', 'Save Japan and your free chest.']) {
+  for (const caption of ['Japan is yours.', 'Earn gold.', '10+ quiz modes.', 'A free chest waits tomorrow.', 'Keep Japan and claim more rewards.']) {
     assert.ok(JSON.stringify(root.toJSON()).includes(caption),caption);
     if(caption.startsWith('A free chest')) assert.ok(JSON.stringify(root.toJSON()).includes('legendary_closed'));
-    if(caption.startsWith('Save Japan')) {
+    if(caption.startsWith('Keep Japan')) {
       assert.ok(JSON.stringify(root.toJSON()).includes('legendary_open'));
       assert.equal(root.root.findAllByType('Conquest').length,0);
     }
@@ -193,7 +199,15 @@ const Screen = load('screens/StarterScreen.tsx').default;
   mock['./DailyRewardModal']=({tourFooter})=>React.createElement('ChestTour',{},tourFooter);
   mock['../lib/audio'].playTick=()=>{};
   const Tour=load('components/StarterTour.tsx').default;
-  for(let repeat=0;repeat<3;repeat++){
+  for (locale of ['en','es','fr','hi','zh-Hans','he','ar']) {
+    const localized = mock['../lib/locales/firstExperience'].firstExperience[locale];
+    const egypt = mock['../lib/countryData'].getOfflineFullCountries().find(c=>c.cca2==='EG');
+    await act(()=>root.unmount());
+    await mount({start:'preview',score:5});
+    await click(0);
+    assert.ok(JSON.stringify(root.toJSON()).includes(localized.shortfall));
+    await click(1);
+    assert.ok(JSON.stringify(root.toJSON()).includes(localized.invite.replace('{country}',egypt.name)));
     data.set(lib.tourKey('tour-test'),'0');
     const visited=[];
     await act(()=>root.unmount());
@@ -202,8 +216,9 @@ const Screen = load('screens/StarterScreen.tsx').default;
       assert.equal(root.root.findAllByType('ChestTour').length,step===5?1:0);
       assert.equal(tourFocus,step===10?'qualification':'general');
       if(step===0) assert.ok(!JSON.stringify(root.toJSON()).includes("I'm Captain Compass"));
-      if(step===4) assert.ok(JSON.stringify(root.toJSON()).includes('two chests per day'));
-      if(step===8) assert.ok(JSON.stringify(root.toJSON()).includes('exclusive to Conqueror'));
+      assert.ok(JSON.stringify(root.toJSON()).includes(localized.slides[step][0]));
+      if(locale==='en' && step===4) assert.ok(JSON.stringify(root.toJSON()).includes('two chests per day'));
+      if(locale==='en' && step===8) assert.ok(JSON.stringify(root.toJSON()).includes('exclusive to Conqueror'));
 
       assert.equal(root.root.findAllByType('Button').length,step===0?2:step===11?1:3);
       await click();
@@ -220,6 +235,7 @@ const Screen = load('screens/StarterScreen.tsx').default;
     assert.equal(root.toJSON(),null);
     assert.equal(tourFocus,null);
   }
+  locale='en';
   data.set(lib.tourKey('tour-test'),'4');
   const resumed=[];
   await act(()=>root.unmount());

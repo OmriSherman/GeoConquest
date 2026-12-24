@@ -8,7 +8,7 @@ import { AuthStackParamList, cca2ToFlagEmoji, Country, QuizQuestion } from '../t
 import { getOfflineFullCountries } from '../lib/countryData';
 import { INTRO, starterCountry, track } from '../lib/retention';
 import { starterCopy } from '../lib/starterCopy';
-import { t } from '../lib/i18n';
+import { t, useLocale } from '../lib/i18n';
 import ConquestPreview from '../components/ConquestPreview';
 import CountryShapeView from '../components/CountryShapeView';
 import AnswerButton from '../components/AnswerButton';
@@ -53,7 +53,8 @@ type Run = {
 export type Replay = { start:'intro'|'country'|'preview'|'save'; score:number };
 export default function StarterScreen({ navigation, replay }: StackScreenProps<AuthStackParamList, 'Starter'> & { replay?: Replay }) {
   const preview = typeof __DEV__ !== 'undefined' && __DEV__ ? replay : undefined;
-  const [countries] = useState(getOfflineFullCountries);
+  const locale = useLocale();
+  const countries = React.useMemo(getOfflineFullCountries, [locale]);
   const [run, setRun] = useState<Run>();
   const writes = useRef(Promise.resolve());
   const copy = starterCopy();
@@ -135,7 +136,9 @@ export default function StarterScreen({ navigation, replay }: StackScreenProps<A
   }, [countries]);
 
   if (!run) return <View style={s.page} />;
-  const q = run.questions[run.index];
+  const savedQuestion = run.questions[run.index];
+  const localized = (country: Country) => countries.find(c => c.cca2 === country.cca2) ?? country;
+  const q = savedQuestion && {...savedQuestion, country:localized(savedQuestion.country), options:savedQuestion.options.map(localized)};
   const meta = {round:1,mode:'intro'};
   const code = starterCountry(run.score);
   const target = countries.find((c) => c.cca2 === code);

@@ -2,7 +2,7 @@
 
 ## What a player experiences
 
-A fresh install starts in five Flags questions. Sign In stays available. The guest saves each answer on the device. The first claim costs no gold. The map zooms in when the player claims the country.
+A fresh install starts with five questions about flags, shapes and capitals. Sign In stays available. The guest saves each answer on the device. The first claim costs no gold. The map zooms in when the player claims the country.
 
 | Correct | Country |
 | --- | --- |
@@ -61,7 +61,7 @@ The mounted walkthrough regression completes Passport, Quests, Quizzes and Chall
 
 ## Final Captain Compass tour
 
-The tour uses the supplied English script in 12 manually advanced bubbles across 11 stops, including a full-screen opening, two Daily Missions bubbles, separate Countries and Avatars shop stops, two weekly challenge explanations and a closing Play action that starts standard Flags. The optional Daily Challenge line is omitted. These new script strings still need localization before a multilingual release.
+The tour uses the supplied English script in 12 manually advanced bubbles across 11 stops, including a full-screen opening, two Daily Missions bubbles, separate Countries and Avatars shop stops, two weekly challenge explanations and a closing Play action that starts standard Flags. The optional Daily Challenge line is omitted. The cutscene and walkthrough are localized in English, Spanish, French, Hindi, Simplified Chinese, Hebrew and Arabic. The second scene previews a neighboring country at the configured shop price, including any active discount. Its 10 gold counter is illustrative. The invitation pulses unless reduced motion is enabled.
 
 Skip requires confirmation. Keep going preserves the current step. Passport Main shows Take the tour below level 5, and Passport's profile menu offers replay at every level. Replays restart from the opening without changing rewards.
 

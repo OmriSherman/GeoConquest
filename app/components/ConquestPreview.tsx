@@ -16,7 +16,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { getLocale, t } from '../lib/i18n';
 import { starterCopy } from '../lib/starterCopy';
-import { Country, cca2ToFlagEmoji } from '../types';
+import {firstExperience} from '../lib/locales/firstExperience';
+import {getOfflineFullCountries} from '../lib/countryData';
+import {salePrice, saleFor, useEvents} from '../lib/events';
+import { Country, cca2ToFlagEmoji, getCountryPrice } from '../types';
 import { track } from '../lib/retention';
 import { playSuccess, playGoldGain, playChestBurst, playChestRumble } from '../lib/audio';
 import ConquestMap, { CAPTURE_MS } from './ConquestMap';
@@ -29,7 +32,6 @@ const words = {
     'Earn gold. Conquer the world.',
     '10+ quiz modes. Weekly leaderboards.',
     'A free chest waits tomorrow.',
-    'Save {country} and your free chest.',
     'I already have an account',
   ],
   es: [
@@ -38,7 +40,6 @@ const words = {
     'Gana oro. Conquista el mundo.',
     'Más de 10 modos. Clasificaciones semanales.',
     'Mañana te espera un cofre gratis.',
-    'Guarda tu conquista de {country} y tu cofre gratis.',
     'Ya tengo una cuenta',
   ],
   fr: [
@@ -47,7 +48,6 @@ const words = {
     'Gagne de l’or. Conquiers le monde.',
     'Plus de 10 modes. Classements hebdomadaires.',
     'Un coffre gratuit t’attend demain.',
-    'Sauvegarde ta conquête ({country}) et ton coffre gratuit.',
     'J’ai déjà un compte',
   ],
   hi: [
@@ -56,7 +56,6 @@ const words = {
     'सोना जीतें। दुनिया जीतें।',
     '10+ क्विज़ मोड। साप्ताहिक रैंकिंग।',
     'कल मुफ़्त चेस्ट आपका इंतज़ार कर रहा है।',
-    '{country} और अपना मुफ़्त चेस्ट सहेजें।',
     'मेरा खाता पहले से है',
   ],
   'zh-Hans': [
@@ -65,7 +64,6 @@ const words = {
     '赚取金币，征服世界。',
     '10 多种答题模式，每周排行榜。',
     '明天有免费宝箱等你。',
-    '保存{country}和你的免费宝箱。',
     '我已有账号',
   ],
   he: [
@@ -74,7 +72,6 @@ const words = {
     'צברו זהב. כבשו את העולם.',
     'יותר מ־10 סוגי חידונים. דירוגים שבועיים.',
     'מחר מחכה לכם תיבה בחינם.',
-    'שמרו על {country} ועל התיבה החינמית שלכם.',
     'כבר יש לי חשבון',
   ],
   ar: [
@@ -83,7 +80,6 @@ const words = {
     'اربح الذهب. افتح العالم.',
     'أكثر من 10 أنماط. ترتيب أسبوعي.',
     'صندوق مجاني ينتظرك غدًا.',
-    'احفظ {country} وصندوقك المجاني.',
     'لديّ حساب بالفعل',
   ],
 };
@@ -164,6 +160,14 @@ function Coins({
   country: Country;
 }) {
   const x = width * 0.3;
+  const events = useEvents();
+  const locale = getLocale();
+  const next = React.useMemo(() => {
+    const neighbor: Record<string,string> = {EG:'LY', PL:'DE', JP:'KR', ES:'PT', TR:'BG'};
+    return getOfflineFullCountries().find(c => c.cca2 === neighbor[country.cca2])!;
+  }, [country.cca2,locale]);
+  const price = salePrice(getCountryPrice(next.area), saleFor(events, 'country:' + next.cca2));
+  const formatted = price.toLocaleString(locale);
   return (
     <>
       <View style={[s.pill, { transform: [{ translateX: x }], top: 10 }]}>
@@ -175,6 +179,7 @@ function Coins({
           s.pill,
           {
             bottom: 12,
+            opacity:tween(v,[.31,.42],[1,0]),
             borderColor: '#59efbb',
             transform: [{ scale: tween(v, [0, 0.12, 0.2], [0.6, 1.1, 1]) }],
           },
@@ -183,6 +188,14 @@ function Coins({
         <Text style={{ color: '#59efbb', fontWeight: '900', fontSize: 17 }}>
           ✓ {cca2ToFlagEmoji(country.cca2)} {country.name} +10
         </Text>
+      </Animated.View>
+      <Animated.View style={[s.price, {opacity:tween(v,[.4,.52],[0,1]), transform:[{translateY:tween(v,[.4,.52],[14,0])}]}]}>
+        <View style={{flexDirection:'row',alignItems:'center',gap:6}}>
+          <Text style={s.priceName} numberOfLines={1} adjustsFontSizeToFit>{cca2ToFlagEmoji(next.cca2)} {next.name}</Text>
+          <Image source={coin} style={s.coin}/>
+          <Text style={s.number}>{formatted}</Text>
+        </View>
+        <Text style={s.shortfall}>{firstExperience[locale].shortfall}</Text>
       </Animated.View>
       {[0, 1, 2, 3, 4].map((i) => {
         const a = 0.14 + i * 0.07;
@@ -331,7 +344,16 @@ export default function ConquestPreview({
   }, [reward, reveal]);
   const w = Math.min(460, width - 36);
   const v = React.useMemo(() => new Animated.Value(reduced ? 1 : 0), [step, reduced]);
-  const copy = words[getLocale() as keyof typeof words] ?? words.en;
+  const locale = getLocale();
+  const copy = words[locale];
+  const pulse = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!finished || reduced || !focused || !active) return;
+    const loop = Animated.loop(Animated.sequence([1,0].map(toValue =>
+      Animated.timing(pulse,{toValue,duration:1100,useNativeDriver:true,isInteraction:false}))));
+    loop.start();
+    return () => {loop.stop();pulse.setValue(0);};
+  }, [finished, reduced, focused, active, pulse]);
   const finish = useRef(onFinish);
   finish.current = onFinish;
   const advance = () => (step === 3 ? finish.current() : setIndex(step + 1));
@@ -412,7 +434,7 @@ export default function ConquestPreview({
   );
   const headline = (
     <Text accessibilityLiveRegion="polite" style={[s.title, { fontSize: height < 660 ? 23 : 28 }]}>
-      {copy[step + 1].replace('{country}', country.name)}
+      {(finished ? firstExperience[locale].invite : copy[step + 1]).replace('{country}', country.name)}
     </Text>
   );
   return (
@@ -422,7 +444,7 @@ export default function ConquestPreview({
           <ChestLight reward={reward} burst={reveal} width={w}/>
           <Animated.View style={[s.invite, {width:w, opacity:tween(reward,[.08,.45],[0,1]), transform:[
             {translateY:tween(reward,[0,.7,1],[130,-5,0])},
-            {scale:tween(reward,[0,.72,1],[.45,1.03,1])},
+            {scale:Animated.multiply(tween(reward,[0,.72,1],[.45,1.03,1]),tween(pulse,[0,1],[1,1.025]))},
           ]}]}>
           {headline}
           <TouchableOpacity accessibilityRole="button" style={s.primary} onPress={onSignup}>
@@ -435,7 +457,7 @@ export default function ConquestPreview({
               {scale:tween(reward,[0,.2,.65,1],[1.05,1.26,.96,1])}],
           }}/>
           <TouchableOpacity accessibilityRole="button" style={s.link} onPress={onLogin}>
-            <Text style={s.linkText}>{copy[6]}</Text>
+            <Text style={s.linkText}>{copy[5]}</Text>
           </TouchableOpacity>
         </View>
       ) : (
@@ -507,6 +529,9 @@ const s = StyleSheet.create({
     fontWeight: '900',
     letterSpacing: 1.6,
   },
+  price: {position:'absolute',bottom:8,maxWidth:'96%',paddingHorizontal:16,paddingVertical:7,alignItems:'center',gap:2,backgroundColor:'#14192f',borderColor:'#ffcd65',borderWidth:1.5,borderRadius:16},
+  priceName:{flexShrink:1,color:'white',fontWeight:'800',fontSize:17},
+  shortfall:{color:'#ffaaa2',fontSize:14,fontWeight:'700',textAlign:'center'},
   pill: {
     position: 'absolute',
     flexDirection: 'row',

@@ -17,7 +17,9 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AvatarDisplay from '../components/AvatarDisplay';
 import { useAuth } from '../context/AuthContext';
-import { t } from '../lib/i18n';
+import { t, getLocale } from '../lib/i18n';
+import {accountError, firstExperience} from '../lib/locales/firstExperience';
+import {getOfflineFullCountries} from '../lib/countryData';
 import { getDisplayFlagEmoji } from '../lib/flagDisplay';
 import { supabase } from '../lib/supabase';
 import {
@@ -72,9 +74,11 @@ export default function OnboardingScreen({ preview = false, navigation }: {previ
     });
   }, []);
 
+  const locale = getLocale();
+  const flagNames = React.useMemo(() => new Map(getOfflineFullCountries().map(c => [c.cca2,c.name])), [locale]);
   const filteredFlags = flagSearch.trim()
     ? COUNTRY_FLAGS.filter(f =>
-        f.label.toLowerCase().includes(flagSearch.toLowerCase())
+        [f.label, flagNames.get(flagEmojiToCca2(f.emoji) ?? '')].some(name => name?.toLowerCase().includes(flagSearch.toLowerCase()))
       )
     : COUNTRY_FLAGS;
 
@@ -163,7 +167,7 @@ export default function OnboardingScreen({ preview = false, navigation }: {previ
       );
       if (code && !(__DEV__ && preview)) await AsyncStorage.removeItem('@pending_referral_code');
     } catch (err: any) {
-      Alert.alert(t('onboarding.error'), err.message ?? 'Failed to create profile');
+      Alert.alert(t('onboarding.error'), accountError(getLocale(),err));
     } finally {
       setLoading(false);
     }
@@ -254,7 +258,7 @@ export default function OnboardingScreen({ preview = false, navigation }: {previ
                   <View style={{ flex: 1, justifyContent: 'center', marginTop: -10 }}>
                     <AvatarDisplay avatarId={av.emoji} size={100} />
                   </View>
-                  <Text style={styles.gridLabel}>{av.label}</Text>
+                  <Text style={styles.gridLabel}>{firstExperience[getLocale()].avatars[av.emoji] ?? av.label}</Text>
                 </TouchableOpacity>
               ))}
             </View>
@@ -303,6 +307,7 @@ export default function OnboardingScreen({ preview = false, navigation }: {previ
               columnWrapperStyle={{ gap: FLAG_GAP }}
               renderItem={({ item }) => (
                 <TouchableOpacity
+                  accessibilityLabel={flagNames.get(flagEmojiToCca2(item.emoji) ?? '') ?? item.label}
                   style={[
                     styles.flagItem,
                     { width: FLAG_ITEM_SIZE, height: FLAG_ITEM_SIZE },

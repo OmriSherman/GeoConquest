@@ -13,7 +13,8 @@ import {
 } from 'react-native';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { useAuth } from '../context/AuthContext';
-import { t } from '../lib/i18n';
+import { t, getLocale } from '../lib/i18n';
+import {accountError, firstExperience} from '../lib/locales/firstExperience';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { AuthStackParamList } from '../types';
 
@@ -54,7 +55,7 @@ export default function SignUpScreen({ navigation }: Props) {
       // Since email verification is disabled, onAuthStateChange will handle
       // the redirection automatically when the session is returned.
     } catch (err: any) {
-      Alert.alert(t('signup.error'), err.message ?? 'Something went wrong');
+      Alert.alert(t('signup.error'), accountError(getLocale(),err));
     } finally {
       setLoading(false);
     }
@@ -65,7 +66,7 @@ export default function SignUpScreen({ navigation }: Props) {
     try {
       await signInWithGoogle();
     } catch (err: any) {
-      Alert.alert(t('signup.googleFailed'), err.message ?? 'Something went wrong');
+      Alert.alert(t('signup.googleFailed'), accountError(getLocale(),err));
     } finally {
       setGoogleLoading(false);
     }
@@ -77,7 +78,7 @@ export default function SignUpScreen({ navigation }: Props) {
       await signInWithApple();
     } catch (err: any) {
       if ((err as any).code !== 'ERR_REQUEST_CANCELED') {
-        Alert.alert(t('signup.appleFailed'), err.message ?? 'Something went wrong');
+        Alert.alert(t('signup.appleFailed'), accountError(getLocale(),err));
       }
     } finally {
       setAppleLoading(false);
@@ -163,7 +164,7 @@ export default function SignUpScreen({ navigation }: Props) {
             </TouchableOpacity>
 
             <View style={styles.poweredByRow}>
-              <Text style={styles.poweredByText}>Powered by BigBrainGlob</Text>
+              <Text style={styles.poweredByText}>{firstExperience[getLocale()].credit}</Text>
               <Image source={require('../../assets/bbg_logo.png')} style={styles.poweredByLogo} resizeMode="contain" />
             </View>
           </View>

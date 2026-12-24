@@ -14,7 +14,8 @@ import {
 } from 'react-native';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { useAuth } from '../context/AuthContext';
-import { t } from '../lib/i18n';
+import { t, getLocale } from '../lib/i18n';
+import {accountError, firstExperience} from '../lib/locales/firstExperience';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { supabase } from '../lib/supabase';
 import { AuthStackParamList } from '../types';
@@ -54,7 +55,7 @@ export default function LoginScreen({ navigation, preview }: Props & {preview?:b
     try {
       await signIn(email.trim(), password);
     } catch (err: any) {
-      Alert.alert(t('login.signInFailed'), err.message ?? 'Something went wrong');
+      Alert.alert(t('login.signInFailed'), accountError(getLocale(),err));
     } finally {
       setLoading(false);
     }
@@ -74,7 +75,7 @@ export default function LoginScreen({ navigation, preview }: Props & {preview?:b
       if (error) throw error;
       setForgotSent(true);
     } catch (err: any) {
-      Alert.alert(t('login.error'), err.message ?? 'Failed to send reset email.');
+      Alert.alert(t('login.error'), accountError(getLocale(),err));
     } finally {
       setForgotLoading(false);
     }
@@ -85,7 +86,7 @@ export default function LoginScreen({ navigation, preview }: Props & {preview?:b
     try {
       await signInWithGoogle();
     } catch (err: any) {
-      Alert.alert(t('login.googleFailed'), err.message ?? 'Something went wrong');
+      Alert.alert(t('login.googleFailed'), accountError(getLocale(),err));
     } finally {
       setGoogleLoading(false);
     }
@@ -97,7 +98,7 @@ export default function LoginScreen({ navigation, preview }: Props & {preview?:b
       await signInWithApple();
     } catch (err: any) {
       if ((err as any).code !== 'ERR_REQUEST_CANCELED') {
-        Alert.alert(t('login.appleFailed'), err.message ?? 'Something went wrong');
+        Alert.alert(t('login.appleFailed'), accountError(getLocale(),err));
       }
     } finally {
       setAppleLoading(false);
@@ -236,7 +237,7 @@ export default function LoginScreen({ navigation, preview }: Props & {preview?:b
             </TouchableOpacity>
 
             <View style={styles.poweredByRow}>
-              <Text style={styles.poweredByText}>Powered by BigBrainGlob</Text>
+              <Text style={styles.poweredByText}>{firstExperience[getLocale()].credit}</Text>
               <Image source={require('../../assets/bbg_logo.png')} style={styles.poweredByLogo} resizeMode="contain" />
             </View>
           </View>
