@@ -66,3 +66,12 @@ The tour uses the supplied English script in 12 manually advanced bubbles across
 Skip requires confirmation. Keep going preserves the current step. Passport Main shows Take the tour below level 5, and Passport's profile menu offers replay at every level. Replays restart from the opening without changing rewards.
 
 The Medium Daily Chest wording requires the pending medium_chest migration and a compatible client rollout. That migration was not deployed as part of the tour UI work.
+
+
+## Fresh real sign-up test
+
+In the developer Experience Lab, Start fresh sign-up test confirms before signing out this device. It backs up the current guest intro, clears only that guest intro and sets a development-only fresh-start marker. Registered-install history, account caches, pending account mutations and pending account-bound rewards remain intact. No countries, purchases or accounts are deleted. Failed sign-out restores the original intro and marker.
+
+Answer all five questions correctly, then register a new account to earn Egypt. Complete profile creation and the tour, then use Check saved starter country to verify the server reward, ownership and total owned-country count. A clean account should report Egypt and one country. Sign out and use Sign In with the original account credentials to return. Each full signup test needs a fresh account; walkthrough replays do not.
+
+Local checks cover account-data preservation, local-only sign-out, backup, failure recovery and the production guard. This button has not been used to sign the owner's actual account out during implementation.

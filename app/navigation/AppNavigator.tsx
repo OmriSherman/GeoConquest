@@ -1,3 +1,4 @@
+import {FRESH_SIGNUP_TEST} from '../lib/freshSignupTest';
 import { previewExperience, useExperiencePreview } from '../lib/experiencePreview';
 import { listenForTestTap } from '../lib/welcomeReminder';
 import { AppState } from 'react-native';
@@ -92,7 +93,7 @@ function TabIcon({ source, focused }: { source: any; focused: boolean }) {
 function AuthNavigator() {
   const [initial, setInitial] = useState<'Login'|'Starter'>();
   useEffect(() => {
-    AsyncStorage.getItem(REGISTERED).then(known => setInitial(known ? 'Login' : 'Starter')).catch(() => setInitial('Login'));
+    Promise.all([AsyncStorage.getItem(REGISTERED), __DEV__ ? AsyncStorage.getItem(FRESH_SIGNUP_TEST) : Promise.resolve(null)]).then(([known,fresh]) => setInitial(fresh || !known ? 'Starter' : 'Login')).catch(() => setInitial('Login'));
   }, []);
   if (!initial) return <ActivityIndicator/>;
   return (
@@ -295,6 +296,7 @@ export default function AppNavigator() {
     const opened = () => track('app_open', {signed_in: !!session});
     if (!launched.current) { launched.current = true; opened(); }
     if (session && !needsUsername && profile?.id === session.user.id && profile.has_onboarded) {
+      if (__DEV__) void AsyncStorage.removeItem(FRESH_SIGNUP_TEST).catch(() => {});
       void AsyncStorage.setItem(REGISTERED,'1').then(() => AsyncStorage.removeItem(INTRO)).catch(() => {});
     }
     const sub = AppState.addEventListener('change', state => { if (state === 'active') opened(); });

@@ -1,3 +1,4 @@
+import {beginFreshSignupTest} from '../lib/freshSignupTest';
 import React, {useMemo, useState} from 'react';
 import {Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
@@ -52,6 +53,7 @@ function Missions(){
 export default function ExperienceLab({navigation,route}:StackScreenProps<RootStackParamList,'ExperienceLab'>){
  const {user,needsUsername}=useAuth();
  const current=useExperiencePreview();
+ const freshBusy=React.useRef(false);
  const [page,setPage]=useState<Page>('menu');
  const [replay,setReplay]=useState<Replay>({score:5,start:'intro'});
  const [cycle,setCycle]=useState(0);
@@ -74,6 +76,21 @@ export default function ExperienceLab({navigation,route}:StackScreenProps<RootSt
    previewExperience({level,mapsFree:free,conqueror});
    navigation.reset({index:0,routes:[{name:'Main'}]});
  }
+ function freshSignup() {
+   Alert.alert('Start a real sign-up test?',
+     'This signs you out on this device. Your existing account, countries, purchases and local account data are preserved. Use a NEW email or account, answer all five questions correctly to earn Egypt, then finish sign-up. Sign back into your original account afterward.',
+     [{text:'Cancel',style:'cancel'},{text:'Start fresh test',onPress:async()=>{
+       if(freshBusy.current) return;
+       freshBusy.current=true;
+       try {
+         await beginFreshSignupTest(user?.id);
+         previewExperience(null);
+         navigation.reset({index:0,routes:[{name:'Auth'}]});
+       } catch(error) {
+         Alert.alert('Could not start test',String((error as any)?.message ?? error));
+       } finally {freshBusy.current=false;}
+     }}]);
+ }
  async function checkSavedCountry() {
    if (!user) return;
    try {
@@ -83,10 +100,11 @@ export default function ExperienceLab({navigation,route}:StackScreenProps<RootSt
        Alert.alert('No saved starter country', 'Complete the five-question introduction and real sign-up. Simulated replays do not award countries.');
        return;
      }
-     const owned = await supabase.from('owned_countries').select('country_code').eq('user_id',user.id).eq('country_code',data.country);
+     const owned = await supabase.from('owned_countries').select('country_code').eq('user_id',user.id);
      if (owned.error) throw owned.error;
-     Alert.alert(owned.data?.length ? 'Country saved on server' : 'Country ownership missing',
-       data.country + (owned.data?.length ? ' is in your account. Replaying the walkthrough will keep it.' : ' has a starter reward record but no owned-country record.'));
+     const saved=owned.data?.some(row=>row.country_code===data.country);
+     Alert.alert(saved ? 'Country saved on server' : 'Country ownership missing',
+       data.country + (saved ? ' is saved on the server. Total owned countries: '+owned.data!.length+'. Replaying the walkthrough will keep them.' : ' has a starter reward record but no owned-country record.'));
    } catch (error) {
      Alert.alert('Could not verify country', error instanceof Error ? error.message : String((error as any)?.message ?? error));
    }
@@ -112,7 +130,9 @@ export default function ExperienceLab({navigation,route}:StackScreenProps<RootSt
      <ScrollView contentContainerStyle={s.body}>
        {page==='menu' && <>
          <Text style={s.note}>Repeat any step without changing your login, guest save or rewards. Events stay on this device.</Text>
-         <Button title="Play from question 1" active run={()=>start('intro')}/>
+         <Button title="Start fresh sign-up test" run={freshSignup}/>
+         <Text style={s.note}>Real account test · Answer 5/5 for Egypt, then register a new account. Use Check saved starter country after sign-up. The buttons below are simulations.</Text>
+         <Button title="Play from question 1"  active run={()=>start('intro')}/>
          <Text style={s.title}>Jump to the first conquest</Text>
          <View style={s.row}>{[0,1,2,3,4,5].map(n=><Button key={n} title={n+'/5 · '+starterCountry(n)} run={()=>start('country',n)}/>)}</View>
          <View style={s.row}><Button title="Cutscene" run={()=>start('preview')}/><Button title="Sign-up prompt" run={()=>start('save')}/><Button title="Avatar & profile" run={()=>setPage('profile')}/></View>
