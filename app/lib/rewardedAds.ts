@@ -4,13 +4,13 @@ import { supabase } from './supabase';
 export type AdPlacement =
   | 'ticket_menu' | 'ticket_shop' | 'map_menu' | 'map_results' | 'double_results'
   | 'gauntlet_continue' | 'gauntlet_shield';
-type AdEvent = 'offered' | 'started' | 'rewarded' | 'closed_early' | 'failed';
+type AdEvent = 'offered' | 'started' | 'rewarded' | 'closed_early' | 'failed' | 'paid';
 
 /** Fire-and-forget funnel row in public.ad_events (20261222 migration); errors are ignored, e.g. before it is run. */
-export function logAdEvent(placement: AdPlacement, event: AdEvent, reason?: string): void {
+export function logAdEvent(placement: AdPlacement, event: AdEvent, reason?: string, paid?: { value: number; currency: string }): void {
   if (__DEV__ || !adUserId) return; // dev test ads would skew the numbers
   void Promise.resolve(
-    supabase.from('ad_events').insert({ placement, event, reason: reason?.slice(0, 120) ?? null, platform: Platform.OS === 'ios' || Platform.OS === 'android' ? Platform.OS : 'web' }),
+    supabase.from('ad_events').insert({ placement, event, reason: reason?.slice(0, 120) ?? null, revenue: paid?.value ?? null, currency: paid?.currency?.slice(0, 3) ?? null, platform: Platform.OS === 'ios' || Platform.OS === 'android' ? Platform.OS : 'web' }),
   ).catch(() => {});
 }
 
@@ -172,7 +172,7 @@ function loadAd(mod: any, unitId: string, uid: string | null): LoadedSlot | Rewa
   return s;
 }
 
-function showLoaded(mod: any, ad: any): Promise<RewardedAdResult> {
+function showLoaded(mod: any, ad: any, placement: AdPlacement): Promise<RewardedAdResult> {
   const { AdEventType, RewardedAdEventType } = mod;
   return new Promise((resolve) => {
     let earned = false;
@@ -182,6 +182,8 @@ function showLoaded(mod: any, ad: any): Promise<RewardedAdResult> {
       resolve(r);
     };
     subs.push(ad.addAdEventListener(RewardedAdEventType.EARNED_REWARD, () => { earned = true; }));
+    // Impression-level revenue (needs the AdMob console switch). Can arrive after CLOSED, so it is never unsubscribed early.
+    ad.addAdEventListener(AdEventType.PAID, (e: any) => { if (Number.isFinite(e?.value) && e.value > 0) logAdEvent(placement, 'paid', e.precision ? String(e.precision) : undefined, { value: e.value, currency: String(e.currency ?? 'USD') }); });
     subs.push(ad.addAdEventListener(AdEventType.CLOSED, () => done(earned ? { rewarded: true } : { rewarded: false, reason: 'closed_without_reward' })));
     subs.push(ad.addAdEventListener(AdEventType.ERROR, (err: any) => done({ rewarded: false, reason: 'show_error', errorMessage: String(err?.message ?? err) })));
     ad.show().catch((err: any) => done({ rewarded: false, reason: 'show_error', errorMessage: String(err?.message ?? 'failed_to_show') }));
@@ -230,14 +232,14 @@ async function takeLoadedAd(mod: any, unitId: string): Promise<{ ad?: any; fail?
 
 export async function showRewardedAd(placement: AdPlacement): Promise<RewardedAdResult> {
   logAdEvent(placement, 'started');
-  const result = await showRewardedAdInner();
+  const result = await showRewardedAdInner(placement);
   if (result.rewarded) logAdEvent(placement, 'rewarded');
   else if (result.reason === 'closed_without_reward') logAdEvent(placement, 'closed_early');
   else logAdEvent(placement, 'failed', [result.reason, result.errorCode].filter(Boolean).join(':'));
   return result;
 }
 
-async function showRewardedAdInner(): Promise<RewardedAdResult> {
+async function showRewardedAdInner(placement: AdPlacement): Promise<RewardedAdResult> {
   try {
     if (!(await ensureInitialized())) {
       console.warn('[Ads] Mobile Ads SDK failed to initialize.');
@@ -256,7 +258,7 @@ async function showRewardedAdInner(): Promise<RewardedAdResult> {
       return fail ?? { rewarded: false, reason: 'unknown' };
     }
     // Never retry once an ad was shown (closed early / show error): that would play a second ad.
-    const result = await showLoaded(mod, ad);
+    const result = await showLoaded(mod, ad, placement);
     void preloadRewardedAd(); // get the next one ready while the player collects this reward
     return result;
   } catch (err: any) {
