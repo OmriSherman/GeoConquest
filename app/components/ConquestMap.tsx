@@ -63,7 +63,7 @@ export default function ConquestMap({
   useEffect(() => {
     if (scene === 0 && !reduce) clock.value = withTiming(1800, { duration: 1800, easing: Easing.linear });
     else clock.value = 1800;
-    extra.value = scene === 1 ? (reduce ? 1 : withTiming(1, { duration: 2400, easing: Easing.linear })) : 0;
+    extra.value = scene === 2 ? (reduce ? 1 : withTiming(1, { duration: 1050, easing: Easing.linear })) : 0;
     return () => {
       cancelAnimation(clock);
       cancelAnimation(extra);
@@ -72,7 +72,7 @@ export default function ConquestMap({
   const camera = useAnimatedProps(() => {
     const p = phase(clock.value, 0, 1150);
     const travel = p * p * (3 - 2 * p);
-    const k = phase(extra.value, 0, 0.42);
+    const k = phase(extra.value, 0, 0.76);
     const pan = k * k * (3 - 2 * k);
     const z = Math.pow(zoom, travel) + (wide - zoom) * pan;
     return {
@@ -87,7 +87,7 @@ export default function ConquestMap({
       ],
     };
   });
-  const neighbor = useAnimatedProps(() => ({ opacity: phase(extra.value, 0.32, 0.2) }));
+  const neighbor = useAnimatedProps(() => ({ opacity: phase(extra.value, 0.76, 0.24) }));
   const fill = useAnimatedProps(() => ({ opacity: phase(clock.value, 680, 420) }));
   const locator = useAnimatedProps(() => ({ opacity: 1 - phase(clock.value, 0, 230) }));
   const marker = useAnimatedProps(() => {
@@ -116,7 +116,7 @@ export default function ConquestMap({
           {feature?.d && (
             <>
               <Layer animatedProps={neighbor}>
-                <Path d={feature.next} fill="#433749" stroke="#ffcd65" strokeDasharray={[6 / wide, 4 / wide]} strokeWidth={2 / wide} />
+                <Path d={feature.next} fill="#433749" stroke="#ffcd65" strokeWidth={2 / wide} />
               </Layer>
               {scene === 4 && (
                 <Layer animatedProps={halo}>

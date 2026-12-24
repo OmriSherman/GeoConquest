@@ -121,7 +121,11 @@ const Screen = load('screens/StarterScreen.tsx').default;
   }
   assert.equal(run().scene,'preview');
   await click(0);
+  assert.ok(!JSON.stringify(root.toJSON()).includes('Libya'));
+  assert.ok(JSON.stringify(root.toJSON()).includes('+10'));
+  await click(0);
   const offer = JSON.stringify(root.toJSON());
+  assert.ok(!offer.includes('+10'));
   assert.ok(offer.includes('Libya') && offer.includes('17,596') && offer.includes('Not enough gold'));
   for(let i=1;i<4;i++) await click(0);
   assert.equal(run().scene,'save');
@@ -169,7 +173,7 @@ const Screen = load('screens/StarterScreen.tsx').default;
   assert.equal(lib.replayEvents.filter(e=>e.includes('conquest_preview')).length,7);
   await act(() => root.unmount());
   await mount({start:'preview', score:2});
-  for (const caption of ['Japan is yours.', 'Earn gold.', '10+ quiz modes.', 'A free chest waits tomorrow.', 'Keep Japan and claim more rewards.']) {
+  for (const caption of ['Japan is yours.', 'Earn gold with correct answers.', 'Play more quizzes', '10+ quiz modes.', 'A free chest waits tomorrow.', 'Keep Japan and claim more rewards.']) {
     assert.ok(JSON.stringify(root.toJSON()).includes(caption),caption);
     if(caption.startsWith('A free chest')) assert.ok(JSON.stringify(root.toJSON()).includes('legendary_closed'));
     if(caption.startsWith('Keep Japan')) {
@@ -204,6 +208,7 @@ const Screen = load('screens/StarterScreen.tsx').default;
     const egypt = mock['../lib/countryData'].getOfflineFullCountries().find(c=>c.cca2==='EG');
     await act(()=>root.unmount());
     await mount({start:'preview',score:5});
+    await click(0);
     await click(0);
     assert.ok(JSON.stringify(root.toJSON()).includes(localized.shortfall));
     await click(1);

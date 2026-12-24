@@ -25,11 +25,13 @@ import { playSuccess, playGoldGain, playChestBurst, playChestRumble } from '../l
 import ConquestMap, { CAPTURE_MS } from './ConquestMap';
 import TopFallConfetti from './TopFallConfetti';
 
+const StableMap = React.memo(ConquestMap);
 const words = {
   en: [
     'Conquered!',
     '{country} is yours.',
-    'Earn gold. Conquer the world.',
+    'Earn gold with correct answers.',
+    'Play more quizzes to buy your next country.',
     '10+ quiz modes. Weekly leaderboards.',
     'A free chest waits tomorrow.',
     'I already have an account',
@@ -37,7 +39,8 @@ const words = {
   es: [
     '¡Conquistado!',
     '{country} te pertenece.',
-    'Gana oro. Conquista el mundo.',
+    'Gana oro con cada acierto.',
+    'Juega más para comprar tu próximo país.',
     'Más de 10 modos. Clasificaciones semanales.',
     'Mañana te espera un cofre gratis.',
     'Ya tengo una cuenta',
@@ -45,7 +48,8 @@ const words = {
   fr: [
     'Conquête !',
     '{country} fait partie de ton empire.',
-    'Gagne de l’or. Conquiers le monde.',
+    'Chaque bonne réponse rapporte de l’or.',
+    'Fais plus de quiz pour acheter ton prochain pays.',
     'Plus de 10 modes. Classements hebdomadaires.',
     'Un coffre gratuit t’attend demain.',
     'J’ai déjà un compte',
@@ -53,7 +57,8 @@ const words = {
   hi: [
     'विजय!',
     '{country} अब आपका है।',
-    'सोना जीतें। दुनिया जीतें।',
+    'सही जवाब देकर सोना जीतें।',
+    'अगला देश खरीदने के लिए और क्विज़ खेलें।',
     '10+ क्विज़ मोड। साप्ताहिक रैंकिंग।',
     'कल मुफ़्त चेस्ट आपका इंतज़ार कर रहा है।',
     'मेरा खाता पहले से है',
@@ -61,7 +66,8 @@ const words = {
   'zh-Hans': [
     '征服成功！',
     '{country}属于你了。',
-    '赚取金币，征服世界。',
+    '答对问题，赢取金币。',
+    '多玩几轮测验，攒够金币购买下一个国家。',
     '10 多种答题模式，每周排行榜。',
     '明天有免费宝箱等你。',
     '我已有账号',
@@ -69,7 +75,8 @@ const words = {
   he: [
     'נכבשה!',
     '{country} בידיים שלכם.',
-    'צברו זהב. כבשו את העולם.',
+    'ענו נכון וצברו זהב.',
+    'שחקו בעוד חידונים כדי לקנות את המדינה הבאה.',
     'יותר מ־10 סוגי חידונים. דירוגים שבועיים.',
     'מחר מחכה לכם תיבה בחינם.',
     'כבר יש לי חשבון',
@@ -77,7 +84,8 @@ const words = {
   ar: [
     'تم الفتح!',
     '{country} أصبحت لك.',
-    'اربح الذهب. افتح العالم.',
+    'أجب بشكل صحيح لتربح الذهب.',
+    'العب المزيد من الاختبارات لشراء دولتك التالية.',
     'أكثر من 10 أنماط. ترتيب أسبوعي.',
     'صندوق مجاني ينتظرك غدًا.',
     'لديّ حساب بالفعل',
@@ -146,20 +154,7 @@ function Fan({ v, width }: { v: Animated.Value; width: number }) {
     </>
   );
 }
-function Coins({
-  v,
-  width,
-  count,
-  country,
-  height,
-}: {
-  v: Animated.Value;
-  width: number;
-  height: number;
-  count: number;
-  country: Country;
-}) {
-  const x = width * 0.3;
+function Offer({country,v}: {country: Country; v: Animated.Value}) {
   const events = useEvents();
   const locale = getLocale();
   const next = React.useMemo(() => {
@@ -169,17 +164,36 @@ function Coins({
   const price = salePrice(getCountryPrice(next.area), saleFor(events, 'country:' + next.cca2));
   const formatted = price.toLocaleString(locale);
   return (
+      <Animated.View style={[s.price, {opacity:tween(v,[.32,.45],[0,1]), transform:[{translateY:tween(v,[.32,.45],[14,0])}]}]}>
+        <View style={{flexDirection:'row',alignItems:'center',gap:6}}>
+          <Text style={s.priceName} numberOfLines={1} adjustsFontSizeToFit>{cca2ToFlagEmoji(next.cca2)} {next.name}</Text>
+          <Image source={coin} style={s.coin}/>
+          <Text style={s.number}>{formatted}</Text>
+        </View>
+        <Text style={s.shortfall}>{firstExperience[locale].shortfall}</Text>
+      </Animated.View>
+  );
+}
+
+const Coins = React.memo(function Coins({
+  v,
+  width,
+  country,
+  height,
+}: {
+  v: Animated.Value;
+  width: number;
+  height: number;
+  country: Country;
+}) {
+  const x = width * 0.3;
+  return (
     <>
-      <View style={[s.pill, { transform: [{ translateX: x }], top: 10 }]}>
-        <Image source={coin} style={s.coin} />
-        <Text style={s.number}>{count}</Text>
-      </View>
       <Animated.View
         style={[
           s.pill,
           {
             bottom: 12,
-            opacity:tween(v,[.31,.42],[1,0]),
             borderColor: '#59efbb',
             transform: [{ scale: tween(v, [0, 0.12, 0.2], [0.6, 1.1, 1]) }],
           },
@@ -188,14 +202,6 @@ function Coins({
         <Text style={{ color: '#59efbb', fontWeight: '900', fontSize: 17 }}>
           ✓ {cca2ToFlagEmoji(country.cca2)} {country.name} +10
         </Text>
-      </Animated.View>
-      <Animated.View style={[s.price, {opacity:tween(v,[.4,.52],[0,1]), transform:[{translateY:tween(v,[.4,.52],[14,0])}]}]}>
-        <View style={{flexDirection:'row',alignItems:'center',gap:6}}>
-          <Text style={s.priceName} numberOfLines={1} adjustsFontSizeToFit>{cca2ToFlagEmoji(next.cca2)} {next.name}</Text>
-          <Image source={coin} style={s.coin}/>
-          <Text style={s.number}>{formatted}</Text>
-        </View>
-        <Text style={s.shortfall}>{firstExperience[locale].shortfall}</Text>
       </Animated.View>
       {[0, 1, 2, 3, 4].map((i) => {
         const a = 0.14 + i * 0.07;
@@ -220,7 +226,7 @@ function Coins({
       })}
     </>
   );
-}
+});
 function ChestLight({ reward, burst, width }: {
   reward: Animated.Value; burst: boolean; width: number;
 }) {
@@ -326,7 +332,7 @@ export default function ConquestPreview({
   onLogin: () => void;
 }) {
   const [index, setIndex] = useState(0);
-  const step = finished ? 4 : index;
+  const step = finished ? 5 : index;
   const focused = useIsFocused();
   const [active, setActive] = useState(AppState.currentState !== 'background');
   const [celebrate, setCelebrate] = useState(false);
@@ -334,7 +340,7 @@ export default function ConquestPreview({
   const { width, height } = useWindowDimensions();
   const compact = height < 700;
   const stageHeight = height < 630 ? 230 : 285;
-  const reveal = finished && index === 3 && !reduced;
+  const reveal = finished && index === 4 && !reduced;
   const reward = React.useMemo(() => new Animated.Value(reveal ? 0 : 1), [reveal]);
   useEffect(() => {
     if (!reveal) return;
@@ -356,7 +362,7 @@ export default function ConquestPreview({
   }, [finished, reduced, focused, active, pulse]);
   const finish = useRef(onFinish);
   finish.current = onFinish;
-  const advance = () => (step === 3 ? finish.current() : setIndex(step + 1));
+  const advance = () => (step === 4 ? finish.current() : setIndex(step + 1));
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => setActive(s === 'active'));
     return () => sub.remove();
@@ -387,7 +393,7 @@ export default function ConquestPreview({
       );
       for (let i = 1; i <= 5; i++) later(() => setCount(i * 2), reduced ? 0 : 1230 + i * 210);
     }
-    if (step === 3)
+    if (step === 4)
       later(() => {
         void playChestRumble();
       }, 300);
@@ -408,9 +414,9 @@ export default function ConquestPreview({
   }, [step, focused, active, finished, v, reduced]);
   const stage = (
     <View style={[s.stage, { width: w, height: stageHeight }]}>
-      {step < 2 && (
+      {step < 3 && (
         <View style={{ width: '100%' }}>
-          <ConquestMap country={country} scene={step} reduce={reduced} height={stageHeight} />
+          <StableMap country={country} scene={step} reduce={reduced} height={stageHeight} />
         </View>
       )}
       {step === 0 && (
@@ -426,9 +432,16 @@ export default function ConquestPreview({
           <Text style={s.stampText}>{copy[0]}</Text>
         </Animated.View>
       )}
-      {step === 1 && <Coins height={stageHeight} v={v} width={w} count={count} country={country} />}
-      {step === 2 && <Fan v={v} width={w} />}
-      {step === 3 && <Tomorrow v={v} />}
+      {(step === 1 || step === 2) && (
+      <View style={[s.pill, { transform: [{ translateX: w * .3 }], top: 10 }]}>
+        <Image source={coin} style={s.coin} />
+        <Text style={s.number}>{step === 2 || reduced ? 10 : count}</Text>
+      </View>
+      )}
+      {step === 1 && <Coins height={stageHeight} v={v} width={w} country={country} />}
+      {step === 2 && <Offer country={country} v={v} />}
+      {step === 3 && <Fan v={v} width={w} />}
+      {step === 4 && <Tomorrow v={v} />}
 
     </View>
   );
@@ -457,7 +470,7 @@ export default function ConquestPreview({
               {scale:tween(reward,[0,.2,.65,1],[1.05,1.26,.96,1])}],
           }}/>
           <TouchableOpacity accessibilityRole="button" style={s.link} onPress={onLogin}>
-            <Text style={s.linkText}>{copy[5]}</Text>
+            <Text style={s.linkText}>{copy[6]}</Text>
           </TouchableOpacity>
         </View>
       ) : (
@@ -471,13 +484,13 @@ export default function ConquestPreview({
             onPress={advance}
           >
             <View style={s.steps}>
-              {[0, 1, 2, 3].map((i) => (
+              {[0, 1, 2, 3, 4].map((i) => (
                 <View key={i} style={s.rail}>
                   {i <= step && (
                     <Animated.View
                       style={[
                         s.gold,
-                        { transform: [{ translateX: i < step ? 0 : tween(v, [0, 1], [-w / 4, 0]) }] },
+                        { transform: [{ translateX: i < step ? 0 : tween(v, [0, 1], [-w / 5, 0]) }] },
                       ]}
                     />
                   )}

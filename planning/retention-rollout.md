@@ -12,7 +12,7 @@ A fresh install starts with five questions about flags, shapes and capitals. Sig
 | 4 | Türkiye |
 | 5 | Egypt |
 
-Claiming after question five starts four three-second scenes showing the conquest, gold, quiz modes and weekly leaderboards, then the day-two chest. Tap to advance or skip to the persistent sign-up and login choices. Reduced motion shows still frames with the same timing. A new account keeps its country and 100 starter XP. The server receives zero for the legacy second score unless the device has an older guest save with earned points. The guest quiz counts in the retention funnel and is excluded from competitive records. Existing accounts retain their own progress. Clearing local data before registration loses guest progress.
+Claiming after question five starts five three-second scenes showing the conquest, gold earnings, a country purchase attempt, quiz modes and weekly leaderboards, then the day-two chest. Tap to advance or skip to the persistent sign-up and login choices. Reduced motion shows still frames with the same timing. A new account keeps its country and 100 starter XP. The server receives zero for the legacy second score unless the device has an older guest save with earned points. The guest quiz counts in the retention funnel and is excluded from competitive records. Existing accounts retain their own progress. Clearing local data before registration loses guest progress.
 
 The server accepts a bounded, client-reported guest score once per account created within the past seven days. It does not verify individual offline answers. The pending package is bound to the user ID at profile creation and retried from Passport. Test with a new account in a non-development build since DEV_MODE overrides balance, level and locks.
 
@@ -61,7 +61,7 @@ The mounted walkthrough regression completes Passport, Quests, Quizzes and Chall
 
 ## Final Captain Compass tour
 
-The tour uses the supplied English script in 12 manually advanced bubbles across 11 stops, including a full-screen opening, two Daily Missions bubbles, separate Countries and Avatars shop stops, two weekly challenge explanations and a closing Play action that starts standard Flags. The optional Daily Challenge line is omitted. The cutscene and walkthrough are localized in English, Spanish, French, Hindi, Simplified Chinese, Hebrew and Arabic. The second scene previews a neighboring country at the configured shop price, including any active discount. Its 10 gold counter is illustrative. The invitation pulses unless reduced motion is enabled.
+The tour uses the supplied English script in 12 manually advanced bubbles across 11 stops, including a full-screen opening, two Daily Missions bubbles, separate Countries and Avatars shop stops, two weekly challenge explanations and a closing Play action that starts standard Flags. The optional Daily Challenge line is omitted. The cutscene and walkthrough are localized in English, Spanish, French, Hindi, Simplified Chinese, Hebrew and Arabic. The third scene previews a neighboring country at the configured shop price, including any active discount. Its 10 gold counter is illustrative. The invitation pulses unless reduced motion is enabled.
 
 Skip requires confirmation. Keep going preserves the current step. Passport Main shows Take the tour below level 5, and Passport's profile menu offers replay at every level. Replays restart from the opening without changing rewards.
 
