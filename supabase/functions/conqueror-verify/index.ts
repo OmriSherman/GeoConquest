@@ -35,6 +35,8 @@ Deno.serve(async (req) => {
   }
 
   const ent = body?.subscriber?.entitlements?.[ENTITLEMENT];
+  // A misconfigured consumable is not evidence of a subscription or a refund.
+  if (/^mythic_chest(?:_|:|$)/i.test(ent?.product_identifier ?? '')) return json({ error: 'Unexpected entitlement product' }, 409);
   const active = !!ent && (ent.expires_date == null || Date.parse(ent.expires_date) > Date.now());
   if (active) return json({ active: true });
 

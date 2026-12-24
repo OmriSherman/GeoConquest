@@ -71,6 +71,7 @@ function load(f) {
   return out;
 }
 mock['./countryExclusions'] = load('lib/countryExclusions.ts');
+mock['./shuffle'] = mock['../lib/shuffle'] = load('lib/shuffle.ts');
 mock['../lib/countryData'] = load('lib/countryData.ts');
 mock['../lib/i18n'] = mock['./i18n'];
 mock['../lib/locales/firstExperience']=load('lib/locales/firstExperience.ts');

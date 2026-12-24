@@ -1,3 +1,4 @@
+import { shuffledCopy } from './shuffle';
 import { Image } from 'react-native';
 import { Country, QuizQuestion } from '../types';
 import { supabase } from './supabase';
@@ -245,7 +246,7 @@ export function getRandomCountries(
   count: number
 ): Country[] {
   const pool = all.filter((c) => c.cca2 !== exclude.cca2 && isQuizEligibleCca2(c.cca2));
-  const shuffled = [...pool].sort(() => Math.random() - 0.5);
+  const shuffled = shuffledCopy(pool);
   return shuffled.slice(0, count);
 }
 
@@ -272,12 +273,12 @@ function pickWrong(correct: Country, pool: Country[], o: QuizBuildOptions): Coun
 /** Builds an N-question session array (no repeats). */
 export function buildQuizQuestions(countries: Country[], count: number = 10, options: QuizBuildOptions = {}): QuizQuestion[] {
   const quizCountries = countries.filter((c) => isQuizEligibleCca2(c.cca2));
-  const shuffled = [...quizCountries].sort(() => Math.random() - 0.5);
+  const shuffled = shuffledCopy(quizCountries);
   const selected = options.pick ? options.pick(quizCountries, count) : shuffled.slice(0, count);
 
   return selected.map((country, index) => {
     const wrong = pickWrong(country, quizCountries, options);
-    const answerOptions = [...wrong, country].sort(() => Math.random() - 0.5);
+    const answerOptions = shuffledCopy([...wrong, country]);
     const correctIndex = answerOptions.findIndex((o) => o.cca2 === country.cca2);
     return {
       country,
@@ -291,12 +292,12 @@ export function buildQuizQuestions(countries: Country[], count: number = 10, opt
 /** Builds an N-question session for the Capitals Quiz */
 export function buildCapitalsQuizQuestions(countries: Country[], count: number = 10, options: QuizBuildOptions = {}): QuizQuestion[] {
   const validTargets = countries.filter(c => isQuizEligibleCca2(c.cca2) && c.capital && c.capital.length > 0);
-  const shuffled = [...validTargets].sort(() => Math.random() - 0.5);
+  const shuffled = shuffledCopy(validTargets);
   const selected = options.pick ? options.pick(validTargets, count) : shuffled.slice(0, count);
 
   return selected.map((country, index) => {
     const wrong = pickWrong(country, validTargets, options);
-    const answerOptions = [...wrong, country].sort(() => Math.random() - 0.5);
+    const answerOptions = shuffledCopy([...wrong, country]);
     const correctIndex = answerOptions.findIndex((o) => o.cca2 === country.cca2);
     return {
       country,
@@ -312,7 +313,7 @@ export function buildBordersQuizQuestions(countries: Country[], count: number = 
   const quizCountries = countries.filter((c) => isQuizEligibleCca2(c.cca2));
   // Only target countries with at least 3 borders, so we can pick 3 real borders
   const validTargets = quizCountries.filter(c => c.borders && c.borders.length >= 3);
-  const shuffledTargets = [...validTargets].sort(() => Math.random() - 0.5);
+  const shuffledTargets = shuffledCopy(validTargets);
   const selected = opts.pick ? opts.pick(validTargets, count) : shuffledTargets.slice(0, count);
 
   const cca3Map = getCca3ToCca2Map();
@@ -325,7 +326,7 @@ export function buildBordersQuizQuestions(countries: Country[], count: number = 
 
     // Choose 3 real borders (5 for a six-answer question, when the country has that many)
     const six = !!opts.sixOptions && actualBorderCca2s.length >= 5 && Math.random() < SIX_OPTION_CHANCE;
-    const shuffledBorders = [...actualBorderCca2s].sort(() => Math.random() - 0.5);
+    const shuffledBorders = shuffledCopy(actualBorderCca2s);
     const threeBorders = shuffledBorders.slice(0, six ? 5 : 3);
     const borderCountries = threeBorders
       .map(code => quizCountries.find(c => c.cca2 === code))
@@ -371,7 +372,7 @@ export function buildBordersQuizQuestions(countries: Country[], count: number = 
     const randomNonBorder = candidateProxys[Math.floor(Math.random() * candidateProxys.length)];
 
     // 3. Assemble and shuffle options
-    const options = [...borderCountries, randomNonBorder].sort(() => Math.random() - 0.5);
+    const options = shuffledCopy([...borderCountries, randomNonBorder]);
 
     // The correct answer is the ONE THAT DOES NOT BORDER
     const correctIndex = options.findIndex((o) => o.cca2 === randomNonBorder.cca2);

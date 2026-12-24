@@ -1,3 +1,4 @@
+import { shuffledCopy } from '../lib/shuffle';
 import { track } from '../lib/retention';
 import EventStartNote from '../components/EventStartNote';
 import ExpeditionPicker from '../components/ExpeditionPicker';
@@ -214,7 +215,7 @@ async function buildPairs(count: number): Promise<DrawPair[]> {
   const pairs: DrawPair[] = [];
   const used = new Set<string>();
 
-  const shuffled = [...countries].sort(() => Math.random() - 0.5);
+  const shuffled = shuffledCopy(countries);
   for (const country of shuffled) {
     if (pairs.length >= count) break;
     if (!country.borders?.length || !hasCountryShape(country.cca2)) continue;
@@ -222,7 +223,7 @@ async function buildPairs(count: number): Promise<DrawPair[]> {
     const numA = A2_TO_NUM[country.cca2];
     if (!numA) continue;
 
-    const neighborCca3s = [...country.borders].sort(() => Math.random() - 0.5);
+    const neighborCca3s = shuffledCopy([...country.borders]);
     for (const nCca3 of neighborCca3s) {
       const nCca2 = cca3Map[nCca3];
       if (!nCca2 || !hasCountryShape(nCca2)) continue;

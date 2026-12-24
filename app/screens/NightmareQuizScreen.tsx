@@ -1,3 +1,4 @@
+import { shuffledCopy } from '../lib/shuffle';
 import { track } from '../lib/retention';
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -214,7 +215,7 @@ export default function NightmareQuizScreen({ navigation }: Props) {
       }
       if (curse === 'shuffle') {
         shuffleTimerRef.current = setInterval(() => {
-          setDisplayOrder(Array.from({ length: nOpt }, (_, i) => i).sort(() => Math.random() - 0.5));
+          setDisplayOrder(shuffledCopy(Array.from({ length: nOpt }, (_, i) => i)));
           playMillionaireSwap();
         }, 2000);
       }

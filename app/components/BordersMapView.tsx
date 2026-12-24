@@ -99,6 +99,17 @@ function buildShapeHtml(targetId: string, neighborIds: string[]): string {
 
         for(var i=0; i<geojson.features.length; i++){
           var featureId = parseInt(String(geojson.features[i].id), 10);
+          // Leaflet draws a line across the whole map when a ring crosses ±180°.
+          // Keep eastern Russia continuous, including the islands beyond 180°.
+          if (featureId === 643) {
+            var geometry = geojson.features[i].geometry;
+            var polygons = geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates;
+            polygons.forEach(function(polygon) {
+              polygon.forEach(function(ring) {
+                ring.forEach(function(point) { if (point[0] < 0) point[0] += 360; });
+              });
+            });
+          }
           if (featureId === targetNum) {
             targetFeature = geojson.features[i];
           } else if (neighborNums.includes(featureId)) {

@@ -10,6 +10,7 @@ import worldAtlas from '../assets/map/countries-50m.json';
 interface CountryShapeViewProps {
   countryCode: string;
   height?: number;
+  inset?: number;
   color?: string;
 }
 
@@ -43,10 +44,11 @@ export function hasCountryShape(countryCode: string): boolean {
 export default function CountryShapeView({
   countryCode,
   height = DEFAULT_HEIGHT,
+  inset = Math.max(8, Math.min(18, height * 0.1)),
   color = '#FFD700',
 }: CountryShapeViewProps) {
   const numericId = A2_TO_NUM[countryCode] || '';
-  const pathData = useMemo(() => buildShapePath(numericId, height, height), [numericId, height]);
+  const pathData = useMemo(() => buildShapePath(numericId, height, height, inset), [numericId, height, inset]);
 
   if (!pathData) {
     return (
@@ -65,12 +67,11 @@ export default function CountryShapeView({
   );
 }
 
-function buildShapePath(numericId: string, height: number, width: number): string | null {
+function buildShapePath(numericId: string, height: number, width: number, padding: number): string | null {
   const target = getFeatureForNumericId(numericId);
   if (!target) return null;
 
   const featureToRender = target;
-  const padding = Math.max(8, Math.min(18, height * 0.1));
   // Antarctica is drawn from above the South Pole (like on its flag), not stretched flat.
   const projection = (numericId === ANTARCTICA_ID ? geoAzimuthalEquidistant().rotate([0, 90]) : geoMercator().rotate([ANTIMERIDIAN_ROTATION[numericId] ?? 0, 0])).fitExtent(
     [[padding, padding], [width - padding, height - padding]],

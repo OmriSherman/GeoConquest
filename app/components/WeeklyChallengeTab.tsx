@@ -9,8 +9,8 @@ import { cfg } from '../lib/gameConfig';
 import { saveDifficulty } from '../lib/quizDifficulty';
 import { getLevelInfo } from '../lib/xpSystem';
 import {
-  FORMAT_ICON, WeeklyChallenge, WeeklyResults, claimWeeklyPrize, fetchWeekly, fetchWeeklyResults, formatWeeklyValue, weeklyCountdown,
-  weeklyDescription, weeklyTitle,
+  FORMAT_ICON, WeeklyChallenge, WeeklyResults, collectWeeklyReward, fetchWeekly, fetchWeeklyResults, formatWeeklyValue, weeklyCountdown,
+  useWeeklyAnnouncement, weeklyDescription, weeklyTitle,
 } from '../lib/weeklyChallenge';
 import AvatarDisplay from './AvatarDisplay';
 import GoldCoinIcon from './GoldCoinIcon';
@@ -50,6 +50,7 @@ export default function WeeklyChallengeTab() {
   const [error, setError] = useState(false);
   const [secs, setSecs] = useState(0);
   const [visible, setVisible] = useState(PAGE);
+  const [claimFailed, setClaimFailed] = useState(false);
   const [claiming, setClaiming] = useState(false);
   const [claimed, setClaimed] = useState(false);
   const [preview, setPreview] = useState(false);
@@ -105,10 +106,30 @@ export default function WeeklyChallengeTab() {
   const showChampions = hoursSinceEnd < cfg('weekly.champions_hours', 6);
   const hasPrize = !!last?.me && (last.me.prize_gold > 0 || last.me.prize_tickets > 0) && !claimed;
 
+  const announcement = useWeeklyAnnouncement();
+  const attemptedWeek = useRef<string | null>(null);
+  useEffect(() => {
+    if (!hasPrize || !last) return;
+    if (announcement?.week_start === last.week_start) {
+      // The results modal handles this award. Recheck after it closes.
+      attemptedWeek.current = 'modal';
+      return;
+    }
+    if (attemptedWeek.current === 'modal') {
+      attemptedWeek.current = null;
+      void load();
+      return;
+    }
+    if (attemptedWeek.current === last.week_start) return;
+    attemptedWeek.current = last.week_start;
+    void claim();
+  }, [hasPrize, last, announcement?.week_start, load]);
+
   async function claim() {
     if (!last || claiming) return;
     setClaiming(true);
-    try { await claimWeeklyPrize(last.week_start); setClaimed(true); void refreshProfile(); } catch {} finally { setClaiming(false); }
+    setClaimFailed(false);
+    try { await collectWeeklyReward(last.week_start); setClaimed(true); void refreshProfile(); } catch { setClaimFailed(true); } finally { setClaiming(false); }
   }
 
   if (error && !data) {
@@ -142,11 +163,11 @@ export default function WeeklyChallengeTab() {
             ) : <Text style={styles.mineText}>{t('weekly.didntPlay')}</Text>}
             {last.wins > 0 && <Text style={styles.muted}>{t('weekly.wins', { n: last.wins })}</Text>}
           </View>
-          {last.me && (last.me.prize_gold > 0 || last.me.prize_tickets > 0) && !claimed && (
+          {hasPrize && (claimFailed ? (
             <TouchableOpacity style={styles.cta} onPress={claim} disabled={claiming} activeOpacity={0.85}>
-              {claiming ? <ActivityIndicator color="#0a0a1a" /> : <Text style={styles.ctaText}>{t('weekly.claim')} · +{Math.round(last.me.prize_gold * (profile?.is_conquerer ? last.conq_mult : 1)).toLocaleString()}</Text>}
+              <Text style={styles.ctaText}>{t('dailyQuests.retry')}</Text>
             </TouchableOpacity>
-          )}
+          ) : <ActivityIndicator color="#FFD700" />)}
           {last.me && (
             <TouchableOpacity style={styles.share} onPress={() => Share.share({ message: resultShareText(last) }).catch(() => {})}>
               <Text style={styles.shareText}>{t('weekly.share')}</Text>

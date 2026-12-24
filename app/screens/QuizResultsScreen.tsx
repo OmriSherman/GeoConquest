@@ -600,6 +600,7 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
             if (!done.length) return;
             playQuestComplete();
             showToast({
+              onPress: () => navigation.reset({ index: 0, routes: [{ name: 'QuizMenu', params: {tourSection: 'missions'} }] }),
               title: t(done.length > 1 ? 'dailyQuests.questsComplete' : 'dailyQuests.questComplete'),
               message: '',
               duration: 4500,

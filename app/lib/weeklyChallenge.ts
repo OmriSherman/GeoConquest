@@ -61,6 +61,15 @@ export async function fetchWeeklyResults(): Promise<WeeklyResults | null> {
   return (data as WeeklyResults | null) ?? null;
 }
 
+// The modal and tab may see the same pending result. The server locks the
+// standings row, so a previously collected prize is already in the wallet.
+export async function collectWeeklyReward(week: string) {
+  try { await claimWeeklyPrize(week); }
+  catch (error) {
+    if (!(error instanceof Error && error.message === 'Already claimed')) throw error;
+  }
+}
+
 export async function claimWeeklyPrize(week: string): Promise<{ gold: number; tickets: number; rank: number }> {
   const { data, error } = await supabase.rpc('claim_weekly_prize', { p_week: week });
   if (error || !data) throw new Error(error?.message ?? 'Could not claim');

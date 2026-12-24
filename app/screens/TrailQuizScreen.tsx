@@ -1,3 +1,4 @@
+import { shuffledCopy } from '../lib/shuffle';
 import { track } from '../lib/retention';
 import { useStampDrop } from '../lib/useStampDrop';
 import ExpeditionPicker from '../components/ExpeditionPicker';
@@ -54,7 +55,7 @@ interface TrailQuestion {
 }
 
 function shuffle<T>(arr: T[]): T[] {
-  return [...arr].sort(() => Math.random() - 0.5);
+  return shuffledCopy(arr);
 }
 
 function pickRandom<T>(arr: T[]): T {

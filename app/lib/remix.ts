@@ -1,3 +1,4 @@
+import { shuffledCopy } from './shuffle';
 // Remix (Conqueror only): a quiz built from the player's own mix of basic quiz types, continents and directions.
 // Questions come from the regular quizzes' own builders, so each one looks exactly like it does in its own quiz.
 import { Country, QuizQuestion } from '../types';
@@ -13,7 +14,7 @@ export const REMIX_DIRS: RemixDir[] = ['regular', 'reverse'];
 /** reverse: Flags/Shapes name → pick the flag/shape; Capitals country → pick the capital. Borders is always regular (odd one out). */
 export interface RemixQuestion extends QuizQuestion { kind: RemixType; reverse: boolean }
 
-const shuffle = <T,>(a: T[]) => [...a].sort(() => Math.random() - 0.5);
+const shuffle = <T,>(a: T[]) => shuffledCopy(a);
 
 export function buildRemixQuestions(all: Country[], types: RemixType[], regions: string[], dirs: RemixDir[], count: number): RemixQuestion[] {
   const world = filterQuizCountries(all);

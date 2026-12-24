@@ -1,3 +1,4 @@
+import { shuffledCopy } from './shuffle';
 import { Country, MillionaireQuestion, MILLIONAIRE_GOLD_LADDER } from '../types';
 import { getCca3ToCca2Map } from './countryData';
 import { isShapeQuizEligibleCountry } from './quizCountryFilters';
@@ -67,7 +68,7 @@ export function getSmartDistractors(
     if (closePop.length >= count) pool = closePop;
   }
 
-  const shuffled = [...pool].sort(() => Math.random() - 0.5);
+  const shuffled = shuffledCopy(pool);
   return shuffled.slice(0, count);
 }
 
@@ -81,7 +82,7 @@ export function buildFlagQuestion(
   nDistractors = 3,
 ): MillionaireQuestion {
   const distractors = getSmartDistractors(country, all, difficulty, nDistractors);
-  const optionCountries = [...distractors, country].sort(() => Math.random() - 0.5);
+  const optionCountries = shuffledCopy([...distractors, country]);
   const correctIndex = optionCountries.findIndex((o) => o.cca2 === country.cca2);
 
   return {
@@ -106,7 +107,7 @@ export function buildCapitalQuestion(
   if (!country.capital) return null;
 
   const distractors = getSmartDistractors(country, all, difficulty, 3);
-  const optionCountries = [...distractors, country].sort(() => Math.random() - 0.5);
+  const optionCountries = shuffledCopy([...distractors, country]);
   const correctIndex = optionCountries.findIndex((o) => o.cca2 === country.cca2);
 
   return {
@@ -143,7 +144,7 @@ export function buildBorderYesQuestion(
   );
 
   const distractors = getSmartDistractors(correctCountry, nonNeighbors, difficulty, 3);
-  const optionCountries = [...distractors, correctCountry].sort(() => Math.random() - 0.5);
+  const optionCountries = shuffledCopy([...distractors, correctCountry]);
   const correctIndex = optionCountries.findIndex((c) => c.cca2 === correctCountry.cca2);
 
   return {
@@ -173,7 +174,7 @@ export function buildBorderNoQuestion(
   const validNeighbors = all.filter((c) => neighborCca2s.includes(c.cca2));
   if (validNeighbors.length < 3) return null;
 
-  const distractors = [...validNeighbors].sort(() => Math.random() - 0.5).slice(0, 3);
+  const distractors = shuffledCopy(validNeighbors).slice(0, 3);
 
   const neighborSet = new Set(neighborCca2s);
   const nonNeighbors = all.filter(
@@ -184,7 +185,7 @@ export function buildBorderNoQuestion(
   const smartNonNeighbors = getSmartDistractors(country, nonNeighbors, difficulty, 1);
   const correctCountry = smartNonNeighbors[0];
 
-  const optionCountries = [...distractors, correctCountry].sort(() => Math.random() - 0.5);
+  const optionCountries = shuffledCopy([...distractors, correctCountry]);
   const correctIndex = optionCountries.findIndex((c) => c.cca2 === correctCountry.cca2);
 
   return {
@@ -210,7 +211,7 @@ export function buildAreaQuestion(
   // The country with the largest area is the correct answer
   all4.sort((a, b) => b.area - a.area);
   const correct = all4[0];
-  const optionCountries = [...all4].sort(() => Math.random() - 0.5);
+  const optionCountries = shuffledCopy(all4);
   const correctIndex = optionCountries.findIndex((c) => c.cca2 === correct.cca2);
 
   return {
@@ -237,7 +238,7 @@ export function buildCapitalReverseQuestion(
   const distractors = getSmartDistractors(country, withCapital, difficulty, 3);
   if (distractors.length < 3 || distractors.some((d) => !d.capital)) return null;
 
-  const optionCountries = [...distractors, country].sort(() => Math.random() - 0.5);
+  const optionCountries = shuffledCopy([...distractors, country]);
   const correctIndex = optionCountries.findIndex((c) => c.cca2 === country.cca2);
 
   return {
@@ -260,7 +261,7 @@ export function buildFlagReverseQuestion(
   goldReward: number,
 ): MillionaireQuestion {
   const distractors = getSmartDistractors(country, all, difficulty, 3);
-  const optionCountries = [...distractors, country].sort(() => Math.random() - 0.5);
+  const optionCountries = shuffledCopy([...distractors, country]);
   const correctIndex = optionCountries.findIndex((o) => o.cca2 === country.cca2);
 
   return {
@@ -287,7 +288,7 @@ export function buildShapeReverseQuestion(
   const distractors = getSmartDistractors(country, validDistractors, difficulty, 3);
   if (distractors.length < 3) return null;
 
-  const optionCountries = [...distractors, country].sort(() => Math.random() - 0.5);
+  const optionCountries = shuffledCopy([...distractors, country]);
   const correctIndex = optionCountries.findIndex((o) => o.cca2 === country.cca2);
 
   return {
@@ -318,7 +319,7 @@ function buildAnyReverseQuestion(
     builders.push(() => buildShapeReverseQuestion(country, all, difficulty, goldReward));
   }
 
-  const shuffled = [...builders].sort(() => Math.random() - 0.5);
+  const shuffled = shuffledCopy(builders);
   for (const build of shuffled) {
     const q = build();
     if (q) return q;
@@ -335,7 +336,7 @@ export function buildShapeQuestion(
 ): MillionaireQuestion {
   const validDistractors = all.filter(isShapeQuizEligibleCountry);
   const distractors = getSmartDistractors(country, validDistractors, difficulty, nDistractors);
-  const optionCountries = [...distractors, country].sort(() => Math.random() - 0.5);
+  const optionCountries = shuffledCopy([...distractors, country]);
   const correctIndex = optionCountries.findIndex((o) => o.cca2 === country.cca2);
 
   return {
@@ -392,7 +393,7 @@ export function buildSingleMillionaireQuestion(
   all = all.filter((c) => isQuizEligibleCca2(c.cca2));
   const plan = SLOT_PLANS[index];
   const goldReward = MILLIONAIRE_GOLD_LADDER[index];
-  const typeChoices = [...plan.types].sort(() => Math.random() - 0.5);
+  const typeChoices = shuffledCopy([...plan.types]);
 
   let question: MillionaireQuestion | null = null;
 
@@ -495,7 +496,7 @@ function getCandidatesFromBuckets(
       }
     }
     if (candidates.length >= count) {
-      return [...candidates].sort(() => Math.random() - 0.5).slice(0, count);
+      return shuffledCopy(candidates).slice(0, count);
     }
   }
   return [];
@@ -530,7 +531,7 @@ export function buildNightmareQuestions(all: Country[]): MillionaireQuestion[] {
   const goldReward = 100000;
 
   for (let i = 0; i < 10; i++) {
-    const typeChoices = [...types].sort(() => Math.random() - 0.5);
+    const typeChoices = shuffledCopy(types);
     let question: MillionaireQuestion | null = null;
     const diff = 8 + Math.floor(Math.random() * 3); // 8, 9, or 10
 

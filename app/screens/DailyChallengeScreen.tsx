@@ -90,6 +90,23 @@ export default function DailyChallengeScreen({ navigation }: Props) {
   const [hint, setHint] = useState('');
   const [busy, setBusy] = useState(false);
   const [timedOut, setTimedOut] = useState(false);
+  const shareCard = useRef<View>(null);
+  const sharing = useRef(false);
+  async function shareResult() {
+    if (!status || sharing.current) return;
+    sharing.current = true;
+    try {
+      let uri: string | undefined;
+      try {
+        const Sharing = require('expo-sharing');
+        if (shareCard.current && await Sharing.isAvailableAsync()) {
+          uri = await require('react-native-view-shot').captureRef(shareCard, {format:'png',width:1080,height:1350});
+        }
+      } catch { /* Text fallback for clients without the native modules. */ }
+      if (uri) await require('expo-sharing').shareAsync(uri, {mimeType:'image/png',dialogTitle:t('dailyChallenge.share')});
+      else await Share.share({message:shareText(status)});
+    } finally { sharing.current = false; }
+  }
   const sent = useRef(false);
   const [hintInfo, setHintInfo] = useState<DcHint | null>(null);
   const [box, setBox] = useState({ w: 300, h: 300 });
@@ -272,6 +289,22 @@ export default function DailyChallengeScreen({ navigation }: Props) {
   if (phase === 'summary' && status) {
     return (
       <SafeAreaView style={styles.safe}>{header}
+        <View ref={shareCard} collapsable={false} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+          style={{position:'absolute',left:-2000,width:360,height:450,backgroundColor:'#0A0A20',padding:16}}>
+          <View style={{flex:1,alignItems:'center',justifyContent:'space-evenly',borderRadius:24,borderWidth:2,borderColor:'#FFD700',backgroundColor:'#191934',padding:16}}>
+            <Text style={{color:'#FFD700',fontSize:17,fontWeight:'900',letterSpacing:2}}>GEOCONQUEST</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit style={{color:'white',fontSize:24,fontWeight:'800'}}>{t('dailyChallenge.title')}</Text>
+            <Text style={{color:'#B7B6DF',fontSize:15}}>{status.day}</Text>
+            <Text style={{color:'#FFD700',fontSize:78,fontWeight:'900'}}>{status.correct}/3</Text>
+            {status.questions.map(q => (
+              <View key={q.q} style={{flexDirection:'row',alignItems:'center',gap:12,width:'100%',padding:9,backgroundColor:'#0D1027',borderRadius:12}}>
+                <Image source={KIND_IMAGE[q.kind]} style={{width:30,height:30}} resizeMode="contain" />
+                <Text numberOfLines={1} adjustsFontSizeToFit style={{flex:1,color:'white',fontSize:16,fontWeight:'700'}}>{t(`dailyChallenge.${q.kind}`)}</Text>
+                <ResultIcon q={q} />
+              </View>
+            ))}
+          </View>
+        </View>
         <ScrollView contentContainerStyle={styles.body}>
           <Text style={styles.bigTitle}>{t('dailyChallenge.summaryTitle')}</Text>
           <Text style={styles.bigScore}>{status.correct}/3</Text>
@@ -293,7 +326,7 @@ export default function DailyChallengeScreen({ navigation }: Props) {
           {status.weekly_limit
             ? <Text style={styles.small}>{t('dailyChallenge.nextFree', { time: formatCountdown(status.next_free_in ?? 0) })}</Text>
             : <Text style={styles.small}>{t('dailyChallenge.resetsIn', { time: formatCountdown(status.resets_in) })}</Text>}
-          <TouchableOpacity style={styles.primary} onPress={() => void Share.share({ message: shareText(status) }).catch(() => {})}>
+          <TouchableOpacity style={styles.primary} onPress={() => void shareResult().catch(() => {})}>
             <Text style={styles.primaryText}>{t('dailyChallenge.share')}</Text>
           </TouchableOpacity>
           {status.weekly_limit && <TouchableOpacity onPress={goPremium}><Text style={[styles.small, { color: '#a78bfa', fontWeight: '700' }]}>{t('dailyChallenge.goConqueror')}</Text></TouchableOpacity>}

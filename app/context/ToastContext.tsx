@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useRef, useEffect, ReactNode } from 'react';
-import { Animated, Easing, StyleSheet, Text, View, Platform, SafeAreaView } from 'react-native';
+import { Pressable, Animated, Easing, StyleSheet, Text, View, Platform, SafeAreaView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -9,6 +9,7 @@ interface ToastOptions {
   body?: ReactNode; // rich content (bullets, icons) shown instead of message
   icon?: ReactNode;
   duration?: number;
+  onPress?: () => void;
 }
 
 interface ToastContextValue {
@@ -23,7 +24,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const opacity = useRef(new Animated.Value(0)).current;
   const insets = useSafeAreaInsets();
 
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
   const showToast = (options: ToastOptions) => {
+    clearTimeout(timer.current);
     setToast(options);
     translateY.setValue(-150);
     opacity.setValue(0);
@@ -44,7 +48,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     ]).start();
 
     // Hide after duration
-    setTimeout(() => {
+    timer.current = setTimeout(() => {
       Animated.parallel([
         Animated.timing(translateY, {
           toValue: -150,
@@ -58,7 +62,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           useNativeDriver: true,
         })
       ]).start(() => {
-        setToast(null);
+        setToast(current => current === options ? null : current);
       });
     }, options.duration || 3000);
   };
@@ -67,7 +71,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastContext.Provider value={{ showToast }}>
       {children}
       {toast && (
-        <View style={[styles.toastWrapper, { paddingTop: insets.top + (Platform.OS === 'android' ? 10 : 0) }]} pointerEvents="none">
+        <View style={[styles.toastWrapper, { paddingTop: insets.top + (Platform.OS === 'android' ? 10 : 0) }]} pointerEvents={toast.onPress ? 'box-none' : 'none'}>
+          <Pressable disabled={!toast.onPress} onPress={() => { setToast(null); toast.onPress?.(); }}>
           <Animated.View style={[styles.toastContainer, { transform: [{ translateY }], opacity }]}>
             <View style={styles.iconContainer}>
               {toast.icon ? toast.icon : <Ionicons name="information-circle" size={24} color="#FFD700" />}
@@ -77,6 +82,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               {toast.body ?? (!!toast.message && <Text style={styles.message}>{toast.message}</Text>)}
             </View>
           </Animated.View>
+          </Pressable>
         </View>
       )}
     </ToastContext.Provider>

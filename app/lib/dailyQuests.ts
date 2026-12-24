@@ -6,7 +6,7 @@ import type { ChestReward } from './dailyChest';
 export type QuestTier = 'easy' | 'medium' | 'hard';
 
 export interface DailyQuest {
-  slot: 1 | 2 | 3 | 4;   // 4 = Conqueror quest (Hard, Conquerors only; reward: a chest one tier up)
+  slot: 1 | 2 | 3 | 4;   // 4 = Conqueror quest (Hard, Conquerors only; reward: a chest same tier)
   tier: QuestTier;
   code: string;
   metric: string;
@@ -21,6 +21,7 @@ export interface DailyQuest {
   reward_gold: number;   // snapshot taken when the quest was created (level band applied); Conqueror doubling is added on claim
   reward_xp: number;
   reward_maps: number;
+  reward_potion?: boolean;
   bonus_gold?: number;     // extra reward of "special" quests (Passport, Gem Hunt, level checkpoints...); Conqueror doubles gold / XP
   bonus_xp?: number;
   bonus_tickets?: number;
@@ -40,10 +41,10 @@ export async function fetchDailyQuests(): Promise<DailyQuestsState> {
   return data as DailyQuestsState;
 }
 
-export async function claimDailyQuest(slot: number): Promise<{ gold: number; xp: number; maps: number; tickets?: number }> {
+export async function claimDailyQuest(slot: number): Promise<{ gold: number; xp: number; maps: number; potion?: "gold_potion" | "xp_potion"; tickets?: number }> {
   const { data, error } = await supabase.rpc('claim_daily_quest', { p_slot: slot });
   if (error || !data) throw new Error(error?.message ?? 'Could not claim');
-  return data as { gold: number; xp: number; maps: number; tickets?: number };
+  return data as { gold: number; xp: number; maps: number; potion?: "gold_potion" | "xp_potion"; tickets?: number };
 }
 
 /** Opens the Conqueror quest's chest (one tier above the Daily Chest countdown). */
@@ -74,8 +75,6 @@ export function questTitle(q: DailyQuest): string {
   const n = q.metric === 'fast_quiz' ? 1 : q.metric === 'mode_best' && q.mode === 'gauntlet' ? Math.floor(q.target / 10) + 1 : q.target;
   const isDiff = q.metric === 'diff_score' || q.metric === 'mode_pct' || q.metric === 'perfect_mode';
   const arg = !q.arg ? '' : q.metric === 'long_pct' ? q.arg : t(isDiff ? `dailyQuests.diff.${q.arg}` : `dailyQuests.region.${q.arg}`);
-  // Conqueror mission (slot 4): the difficulty stays a rule on the server but isn't written in the title
-  if (q.slot === 4 && isDiff && q.arg) return t(`dailyQuests.metric.${q.metric === 'diff_score' ? 'diff_score_any' : q.metric}`, { count: n, n, pct: q.pct ?? 0, mode, acc: q.min_pct ?? 0, q: q.min_q ?? 0 });
   const key = (q.metric === 'mode_pct' || q.metric === 'perfect_mode') && q.arg ? `${q.metric}_diff`
     : q.metric === 'perfect_mode' && (q.mode === 'millionaire' || q.mode === 'nightmare') ? `perfect_mode_${q.mode}`
     : q.metric === 'mode_best' && (q.mode === 'millionaire' || q.mode === 'gauntlet') ? `mode_best_${q.mode}` : q.metric;

@@ -15,7 +15,7 @@ import { t } from '../lib/i18n';
 import { useAuth } from '../context/AuthContext';
 import { useAlert } from '../context/AlertContext';
 import { TERMS_URL, PRIVACY_URL } from '../lib/storeLinks';
-import { ENTITLEMENT_ID, Purchases, restorePurchases } from '../lib/revenueCat';
+import { conquerorEntitlement, Purchases, restorePurchases } from '../lib/revenueCat';
 
 const { width: SCREEN_W } = Dimensions.get('window');
 
@@ -119,7 +119,7 @@ export default function PremiumScreen({ navigation }: { navigation?: any }) {
     setPurchasing(true);
     try {
       const { customerInfo } = await Purchases.purchasePackage(pkg);
-      const entitlement = customerInfo?.entitlements?.active?.[ENTITLEMENT_ID];
+      const entitlement = conquerorEntitlement(customerInfo);
       if (!entitlement) {
         showAlert({ title: t('premium.purchaseIssue'), message: t('premium.purchaseIssueBody') });
         setPurchasing(false);
@@ -172,9 +172,8 @@ export default function PremiumScreen({ navigation }: { navigation?: any }) {
     setPurchasing(true);
     try {
       const customerInfo = await restorePurchases();
-      const isActive = !!customerInfo?.entitlements?.active?.[ENTITLEMENT_ID];
-      if (isActive) {
-        const entitlement = customerInfo.entitlements.active[ENTITLEMENT_ID];
+      const entitlement = conquerorEntitlement(customerInfo);
+      if (entitlement) {
         const restoredPlan = planFromProductId(entitlement.productIdentifier ?? '');
         await purchaseConqueror(restoredPlan);
         showAlert({

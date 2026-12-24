@@ -1,4 +1,6 @@
-import { useExperiencePreview } from '../lib/experiencePreview';
+import { saveDifficulty } from '../lib/quizDifficulty';
+import type { DailyQuest } from '../lib/dailyQuests';
+import { challengeVisible, useExperiencePreview } from '../lib/experiencePreview';
 import { freeMaps, track } from '../lib/retention';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, Modal, StyleSheet, Text, TouchableOpacity, View, ScrollView } from 'react-native';
@@ -382,6 +384,50 @@ export default function QuizMenuScreen({ navigation, route }: Props) {
     });
   }
 
+  // Mission links and quiz cards share the same lock and currency checks.
+  async function launchQuiz(screen: (typeof QUIZZES)[number]['screen'] | 'Gauntlet' | 'PigmentHunt' | 'NightmareQuiz', mission?: DailyQuest) {
+    if (navigatingRef.current) return;
+    const locked = !!locks[screen]?.locked || (screen === 'RemixQuiz' && !isConqueror);
+    if (screen === 'NightmareQuiz' && !(DEV_MODE ? !previewQuizLocks : unlockedItems.has('upgrade_nightmare'))) {
+      navigation.navigate('DarkScroll');
+      return;
+    }
+    const ticketCost = screen === 'MillionaireQuiz' ? 1 : screen === 'PigmentHunt' && cfg('wonders.test_mode', 0) !== 1 ? cfg('wonders.hunt_tickets', 30) : 0;
+    if (!locked && tickets < ticketCost) {
+      showAlert({variant:'ticket', title:t('maps.noTickets'), message:t('quizMenu.noTicketsBody'), buttons:storeButtons('tickets')});
+      return;
+    }
+    navigatingRef.current = true;
+    try {
+      if (!locked && !skipMapCheck && screen !== 'MillionaireQuiz' && screen !== 'PigmentHunt' && (maps <= 0 || !(await deductMap()))) {
+        navigatingRef.current = false;
+        setShowMapsModal(true);
+        return;
+      }
+      const diff = mission?.metric === 'perfect_easy_flag' ? 'easy' : mission?.arg;
+      const mode = SCREEN_TO_QUIZ_TYPE[screen];
+      if (!locked && ['flag','shape','capitals','borders'].includes(mode) && (diff === 'easy' || diff === 'medium' || diff === 'hard')) {
+        await saveDifficulty(mode, diff);
+      }
+      navigation.navigate(screen);
+    } catch (error) {
+      navigatingRef.current = false;
+      throw error;
+    }
+  }
+
+  function playMission(q: DailyQuest) {
+    if (q.metric.startsWith('dc_')) {
+      if (challengeVisible(playerLevel, isConqueror, cfg('dc.unlock_level'))) navigation.getParent()?.navigate('DailyChallenge');
+      return;
+    }
+    if (q.metric.startsWith('hunt_')) return launchQuiz('PigmentHunt', q);
+    if (q.mode === 'gauntlet') return launchQuiz('Gauntlet', q);
+    if (q.mode === 'nightmare') return launchQuiz('NightmareQuiz', q);
+    const quiz = QUIZZES.find(({screen}) => (screen === 'MillionaireQuiz' ? 'millionaire' : SCREEN_TO_QUIZ_TYPE[screen]) === q.mode);
+    return launchQuiz(quiz?.screen ?? 'FlagQuiz', q);
+  }
+
   return (
     <View style={styles.screen}>
       {/* Inline header matching Shop */}
@@ -462,7 +508,7 @@ export default function QuizMenuScreen({ navigation, route }: Props) {
         <FragmentFoundModal frag={foundFrag?.frag ?? null} count={foundFrag?.count} already={foundFrag?.already} onClose={() => setFoundFrag(null)} />
         <DailyRewardModal inventoryRequest={inventoryRequest} openRequest={chestRequest} conquerorRequest={conquerorChestRequest} conquerorReady={conquerorReady} onClaimed={() => setQuestsRefresh(n => n + 1)} />
         <View onLayout={e => setMissionsY(e.nativeEvent.layout.y)}>
-        <DailyQuestsCard refreshKey={questsRefresh} onOpenChest={() => setChestRequest(n => n + 1)} onOpenConquerorChest={(ready) => { setConquerorReady(ready); setConquerorChestRequest(n => n + 1); }} open={questsOpen} onToggle={() => setQuestsOpen(o => !o)} onUpgrade={() => navigation.getParent()?.navigate('Premium')} />
+        <DailyQuestsCard onPlay={playMission} refreshKey={questsRefresh} onOpenChest={() => setChestRequest(n => n + 1)} onOpenConquerorChest={(ready) => { setConquerorReady(ready); setConquerorChestRequest(n => n + 1); }} open={questsOpen} onToggle={() => setQuestsOpen(o => !o)} onUpgrade={() => navigation.getParent()?.navigate('Premium')} />
         </View>
         {(() => {
         const renderQuiz = (quiz: (typeof QUIZZES)[number], index: number) => {
@@ -498,33 +544,7 @@ export default function QuizMenuScreen({ navigation, route }: Props) {
               style={isMillionaire ? { borderColor: '#FFD700', borderWidth: 1 } : undefined}
               shouldBlink={shouldBlink}
               eventMult={doubleFor(events, SCREEN_TO_QUIZ_TYPE[quiz.screen] ?? '')?.multiplier}
-              onPress={async () => {
-                if (isLocked) {
-                  if (navigatingRef.current) return; navigatingRef.current = true;
-                  navigation.navigate(quiz.screen); // start screen shows the lock; no map spent
-                } else if (isMillionaire && tickets < 1) {
-                  showAlert({
-                    variant: 'ticket',
-                    title: t('maps.noTickets'),
-                    message: t('quizMenu.noTicketsBody'),
-                    buttons: storeButtons('tickets'),
-                  });
-                } else if (isMillionaire) {
-                  if (navigatingRef.current) return;
-                  navigatingRef.current = true;
-                  navigation.navigate(quiz.screen);
-                } else if (!skipMapCheck && maps <= 0) {
-                  setShowMapsModal(true);
-                } else {
-                  if (navigatingRef.current) return;
-                  navigatingRef.current = true;
-                  if (!skipMapCheck) {
-                    const ok = await deductMap();
-                    if (!ok) { navigatingRef.current = false; setShowMapsModal(true); return; }
-                  }
-                  navigation.navigate(quiz.screen);
-                }
-              }}
+              onPress={() => launchQuiz(quiz.screen)}
             />
             </React.Fragment>
           );
@@ -550,7 +570,6 @@ export default function QuizMenuScreen({ navigation, route }: Props) {
         {!beginner && <>
         <Text style={styles.quizCategoryTitle}>{t('quizMenu.legendaryQuizzes')}</Text>
         {(() => {
-          const gauntletLocked = !!locks.Gauntlet?.locked;
           return (
             <QuizCard
               title={t('quiz.gauntlet')}
@@ -558,20 +577,7 @@ export default function QuizMenuScreen({ navigation, route }: Props) {
               costBadgeStyle={lockBadgeStyle('Gauntlet')}
               costBadge={lockBadge('Gauntlet')}
               style={{ borderColor: '#ff6b35', borderWidth: 1.5 }}
-              onPress={async () => {
-                if (gauntletLocked) { if (navigatingRef.current) return; navigatingRef.current = true; navigation.navigate('Gauntlet' as any); return; }
-                if (!skipMapCheck && maps <= 0) {
-                  setShowMapsModal(true);
-                  return;
-                }
-                if (navigatingRef.current) return;
-                navigatingRef.current = true;
-                if (!skipMapCheck) {
-                  const ok = await deductMap();
-                  if (!ok) { navigatingRef.current = false; setShowMapsModal(true); return; }
-                }
-                navigation.navigate('Gauntlet' as any);
-              }}
+              onPress={() => launchQuiz('Gauntlet')}
             />
           );
         })()}
@@ -590,17 +596,7 @@ export default function QuizMenuScreen({ navigation, route }: Props) {
               }
               costBadgeStyle={lockBadgeStyle('PigmentHunt')}
               style={{ borderColor: '#e0457b', borderWidth: 1.5 }}
-              onPress={() => {
-                if (locked) {
-                  navigation.navigate('PigmentHunt' as any);
-                } else if (cfg('wonders.test_mode', 0) !== 1 && tickets < huntCost) {
-                  showAlert({ variant: 'ticket', title: t('maps.noTickets'), message: t('quizMenu.noTicketsBody'), buttons: storeButtons('tickets') });
-                } else {
-                  if (navigatingRef.current) return;
-                  navigatingRef.current = true;
-                  navigation.navigate('PigmentHunt' as any);
-                }
-              }}
+              onPress={() => launchQuiz('PigmentHunt')}
             />
           );
         })()}
@@ -613,23 +609,7 @@ export default function QuizMenuScreen({ navigation, route }: Props) {
             <QuizCard
               title={isUnlocked ? t('quiz.nightmare') : "???"}
               iconNode={<Image source={isUnlocked ? require('../../assets/avatars/beast_mark.png') : require('../../assets/avatars/dark_scroll.png')} style={{ width: 42, height: 42 }} resizeMode="contain" />}
-              onPress={async () => {
-                if (isUnlocked) {
-                  if (!skipMapCheck && maps <= 0) {
-                    setShowMapsModal(true);
-                    return;
-                  }
-                  if (navigatingRef.current) return;
-                  navigatingRef.current = true;
-                  if (!skipMapCheck) {
-                    const ok = await deductMap();
-                    if (!ok) { navigatingRef.current = false; setShowMapsModal(true); return; }
-                  }
-                  navigation.navigate('NightmareQuiz' as any);
-                } else {
-                  navigation.navigate('DarkScroll' as any);
-                }
-              }}
+              onPress={() => launchQuiz('NightmareQuiz')}
               onPressIn={isUnlocked ? undefined : startBuzz}
               onPressOut={isUnlocked ? undefined : stopBuzz}
               onLongPress={isUnlocked ? undefined : findHiddenFragment}

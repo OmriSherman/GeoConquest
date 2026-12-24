@@ -1,3 +1,4 @@
+import { shuffledCopy } from '../lib/shuffle';
 import React, { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, useWindowDimensions, Animated, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
@@ -20,7 +21,7 @@ const easy = ['JP', 'IT', 'FR', 'BR', 'AU', 'US', 'IN', 'GB', 'EG', 'CN', 'CA', 
 type Kind = 'flag' | 'shape' | 'capital';
 type Q = QuizQuestion & { kind?: Kind };
 const intro: [string, Kind][] = [['JP', 'flag'], ['IT', 'shape'], ['FR', 'capital'], ['BR', 'flag'], ['AU', 'shape']];
-const mix = <T,>(a: T[]) => [...a].sort(() => Math.random() - 0.5);
+const mix = <T,>(a: T[]) => shuffledCopy(a);
 
 function introQuestions(countries: Country[]): Q[] {
   const pool = easy.map((code) => countries.find((c) => c.cca2 === code)!).filter(Boolean);

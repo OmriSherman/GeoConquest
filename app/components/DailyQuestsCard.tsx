@@ -8,6 +8,7 @@ import { useToast } from '../context/ToastContext';
 import { supabase } from '../lib/supabase';
 import { CHEST_TIERS, ChestState } from '../lib/dailyChest';
 import { DailyQuest, DailyQuestsState, claimDailyQuest, fetchDailyQuests, formatCountdown, questTitle } from '../lib/dailyQuests';
+import { cfg } from '../lib/gameConfig';
 import { playPurchasedItem } from '../lib/audio';
 import { t, useLocale } from '../lib/i18n';
 import GoldCoinIcon from './GoldCoinIcon';
@@ -20,8 +21,8 @@ const CONQ_COLOR = '#C9A2FF'; // Conqueror quest (slot 4)
 const CONQ_ICON = require('../../assets/avatars/conqueror.png');
 const CALENDAR_ICON = require('../../assets/avatars/calendar.png');
 const MAP_ICON = require('../../assets/avatars/ancient_map.png');
-// reward button icon: recolored copies of gold_bag.png in the Easy / Hard tier colors
-const REWARD_BAG = { easy: require('../../assets/avatars/gold_bag_easy.png'), medium: require('../../assets/avatars/gold_bag_medium.png') } as const;
+const EASY_BAG = require('../../assets/avatars/gold_bag_easy.png');
+const HARD_BAG = require('../../assets/avatars/gold_bag_hard.png');
 
 // Chest button at the end of the Medium / Conqueror mission (same button as the other missions' rewards).
 // When it can be opened it glows, pulses and wobbles to say "ready".
@@ -53,7 +54,7 @@ function QuestChest({ source, color, ready, dim, onPress }: { source: any; color
   );
 }
 
-export default function DailyQuestsCard({ preview, refreshKey = 0, onOpenChest, onOpenConquerorChest, open = true, onToggle, onUpgrade }: { preview?: DailyQuestsState; refreshKey?: number; onOpenChest: () => void; onOpenConquerorChest: (ready: boolean) => void; open?: boolean; onToggle?: () => void; onUpgrade?: () => void }) {
+export default function DailyQuestsCard({ preview, refreshKey = 0, onOpenChest, onOpenConquerorChest, open = true, onToggle, onUpgrade, onPlay }: { preview?: DailyQuestsState; refreshKey?: number; onOpenChest: () => void; onOpenConquerorChest: (ready: boolean) => void; open?: boolean; onToggle?: () => void; onUpgrade?: () => void; onPlay?: (quest: DailyQuest) => void }) {
   useLocale();
   const { profile, refreshProfile, syncMaps } = useAuth();
   const { showAlert } = useAlert();
@@ -77,9 +78,12 @@ export default function DailyQuestsCard({ preview, refreshKey = 0, onOpenChest, 
       setState(q); setFailed(false); setErrMsg('');
       if (c.data) setChest(c.data as ChestState);
     } catch (e) { setFailed(true); setErrMsg(e instanceof Error ? e.message : String(e)); }
-  }, [profile?.id, preview]);
+  }, [profile?.id, profile?.is_conquerer, preview]);
 
   useFocusEffect(useCallback(() => { void load(); }, [load, refreshKey]));
+
+  // Easy / Hard: the reward button opens a small pop-up in the mission's tier color showing what it pays
+  const [rewardFor, setRewardFor] = useState<DailyQuest | null>(null);
 
   if (!profile) return null;
   // A quest disappears once it is finished and collected: Easy/Hard when claimed, Medium once its chest is opened.
@@ -88,7 +92,7 @@ export default function DailyQuestsCard({ preview, refreshKey = 0, onOpenChest, 
   const visible = state ? state.quests.filter((q) => !isGone(q)) : [];
   const conqLocked = (q: DailyQuest) => q.slot === 4 && !profile.is_conquerer;
   const allDone = !!state && state.quests.length > 0 && visible.length === 0;
-  const mult = profile.is_conquerer ? 2 : 1; // display only; the server applies the real multiplier
+  const mult = profile.is_conquerer ? cfg('conqueror.multiplier', 2) : 1; // display only; the server applies the real multiplier
   const chestTier = CHEST_TIERS[Math.max(0, Math.min(5, (chest?.tier ?? 1) - 1))];
   const conqTier = chestTier; // the Conqueror mission gives a chest of the same tier as the Daily Chest
 
@@ -109,6 +113,7 @@ export default function DailyQuestsCard({ preview, refreshKey = 0, onOpenChest, 
           <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4, gap: 6 }}>
             {r.gold > 0 && <><GoldCoinIcon size={16} /><Text style={styles.toastAmt}>{r.gold.toLocaleString()}</Text></>}
             {r.xp > 0 && <><XpIcon size={14} /><Text style={styles.toastAmt}>{r.xp}</Text></>}
+            {r.potion && <Image source={r.potion === 'gold_potion' ? require('../../assets/avatars/gold_potion.png') : require('../../assets/avatars/xp_potion.png')} style={styles.mapIcon} resizeMode="contain" />}
             {r.maps > 0 && <><Image source={MAP_ICON} style={styles.mapIcon} resizeMode="contain" /><Text style={styles.toastAmt}>{r.maps}</Text></>}
             {(r.tickets ?? 0) > 0 && <><Image source={TICKET_ICON} style={styles.mapIcon} resizeMode="contain" /><Text style={styles.toastAmt}>{r.tickets}</Text></>}
           </View>
@@ -120,9 +125,6 @@ export default function DailyQuestsCard({ preview, refreshKey = 0, onOpenChest, 
       showAlert({ title: t('dailyQuests.title'), message: e instanceof Error ? e.message : t('dailyQuests.loadError') });
     } finally { busy.current = false; }
   };
-
-  // Easy / Hard: the reward button opens a small pop-up in the mission's tier color showing what it pays
-  const [rewardFor, setRewardFor] = useState<DailyQuest | null>(null);
 
   // What sits at the end of the progress bar: one round reward button per mission (a gift, or the chest for Medium / Conqueror),
   // or Claim once an Easy / Hard mission is done.
@@ -141,7 +143,7 @@ export default function DailyQuestsCard({ preview, refreshKey = 0, onOpenChest, 
     if (done) return <TouchableOpacity style={[styles.rbtn, styles.claimBtn, { borderColor: color, backgroundColor: color }]} onPress={() => void claim(q)}><Text style={styles.btnText}>{t('dailyQuests.claim')}</Text></TouchableOpacity>;
     return (
       <TouchableOpacity activeOpacity={0.8} style={[styles.rbtn, { borderColor: color }]} onPress={() => setRewardFor(q)}>
-        <Image source={q.tier === 'easy' ? REWARD_BAG.easy : REWARD_BAG.medium} style={styles.bag} resizeMode="contain" />
+        <Image source={q.tier === 'easy' ? EASY_BAG : HARD_BAG} style={styles.bag} resizeMode="contain" />
       </TouchableOpacity>
     );
   };
@@ -162,7 +164,7 @@ export default function DailyQuestsCard({ preview, refreshKey = 0, onOpenChest, 
         const color = q.slot === 4 ? CONQ_COLOR : TIER_COLOR[q.tier];
         const title = questTitle(q);
         return (
-          <TouchableOpacity key={q.slot} activeOpacity={0.85} disabled={!conqLocked(q)} onPress={onUpgrade}
+          <TouchableOpacity key={q.slot} activeOpacity={0.85} disabled={!conqLocked(q) && (!onPlay || q.progress >= q.target)} onPress={conqLocked(q) ? onUpgrade : () => onPlay?.(q)}
             style={[styles.block, i > 0 && styles.divider, q.slot === 4 && styles.conqBlock, conqLocked(q) && styles.conqLockedBlock]}>
             <View style={[styles.head, conqLocked(q) && styles.dimmed]}>
               <Image source={q.slot === 4 ? CONQ_ICON : questIcon(q)} style={styles.questIcon} resizeMode="contain" />
@@ -195,6 +197,11 @@ export default function DailyQuestsCard({ preview, refreshKey = 0, onOpenChest, 
                 <Text style={styles.popupTitle}>{t('dailyQuests.rewardToast')}</Text>
                 <View style={[styles.popupRewards, { borderColor: c }]}>
                   <QuestBonusRow gold={(q.reward_gold + (q.bonus_gold ?? 0)) * mult} xp={(q.reward_xp + (q.bonus_xp ?? 0)) * mult} tickets={q.bonus_tickets ?? 0} size={20} />
+                  {q.reward_potion && <>
+                    <Image source={require('../../assets/avatars/gold_potion.png')} style={styles.mapIcon} resizeMode="contain" />
+                    <Text style={styles.popupAmt}>/</Text>
+                    <Image source={require('../../assets/avatars/xp_potion.png')} style={styles.mapIcon} resizeMode="contain" />
+                  </>}
                   {q.reward_maps > 0 && <><Image source={MAP_ICON} style={{ width: 26, height: 26 }} resizeMode="contain" /><Text style={styles.popupAmt}>{q.reward_maps}</Text></>}
                 </View>
                 <TouchableOpacity style={[styles.popupBtn, { backgroundColor: c }]} onPress={() => setRewardFor(null)}><Text style={styles.btnText}>{t('dailyQuests.close')}</Text></TouchableOpacity>

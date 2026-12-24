@@ -1,3 +1,4 @@
+import { shuffledCopy } from './shuffle';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Country } from '../types';
 import { cfg } from './gameConfig';
@@ -19,7 +20,7 @@ export const DIFFICULTY_MULTIPLIER: Record<QuizDifficulty, number> = {
 // getSmartDistractors levels: 1-3 random, 4-6 same region, 7-10 same region + similar size
 const DISTRACTOR_LEVEL: Record<QuizDifficulty, number> = { easy: 1, medium: 5, hard: 8 };
 
-const shuffle = <T,>(a: T[]) => [...a].sort(() => Math.random() - 0.5);
+const shuffle = <T,>(a: T[]) => shuffledCopy(a);
 
 /** Which countries get asked: Easy score 1-4, Medium 1-7, Hard mostly 6-10 (80%). Tops up from the rest if a pool is short. */
 export function pickByDifficulty(pool: Country[], d: QuizDifficulty, count: number): Country[] {
@@ -65,5 +66,5 @@ export async function loadDifficulty(quiz: string): Promise<QuizDifficulty> {
 }
 
 export function saveDifficulty(quiz: string, d: QuizDifficulty) {
-  AsyncStorage.setItem(key(quiz), d).catch(() => {});
+  return AsyncStorage.setItem(key(quiz), d).catch(() => {});
 }

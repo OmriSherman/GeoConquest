@@ -39,11 +39,16 @@ export async function logoutUser(): Promise<void> {
   } catch {}
 }
 
+export function conquerorEntitlement(info?: CustomerInfo | null) {
+  const entitlement = info?.entitlements.active[ENTITLEMENT_ID];
+  return entitlement && !/^mythic_chest(?:_|:|$)/i.test(entitlement.productIdentifier) ? entitlement : undefined;
+}
+
 export async function hasActiveEntitlement(): Promise<boolean> {
   if (!initialized) return false;
   try {
     const info = await Purchases.getCustomerInfo();
-    return !!info.entitlements.active[ENTITLEMENT_ID];
+    return !!conquerorEntitlement(info);
   } catch {
     return false;
   }

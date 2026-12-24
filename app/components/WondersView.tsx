@@ -81,7 +81,7 @@ export function WonderCarousel({ map }: { map: React.ReactNode }) {
   const at = stops.indexOf(cur);
   const go = (delta: number) => setSelected(stops[Math.max(0, Math.min(n - 1, at + delta))]);
   const swipe = PanResponder.create({
-    onMoveShouldSetPanResponder: (_, g) => g.numberActiveTouches === 1 && Math.abs(g.dx) > 18 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
+    onMoveShouldSetPanResponderCapture: (_, g) => g.numberActiveTouches === 1 && Math.abs(g.dx) > 18 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
     onPanResponderRelease: (_, g) => {
       if (Math.abs(g.dx) > 45) go((g.dx < 0 ? 1 : -1) * (I18nManager.isRTL ? -1 : 1));
     },

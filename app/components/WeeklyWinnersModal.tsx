@@ -6,7 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { t } from '../lib/i18n';
 import { playMillionairePrize, playQuestComplete } from '../lib/audio';
 import {
-  WeeklyChallenge, WeeklyResults, claimWeeklyPrize, fetchWeekly, fetchWeeklyResults, markWeeklySeen, setAnnouncement, weeklySeen, weeklyTitle,
+  WeeklyChallenge, WeeklyResults, collectWeeklyReward, fetchWeekly, fetchWeeklyResults, markWeeklySeen, setAnnouncement, weeklySeen, weeklyTitle,
 } from '../lib/weeklyChallenge';
 import WeeklyPodium, { WeeklyRunnersUp } from './WeeklyPodium';
 import TopFallConfetti from './TopFallConfetti';
@@ -72,7 +72,7 @@ export default function WeeklyWinnersModal({ visible, results, onClose, onPlay, 
   const { refreshProfile, profile } = useAuth();
   const me = results.me;
   const won = !!me && me.rank <= 3;
-  const [phase, setPhase] = useState<'win' | 'podium'>(me && !me.claimed ? 'win' : 'podium');   // page 1: your result + Claim; page 2: the podium
+  const [phase, setPhase] = useState<'win' | 'podium'>(me && !me.claimed ? 'win' : 'podium');   // page 1: your result + automatic payout; page 2: the podium
   const [reveal, setReveal] = useState(0);
   const [canSkip, setCanSkip] = useState(false);
   const [claimed, setClaimed] = useState(!!me?.claimed);
@@ -105,16 +105,23 @@ export default function WeeklyWinnersModal({ visible, results, onClose, onPlay, 
     setCanSkip(false);
   }
 
+  const attemptedWeek = useRef<string | null>(null);
+  useEffect(() => {
+    if (!visible || phase !== 'win' || !me || attemptedWeek.current === results.week_start) return;
+    attemptedWeek.current = results.week_start;
+    void claim();
+  }, [visible, phase, me, results.week_start]);
+
   async function claim() {
     if (!me || claiming || claimed) return;
     setClaiming(true);
     setClaimError('');
     try {
-      if (!preview) await claimWeeklyPrize(results.week_start);   // preview = developer mock data: nothing to claim
+      if (!preview) await collectWeeklyReward(results.week_start);   // preview = developer mock data: nothing to claim
       setClaimed(true);
       setConfetti((n) => n + 1);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-      void refreshProfile();
+      if (!preview) void refreshProfile();
       setTimeout(() => setPhase('podium'), 1100);
     } catch (e: any) { setClaimError(e?.message ?? 'Could not claim'); } finally { setClaiming(false); }
   }
@@ -151,9 +158,9 @@ export default function WeeklyWinnersModal({ visible, results, onClose, onPlay, 
             {rewardLine}
             {profile?.is_conquerer && results.conq_mult > 1 && me.prize_gold > 0 && <Text style={styles.note}>{t('weekly.conqueror', { n: results.conq_mult })}</Text>}
             {!!claimError && !claimed && <Text style={[styles.note, { color: '#ff8a8a' }]}>{claimError}</Text>}
-            {claimed ? <Text style={[styles.sub, { color: '#6BCB77', marginTop: 14 }]}>{t('weekly.claimed')}</Text> : (
+            {claimed ? <Text style={[styles.sub, { color: '#6BCB77', marginTop: 14 }]}>{t('weekly.claimed')}</Text> : !claimError ? <ActivityIndicator color="#FFD700" /> : (
               <TouchableOpacity style={styles.cta} onPress={claim} disabled={claiming} activeOpacity={0.85}>
-                {claiming ? <ActivityIndicator color="#0a0a1a" /> : <Text style={styles.ctaText}>{t('weekly.claim')}</Text>}
+                {claiming ? <ActivityIndicator color="#0a0a1a" /> : <Text style={styles.ctaText}>{t('dailyQuests.retry')}</Text>}
               </TouchableOpacity>
             )}
             {confetti > 0 && <TopFallConfetti key={confetti} />}

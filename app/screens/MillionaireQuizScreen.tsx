@@ -1,3 +1,4 @@
+import { shuffledCopy } from '../lib/shuffle';
 import { track } from '../lib/retention';
 import { useStampDrop } from '../lib/useStampDrop';
 import React, { useEffect, useRef, useState } from 'react';
@@ -66,7 +67,7 @@ function simulateAudienceVote(correctIndex: number, count: number): number[] {
     leftover -= share;
   }
   others.push(Math.round(leftover));
-  others.sort(() => Math.random() - 0.5);
+  others.splice(0, others.length, ...shuffledCopy(others));
 
   const votes = Array(count).fill(0);
   let otherIdx = 0;
@@ -377,7 +378,7 @@ export default function MillionaireQuizScreen({ navigation }: Props) {
     const wrongIndices = question.options
       .map((_, i) => i)
       .filter((i) => i !== question.correctIndex && !hiddenOptions.has(i));
-    const toHide = new Set(wrongIndices.sort(() => Math.random() - 0.5).slice(0, 2));
+    const toHide = new Set(shuffledCopy(wrongIndices).slice(0, 2));
     setHiddenOptions(toHide);
     setFiftyFiftyUsed(true);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);

@@ -37,6 +37,8 @@ import { addQuizTabGuard } from '../lib/quizTabGuard';
 import { cfg, serverQuizRewards } from '../lib/gameConfig';
 
 const AUTO_ADVANCE_DELAY_MS = 2500;
+const SHAPE_GAP = 8;
+const SHAPE_MARGIN = 14;
 const ANSWER_COLORS = ['#4FC3F7', '#F44336', '#FFD700', '#4CAF50', '#FF9800', '#B388FF'];
 
 type Props = {
@@ -46,7 +48,8 @@ type Props = {
 type AnswerState = 'default' | 'correct' | 'wrong' | 'disabled';
 
 export default function ShapeQuizScreen({ navigation }: Props) {
-  const { height: winH } = useWindowDimensions();
+  const [body, setBody] = useState<{ width: number; height: number } | null>(null);
+  const { width: winW, height: winH } = useWindowDimensions();
   const sixH = Math.round(winH * 0.1); // six-answer rectangles scale with the screen (0.12 crowded the question area)
   const { addGold } = useGame();
   const { profile, effectiveMaxTurns } = useAuth();
@@ -366,6 +369,11 @@ export default function ShapeQuizScreen({ navigation }: Props) {
 
   const question = questions[currentIndex];
   const isReverseQuestion = question.mode === 'reverse';
+  const sixShapes = isReverseQuestion && question.options.length === 6;
+  // Three columns, two rows. Reserve room for the prompt, country name and tap hint.
+  const bodyHeight = body?.height ?? winH * 0.62;
+  const columnWidth = ((body?.width ?? winW) - 2 * SHAPE_MARGIN - 2 * SHAPE_GAP) / 3;
+  const side = Math.floor(Math.min(columnWidth, Math.max(48, (bodyHeight - 160 - SHAPE_GAP) / 2)));
 
   return (
     <TouchableWithoutFeedback onPress={skipToNext}>
@@ -413,7 +421,7 @@ export default function ShapeQuizScreen({ navigation }: Props) {
             combo={currentCombo}
           />
 
-          <Animated.View style={[styles.quizBody, { opacity: fadeAnim }]}>
+          <Animated.View onLayout={({ nativeEvent: { layout } }) => setBody(layout)} style={[styles.quizBody, { opacity: fadeAnim }]}>
             <View style={styles.questionCenter}>
               <Text style={styles.prompt}>
                 {isReverseQuestion
@@ -421,7 +429,7 @@ export default function ShapeQuizScreen({ navigation }: Props) {
                   : t('shapeQuiz.whichCountry')}
               </Text>
 
-              <View style={styles.shapeContainer}>
+              <View style={[styles.shapeContainer, sixShapes && { minHeight: Math.min(140, Math.max(72, bodyHeight - 2 * side - 100)) }]}>
                 {isReverseQuestion ? (
                   <Text style={styles.reverseSubjectText} numberOfLines={2} adjustsFontSizeToFit>
                     {question.country.name}
@@ -443,8 +451,14 @@ export default function ShapeQuizScreen({ navigation }: Props) {
               </View>
             </View>
 
-            <View style={[styles.answersSection, { paddingBottom: 2 }]}>
-              <View style={[styles.answers, { height: sixH * 3 + 20 }, question.options.length <= 4 && { alignContent: 'space-around' }]}>
+            <View style={[styles.answersSection, { paddingBottom: 2 }, sixShapes && { paddingHorizontal: SHAPE_MARGIN }]}>
+              <View style={[
+                styles.answers,
+                sixShapes
+                  ? { width: side * 3 + 2 * SHAPE_GAP, gap: SHAPE_GAP, alignSelf: 'center' }
+                  : { height: sixH * 3 + 20, justifyContent: 'center' },
+                question.options.length <= 4 && { alignContent: 'space-around' },
+              ]}>
                 {question.options.map((option, i) => (
                   <AnswerButton
                     key={`${currentIndex}-${option.cca2}`}
@@ -453,11 +467,18 @@ export default function ShapeQuizScreen({ navigation }: Props) {
                     visual={isReverseQuestion ? (
                       <CountryShapeView
                         countryCode={option.cca2}
-                        height={question.options.length > 4 ? Math.round(sixH * 0.62) : 72}
+                        height={sixShapes ? side - 8 : 72}
+                        inset={sixShapes ? 3 : undefined}
                         color={buttonStates[i] === 'correct' ? '#4CAF50' : buttonStates[i] === 'wrong' ? '#f44336' : '#FFD700'}
                       />
                     ) : undefined}
-                    style={[styles.answerGridButton, { minHeight: question.options.length > 4 ? sixH : Math.round(sixH * 1.15), paddingVertical: 6 }, buttonStates[i] === 'default' && { borderColor: ANSWER_COLORS[i % ANSWER_COLORS.length] }]}
+                    style={[
+                      styles.answerGridButton,
+                      sixShapes
+                        ? { width: side, height: side, minHeight: side, paddingVertical: 2, paddingHorizontal: 2 }
+                        : { minHeight: question.options.length > 4 ? sixH : Math.round(sixH * 1.15), paddingVertical: 6 },
+                      buttonStates[i] === 'default' && { borderColor: ANSWER_COLORS[i % ANSWER_COLORS.length] },
+                    ]}
                     state={buttonStates[i]}
                     onPress={() => handleAnswer(i)}
                   />

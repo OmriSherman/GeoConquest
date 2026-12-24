@@ -1,3 +1,4 @@
+import { shuffledCopy } from '../lib/shuffle';
 import { track } from '../lib/retention';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import QuizLockPanel, { useQuizLock } from '../components/QuizLockPanel';
@@ -262,7 +263,7 @@ export default function PigmentHuntScreen({ navigation }: any) {
         if (k === 'capital' && !target.capital) k = 'flag';
         if (k === 'shape' && !hasCountryShape(target.cca2)) k = 'flag';
         const pool = k === 'shape' ? countries.filter((c) => hasCountryShape(c.cca2)) : countries;
-        opts = [...getSmartDistractors(target, pool, 8, OPTIONS - 1), target].sort(() => Math.random() - 0.5);
+        opts = shuffledCopy([...getSmartDistractors(target, pool, 8, OPTIONS - 1), target]);
       }
       sent.current = false; setText(''); setPicked(null); setResult(null); setTimedOut(false);
       setKind(k); setOptions(opts); setQuestion(q);

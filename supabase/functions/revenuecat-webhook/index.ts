@@ -45,6 +45,10 @@ Deno.serve(async (req) => {
     return new Response(isRefund ? 'ok: maps refund' : 'ok: maps refund reversed');
   }
 
+  // Consumables can be incorrectly tagged with an entitlement in the store.
+  if (/^mythic_chest(?:_|:|$)/i.test(String(ev.product_id ?? ''))) {
+    return new Response('ignored: consumable chest');
+  }
   const entitlements: string[] = ev.entitlement_ids ?? (ev.entitlement_id ? [ev.entitlement_id] : []);
   // an event with NO entitlement (e.g. a gold pack bought via react-native-iap) must never grant Conqueror
   if (!entitlements.includes(ENTITLEMENT)) return new Response('ignored: other entitlement');
