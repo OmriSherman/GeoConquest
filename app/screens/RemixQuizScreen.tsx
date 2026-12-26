@@ -19,6 +19,7 @@ import CountryShapeView from '../components/CountryShapeView';
 import BordersMapView from '../components/BordersMapView';
 import AvatarDisplay from '../components/AvatarDisplay';
 import QuitConfirmModal from '../components/QuitConfirmModal';
+import StreakFx from '../components/StreakFx';
 import EventStartNote from '../components/EventStartNote';
 import RemixBackground from '../components/RemixBackground';
 import QuizLockPanel from '../components/QuizLockPanel';
@@ -382,6 +383,7 @@ export default function RemixQuizScreen({ navigation }: Props) {
         </Animated.View>
 
         <CountryLearnModal country={infoCountry} visible={showInfoModal} onClose={closeInfoAndContinue} />
+        <StreakFx combo={currentCombo} active={answered} />
         <QuitConfirmModal
           visible={showQuitModal}
           onStay={() => { setShowQuitModal(false); onConfirmQuitRef.current = null; }}

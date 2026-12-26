@@ -5,6 +5,7 @@
 import * as Speech from 'expo-speech';
 import { Audio, InterruptionModeAndroid, InterruptionModeIOS } from 'expo-av';
 import { getLocale } from './i18n';
+import { isStreakMilestone, streakBadge } from './streak';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // ── Player sound settings (Settings screen) ─────────────────────────────────
@@ -147,6 +148,8 @@ export function playDing() {
 
 /** Pitch-shifted correct answer chime — pitch rises with combo count */
 export function playDingStreak(combo: number) {
+  // From 18 the burst sound is pitched above the ding, so play it alone (only where StreakFx is on screen, not in the Gauntlet)
+  if (combo >= 18 && isStreakMilestone(combo) && streakBadge.view) return Promise.resolve();
   const safeCombo = Math.max(1, Math.min(10, Math.round(combo)));
   const sources = [
     require('../assets/sfx/ding_streak_1.wav'),
@@ -161,6 +164,20 @@ export function playDingStreak(combo: number) {
     require('../assets/sfx/ding_streak_10.wav'),
   ];
   return playSfx(sources[safeCombo - 1]);
+}
+
+/** Streak milestone hit (every 3 in a row, from 15 the same sound, a semitone higher each time), layered over the ding */
+export function playStreakMilestone(combo: number) {
+  return playSfx(combo >= 30 ? require('../assets/sfx/streak_30.wav')
+    : combo >= 27 ? require('../assets/sfx/streak_27.wav')
+    : combo >= 24 ? require('../assets/sfx/streak_24.wav')
+    : combo >= 21 ? require('../assets/sfx/streak_21.wav')
+    : combo >= 18 ? require('../assets/sfx/streak_18.wav')
+    : combo >= 15 ? require('../assets/sfx/streak_15.wav')
+    : combo >= 12 ? require('../assets/sfx/streak_12.wav')
+    : combo >= 9 ? require('../assets/sfx/streak_9.wav')
+    : combo >= 6 ? require('../assets/sfx/streak_6.wav')
+    : require('../assets/sfx/streak_3.wav'));
 }
 
 /** Compass Quiz: bright rising chime for a bullseye (within 5 deg) */

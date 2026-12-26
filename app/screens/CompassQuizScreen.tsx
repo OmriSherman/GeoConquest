@@ -31,6 +31,7 @@ import { useGame } from '../context/GameContext';
 import { useAuth } from '../context/AuthContext';
 import EarningsStrip from '../components/EarningsStrip';
 import QuitConfirmModal from '../components/QuitConfirmModal';
+import StreakFx from '../components/StreakFx';
 import { playCompassPerfect, playCompassBullseye, playCompassClose, playDingStreak, playTick, playWrong } from '../lib/audio';
 import { XpIcon } from '../components/XpIcon';
 import { addQuizTabGuard } from '../lib/quizTabGuard';
@@ -637,6 +638,7 @@ export default function CompassQuizScreen({ navigation }: Props) {
         </View>
       )}
 
+      <StreakFx combo={combo} active={reveal} />
       <QuitConfirmModal
         visible={showQuit}
         onStay={() => { setShowQuit(false); onConfirmQuitRef.current = null; }}

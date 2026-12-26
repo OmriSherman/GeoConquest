@@ -18,11 +18,14 @@ import WelcomeChest from '../components/WelcomeChest';
 import DailyQuestsCard from '../components/DailyQuestsCard';
 import DailyRewardModal from '../components/DailyRewardModal';
 import {supabase} from '../lib/supabase';
+import StreakFx from '../components/StreakFx';
+import HeatStreakBadge from '../components/HeatStreakBadge';
+import {playDingStreak} from '../lib/audio';
 import {testWelcome} from '../lib/welcomeReminder';
 
 const Stack = createStackNavigator<AuthStackParamList>();
-type Page = 'menu'|'account'|'profile'|'rewards'|'missions'|'events';
-const labels:Record<Page,string>={menu:'First-time experience',account:'Guest replay',profile:'Create profile',rewards:'Welcome week',missions:'Daily missions',events:'Local event log'};
+type Page = 'menu'|'account'|'profile'|'rewards'|'missions'|'events'|'streak';
+const labels:Record<Page,string>={menu:'First-time experience',account:'Guest replay',profile:'Create profile',rewards:'Welcome week',missions:'Daily missions',events:'Local event log',streak:'Answer streak'};
 function Button({title,run,active=false}:{title:string;run:()=>void;active?:boolean}){
  return <TouchableOpacity accessibilityRole="button" style={[s.button,active && s.active]} onPress={run}>
    <Text style={s.buttonText}>{title}</Text>
@@ -48,6 +51,28 @@ function Missions(){
    <DailyQuestsCard key={reset} preview={preview} onOpenChest={()=>setRequest(n=>n+1)} onOpenConquerorChest={()=>{}}/>
    <DailyRewardModal key={'chest'+reset} openRequest={request} demoAvailable={mode===1} onClaimed={()=>setClaimed(true)}/>
  </>;
+}
+
+// Replays the streak effect without playing a quiz (also handy for recording promo clips).
+function StreakDemo(){
+ const [combo,setCombo]=useState(0);
+ const [auto,setAuto]=useState(false);
+ const go=(n:number)=>{setCombo(n); if(n) setTimeout(()=>void playDingStreak(n),0);};
+ React.useEffect(()=>{
+   if(!auto) return;
+   if(combo>=30){setAuto(false);return;}
+   const id=setTimeout(()=>go(combo+1),1200);
+   return ()=>clearTimeout(id);
+ },[auto,combo]);
+ return <View style={{flex:1}}>
+   <View style={{alignItems:'flex-end',paddingRight:40,height:40}}><HeatStreakBadge combo={combo}/></View>
+   <View style={[s.body,{flex:1,justifyContent:'flex-end'}]}>
+     <Text style={s.title}>{combo+' in a row'}</Text>
+     <View style={s.row}><Button title="Correct" run={()=>go(combo+1)}/><Button title="Wrong" run={()=>{setAuto(false);go(0);}}/><Button title="Auto 1 to 30" active={auto} run={()=>{go(0);setAuto(true);}}/></View>
+     <View style={s.row}>{[3,6,9,12,15,18,21,24,27,30].map(n=><Button key={n} title={'Jump to '+n} run={()=>{setAuto(false);setCombo(0);setTimeout(()=>go(n),60);}}/>)}</View>
+   </View>
+   <StreakFx combo={combo} active/>
+ </View>;
 }
 
 export default function ExperienceLab({navigation,route}:StackScreenProps<RootStackParamList,'ExperienceLab'>){
@@ -126,7 +151,7 @@ export default function ExperienceLab({navigation,route}:StackScreenProps<RootSt
        <Stack.Screen name="Starter">{props=><StarterScreen {...props} replay={replay}/>}</Stack.Screen>
        <Stack.Screen name="Login">{props=><LoginScreen {...props} preview/>}</Stack.Screen>
        <Stack.Screen name="SignUp" component={SignUpScreen}/>
-     </Stack.Navigator> : page==='profile' ? <OnboardingScreen key={cycle} preview/> :
+     </Stack.Navigator> : page==='profile' ? <OnboardingScreen key={cycle} preview/> : page==='streak' ? <StreakDemo key={cycle}/> :
      <ScrollView contentContainerStyle={s.body}>
        {page==='menu' && <>
          <Text style={s.note}>Repeat any step without changing your login, guest save or rewards. Events stay on this device.</Text>
@@ -139,6 +164,7 @@ export default function ExperienceLab({navigation,route}:StackScreenProps<RootSt
          <Text style={s.title}>Rewards and reminders</Text>
          <View style={s.row}><Button title="Day 1–7" run={()=>reward(1)}/><Button title="Free chest" run={()=>reward(2)}/><Button title="Daily missions" run={()=>setPage('missions')}/></View>
          <View style={s.row}><Button title="Real reminder in 10s" run={()=>notify()}/><Button title="Cancel test" run={()=>notify(true)}/></View>
+         <Button title="Answer streak effect" run={()=>setPage('streak')}/>
          <Button title="View local events" run={()=>setPage('events')}/>
          <Text style={s.title}>Live tabs · signed-in players</Text>
          <Text style={s.note}>Preview gates on the actual tabs. Regular gameplay and purchases there still use your account. Use End preview to restore developer defaults.</Text>

@@ -27,6 +27,7 @@ import HeatStreakBadge from '../components/HeatStreakBadge';
 import { useAuth } from '../context/AuthContext';
 import AvatarDisplay from '../components/AvatarDisplay';
 import QuitConfirmModal from '../components/QuitConfirmModal';
+import StreakFx from '../components/StreakFx';
 import EventStartNote from '../components/EventStartNote';
 import { t } from '../lib/i18n';
 import DifficultyPicker from '../components/DifficultyPicker';
@@ -463,6 +464,7 @@ export default function FlagQuizScreen({ navigation }: Props) {
 
         <CountryLearnModal country={infoCountry} visible={showInfoModal} onClose={closeInfoAndContinue} />
 
+        <StreakFx combo={currentCombo} active={answered} />
         <QuitConfirmModal
           visible={showQuitModal}
           onStay={() => { setShowQuitModal(false); onConfirmQuitRef.current = null; }}

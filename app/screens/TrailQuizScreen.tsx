@@ -28,6 +28,7 @@ import WorldMapView from '../components/WorldMapView';
 import { playDingStreak, playWrong } from '../lib/audio';
 import HeatStreakBadge from '../components/HeatStreakBadge';
 import QuitConfirmModal from '../components/QuitConfirmModal';
+import StreakFx from '../components/StreakFx';
 import EarningsStrip from '../components/EarningsStrip';
 import EventStartNote from '../components/EventStartNote';
 import { t } from '../lib/i18n';
@@ -565,6 +566,7 @@ export default function TrailQuizScreen({ navigation }: Props) {
               >
                 <Text style={styles.zoomBtnText}>+</Text>
               </TouchableOpacity>
+              <View style={styles.streakBadge} pointerEvents="none"><HeatStreakBadge combo={currentCombo} count /></View>
             </View>
 
             <Animated.View style={{ opacity: fadeAnim }}>
@@ -618,6 +620,7 @@ export default function TrailQuizScreen({ navigation }: Props) {
             </Animated.View>
           </View>
         </ScrollView>
+      <StreakFx combo={currentCombo} active={answered} />
       <QuitConfirmModal
         visible={showQuitModal}
         onStay={() => { setShowQuitModal(false); onConfirmQuitRef.current = null; }}
@@ -679,6 +682,7 @@ const styles = StyleSheet.create({
     borderColor: '#2a2a4e',
     marginBottom: 14,
   },
+  streakBadge: { position: 'absolute', top: 12, right: 14 },
   zoomBtn: {
     position: 'absolute',
     bottom: 8,
