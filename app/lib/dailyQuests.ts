@@ -22,6 +22,8 @@ export interface DailyQuest {
   reward_xp: number;
   reward_maps: number;
   reward_potion?: boolean;
+  potion_boost?: number;   // strength (%) and length of that potion; missing on older servers
+  potion_quizzes?: number;
   bonus_gold?: number;     // extra reward of "special" quests (Passport, Gem Hunt, level checkpoints...); Conqueror doubles gold / XP
   bonus_xp?: number;
   bonus_tickets?: number;

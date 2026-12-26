@@ -264,7 +264,7 @@ export default function DailyRewardModal({ tourFooter, onTourClose, demoAvailabl
         await loadPotions();
         return;
       }
-      const { error: failure } = await supabase.rpc('activate_potion', { p_kind: potion.kind, p_duration: potion.duration });
+      const { error: failure } = await supabase.rpc('activate_potion', { p_kind: potion.kind, p_duration: potion.duration, ...((potion.boost_percent ?? 50) < 50 ? { p_boost: potion.boost_percent } : {}) });
       if (failure) setInventoryError(failure.message);
       else { playPurchase(); void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {}); }
       await loadPotions();
@@ -382,7 +382,7 @@ export default function DailyRewardModal({ tourFooter, onTourClose, demoAvailabl
         {/* Stored potions, each with its Use button */}
         <Text style={styles.potSection}>{t('dailyChest.storedPotions')}</Text>
         {potions.length === 0 && <Text style={styles.potEmpty}>{t('dailyChest.emptyPotions')}</Text>}
-        {potions.map(p => { const boost = p.boost_percent ?? 50; return <View key={`${p.kind}:${p.duration}`} style={styles.potCard}>
+        {potions.map(p => { const boost = p.boost_percent ?? 50; return <View key={`${p.kind}:${p.duration}:${boost}`} style={styles.potCard}>
           <Image source={boost >= 200 ? MYTHIC_REWARD_IMAGES[p.kind] : REWARD_IMAGES[p.kind]} style={styles.potIcon} resizeMode="contain" />
           <View style={{ flex: 1 }}><Text style={styles.hubTitle}>{potionName(p.kind, boost)} <Text style={styles.potQty}>×{p.quantity}</Text></Text><Text style={styles.small}>+{boost}% · {quizCount(p.duration)}</Text></View>
           <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('dailyChest.accessibility.activatePotion', { name: potionName(p.kind, boost), n: p.duration })} disabled={activating} onPress={() => void activate(p)} style={[styles.activateButton, activating && { opacity: 0.45 }]}><Text style={styles.primaryText}>{t('dailyChest.use')}</Text></TouchableOpacity>

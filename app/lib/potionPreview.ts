@@ -13,7 +13,7 @@ export async function loadPotionPreview(id: string): Promise<Preview> {
 }
 export async function activatePotionPreview(id: string, potion: Potion) {
   const state = await loadPotionPreview(id);
-  const owned = state.bag.find(p => p.kind === potion.kind && p.duration === potion.duration);
+  const owned = state.bag.find(p => p.kind === potion.kind && p.duration === potion.duration && (p.boost_percent ?? 50) === (potion.boost_percent ?? 50));
   if (!owned || owned.quantity <= 0) throw new Error('No potion available');
   const boost = owned.boost_percent ?? 50;
   const effect = state.active.find(p => p.kind === owned.kind && p.boost_percent === boost);
