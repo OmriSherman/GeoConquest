@@ -1,3 +1,4 @@
+import { useStartWithMap } from '../lib/useStartWithMap';
 import { shuffledCopy } from '../lib/shuffle';
 import { track } from '../lib/retention';
 import { useStampDrop } from '../lib/useStampDrop';
@@ -155,6 +156,7 @@ export default function TrailQuizScreen({ navigation }: Props) {
   const lock = useQuizLock('TrailQuiz');
   const { addGold } = useGame();
   const { profile, effectiveMaxTurns } = useAuth();
+  const startWithMap = useStartWithMap();
   const TRAIL_QUESTION_COUNT = effectiveMaxTurns; // set on the start screen (Expedition picker), fixed once the run starts
 
   const [loading, setLoading] = useState(true);
@@ -490,7 +492,7 @@ export default function TrailQuizScreen({ navigation }: Props) {
         </View>
         {!lock.locked && <ExpeditionPicker />}
         {lock.locked ? <QuizLockPanel lock={lock} /> : (
-        <TouchableOpacity style={styles.readyBtn} onPress={() => { quizStartRef.current = Date.now(); track('quiz_start', { mode: 'trail' }); setReady(true); }}>
+        <TouchableOpacity style={styles.readyBtn} onPress={() => startWithMap(() => { quizStartRef.current = Date.now(); track('quiz_start', { mode: 'trail' }); setReady(true); })}>
           <Text style={styles.readyBtnText}>{t('quizCommon.letsGo')}</Text>
         </TouchableOpacity>
         )}

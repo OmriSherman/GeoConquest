@@ -1,3 +1,4 @@
+import { useStartWithMap } from '../lib/useStartWithMap';
 import { shuffledCopy } from '../lib/shuffle';
 import { track } from '../lib/retention';
 import React, { useEffect, useRef, useState } from 'react';
@@ -19,6 +20,7 @@ import ConfettiCannon from 'react-native-confetti-cannon';
 import HellBackground from '../components/HellBackground';
 import { useFocusEffect } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
+import type { RouteProp } from '@react-navigation/native';
 import {
   MillionaireQuestion,
   QuizStackParamList,
@@ -53,12 +55,14 @@ const getCurseReveal = (curse: Curse) => curse === 'none' ? '' : t(`nightmareQui
 
 type Props = {
   navigation: StackNavigationProp<QuizStackParamList, 'NightmareQuiz'>;
+  route: RouteProp<QuizStackParamList, 'NightmareQuiz'>;
 };
 
 type AnswerState = 'default' | 'correct' | 'wrong' | 'disabled' | 'phantom';
 
-export default function NightmareQuizScreen({ navigation }: Props) {
+export default function NightmareQuizScreen({ navigation, route }: Props) {
   const { addGold, profile, refreshProfile } = useAuth();
+  const startWithMap = useStartWithMap();
 
   const [allCountries, setAllCountries] = useState<Country[]>([]);
   const [questions, setQuestions] = useState<MillionaireQuestion[]>([]);
@@ -569,14 +573,15 @@ export default function NightmareQuizScreen({ navigation }: Props) {
         <Text style={styles.readySubtitle}>{t('nightmareQuiz.readySubtitle')}</Text>
         <TouchableOpacity
           style={styles.readyBtn}
-          onPress={() => {
+          // the first run, straight from the Dark Scroll, is free
+          onPress={() => (route.params?.free ? (start: () => void) => start() : startWithMap)(() => {
             quizStartRef.current = Date.now();
             elapsedIntervalRef.current = setInterval(() => {
               setElapsedSec(Math.floor((Date.now() - quizStartRef.current) / 1000));
             }, 1000);
             track('quiz_start', { mode: 'nightmare' }); setReady(true);
             applyNewCurse(questionsRef.current[0]); // calls startTimer after reveal
-          }}
+          })}
         >
           <Text style={styles.readyBtnText}>{t('quizCommon.letsGo')}</Text>
         </TouchableOpacity>

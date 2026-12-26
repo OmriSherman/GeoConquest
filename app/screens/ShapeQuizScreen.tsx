@@ -1,3 +1,4 @@
+import { useStartWithMap } from '../lib/useStartWithMap';
 import { track } from '../lib/retention';
 import { useStampDrop } from '../lib/useStampDrop';
 import ExpeditionPicker from '../components/ExpeditionPicker';
@@ -54,6 +55,7 @@ export default function ShapeQuizScreen({ navigation }: Props) {
   const sixH = Math.round(winH * 0.1); // six-answer rectangles scale with the screen (0.12 crowded the question area)
   const { addGold } = useGame();
   const { profile, effectiveMaxTurns } = useAuth();
+  const startWithMap = useStartWithMap();
 
   const TOTAL_QUESTIONS = effectiveMaxTurns;
 
@@ -351,13 +353,13 @@ export default function ShapeQuizScreen({ navigation }: Props) {
         <TouchableOpacity
           style={[styles.readyBtn, building && { opacity: 0.5 }]}
           disabled={building}
-          onPress={() => {
+          onPress={() => startWithMap(() => {
             quizStartRef.current = Date.now();
             elapsedIntervalRef.current = setInterval(() => {
               setElapsedSec(Math.floor((Date.now() - quizStartRef.current) / 1000));
             }, 1000);
             track('quiz_start', { mode: 'shape' }); setReady(true);
-          }}
+          })}
         >
           <Text style={styles.readyBtnText}>{t('quizCommon.letsGo')}</Text>
         </TouchableOpacity>

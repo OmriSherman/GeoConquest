@@ -40,7 +40,6 @@ interface GoldPackage {
   subtitle: string;
   popular?: boolean;
   bestValue?: boolean;
-  noWait?: boolean;
 }
 
 const GOLD_PACKAGES: GoldPackage[] = [
@@ -76,13 +75,13 @@ const GOLD_PACKAGES: GoldPackage[] = [
   { id: 'tickets_t1', productId: 'tickets_t1', kind: 'tickets', amount: 15, price: '$1.99', title: '', subtitle: '' },
   { id: 'tickets_t2', productId: 'tickets_t2', kind: 'tickets', amount: 40, price: '$4.99', title: '', subtitle: '', popular: true },
   { id: 'tickets_t3', productId: 'tickets_t3', kind: 'tickets', amount: 150, price: '$14.99', title: '', subtitle: '', bestValue: true },
-  { id: 'unlimited_maps', productId: 'unlimited_maps', kind: 'maps', amount: 0, price: '$24.99', title: '', subtitle: '', noWait: true },
+  // no longer sold (not in SECTIONS); kept so Restore Purchases still delivers it to people who bought it
+  { id: 'unlimited_maps', productId: 'unlimited_maps', kind: 'maps', amount: 0, price: '', title: '', subtitle: '' },
 ];
-const PRODUCT_IDS = GOLD_PACKAGES.map(p => p.productId);
+const PRODUCT_IDS = GOLD_PACKAGES.filter(p => p.kind !== 'maps').map(p => p.productId);
 const SECTIONS: { kind: PackKind; titleKey: string }[] = [
   { kind: 'gold', titleKey: 'store.sectionGold' },
   { kind: 'tickets', titleKey: 'store.sectionTickets' },
-  { kind: 'maps', titleKey: 'store.sectionMaps' },
 ];
 
 // ─── IAP Module (lazy loaded, fails gracefully in Expo Go) ────────────────────
@@ -157,12 +156,10 @@ function packTitle(pkg: GoldPackage) {
 }
 function packSubtitle(pkg: GoldPackage) {
   if (pkg.kind === 'tickets') return t('store.ticketsSub');
-  if (pkg.kind === 'maps') return t('store.unlimitedMapsSub');
   return t(`goldShop.packSub.${pkg.id}`, { defaultValue: pkg.subtitle });
 }
 function packAmountText(pkg: GoldPackage, bonusPct: number) {
   if (pkg.kind === 'tickets') return t('store.ticketsAmount', { n: pkg.amount });
-  if (pkg.kind === 'maps') return t('store.mapsAmount');
   return `${Math.round(pkg.amount * (1 + bonusPct / 100)).toLocaleString()} ${t('goldShop.gold')}${bonusPct > 0 ? `  (+${bonusPct}%)` : ''}`;
 }
 
@@ -170,7 +167,7 @@ function packAmountText(pkg: GoldPackage, bonusPct: number) {
 
 export default function GoldShopScreen({ onClose, focus }: { onClose?: () => void; focus?: PackKind } = {}) {
   const scrollRef = useRef<ScrollView>(null);
-  const { addGold, addTickets, refreshProfile, refreshUnlockedItems, unlockedItems, profile } = useAuth();
+  const { addGold, addTickets, refreshProfile, refreshUnlockedItems, profile } = useAuth();
   const navigation = useNavigation<any>();
   // Feature 10: a sale can also give bonus gold on real-money packs
   const events = useEvents();
@@ -371,7 +368,6 @@ export default function GoldShopScreen({ onClose, focus }: { onClose?: () => voi
           <View key={sec.kind} style={{ gap: 12 }} onLayout={(e) => { if (focus === sec.kind) scrollRef.current?.scrollTo({ y: Math.max(0, e.nativeEvent.layout.y - 8), animated: false }); }}>
             <Text style={styles.sectionHeader}>{t(sec.titleKey)}</Text>
             {GOLD_PACKAGES.filter(p => p.kind === sec.kind && (!iapReady || storeProducts.length === 0 || p.kind === 'gold' || getStorePrice(p.productId) !== null)).map((pkg) => {
-              const owned = pkg.kind === 'maps' && (!!profile?.is_conquerer || unlockedItems.has('upgrade_infinite_maps'));
             const storePrice = getStorePrice(pkg.productId);
             const displayPrice = storePrice || '—'; // store's localized price only
 
@@ -382,10 +378,9 @@ export default function GoldShopScreen({ onClose, focus }: { onClose?: () => voi
                   styles.card,
                   pkg.popular && styles.cardPopular,
                   pkg.bestValue && styles.cardBestValue,
-                  pkg.noWait && styles.cardNoWait,
                 ]}
                 onPress={() => handlePurchase(pkg)}
-                disabled={purchasing === pkg.id || owned}
+                disabled={purchasing === pkg.id}
                 activeOpacity={0.85}
               >
                 {pkg.popular && (
@@ -396,11 +391,6 @@ export default function GoldShopScreen({ onClose, focus }: { onClose?: () => voi
                 {pkg.bestValue && (
                   <View style={[styles.badge, styles.badgeBestValue]}>
                     <Text style={styles.badgeText}>{t('goldShop.bestValue')}</Text>
-                  </View>
-                )}
-                {pkg.noWait && (
-                  <View style={[styles.badge, styles.badgeNoWait]}>
-                    <Text style={[styles.badgeText, { color: '#fff' }]}>{t('store.noWaiting')}</Text>
                   </View>
                 )}
 
@@ -422,13 +412,12 @@ export default function GoldShopScreen({ onClose, focus }: { onClose?: () => voi
                   <View style={[
                     styles.priceButton,
                     pkg.bestValue && styles.priceButtonBestValue,
-                    pkg.noWait && styles.priceButtonNoWait,
                   ]}>
                     <Text style={[
                       styles.priceText,
-                      (pkg.bestValue || pkg.noWait) && styles.priceTextBestValue,
+                      pkg.bestValue && styles.priceTextBestValue,
                     ]}>
-                      {purchasing === pkg.id ? '...' : owned ? t('store.owned') : displayPrice}
+                      {purchasing === pkg.id ? '...' : displayPrice}
                     </Text>
                   </View>
                 </View>
@@ -528,9 +517,6 @@ const styles = StyleSheet.create({
   },
   cardPopular: { borderColor: '#FFD700', borderWidth: 2 },
   cardBestValue: { borderColor: '#FF6B35', borderWidth: 2 },
-  cardNoWait: { borderColor: '#14B8A6', borderWidth: 2 },
-  badgeNoWait: { backgroundColor: '#14B8A6' },
-  priceButtonNoWait: { backgroundColor: '#14B8A6' },
   badge: {
     backgroundColor: '#FFD700',
     paddingVertical: 6,

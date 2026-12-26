@@ -1,3 +1,4 @@
+import { useStartWithMap } from '../lib/useStartWithMap';
 import { track } from '../lib/retention';
 import ExpeditionPicker from '../components/ExpeditionPicker';
 import EventStartNote from '../components/EventStartNote';
@@ -135,6 +136,7 @@ export default function CompassQuizScreen({ navigation }: Props) {
   const R = SIZE * 0.44; // dial radius
   const { addGold } = useGame();
   const { profile, effectiveMaxTurns } = useAuth();
+  const startWithMap = useStartWithMap();
   const ROUNDS = effectiveMaxTurns; // set on the start screen (Expedition picker), fixed once the run starts
 
   const [rounds, setRounds] = useState<Round[]>([]);
@@ -504,7 +506,7 @@ export default function CompassQuizScreen({ navigation }: Props) {
         {lock.locked ? <QuizLockPanel lock={lock} /> : (
         <TouchableOpacity
           style={styles.readyBtn}
-          onPress={() => { startRef.current = Date.now(); track('quiz_start', { mode: 'compass' }); setReady(true); }}
+          onPress={() => startWithMap(() => { startRef.current = Date.now(); track('quiz_start', { mode: 'compass' }); setReady(true); })}
         >
           <Text style={styles.readyBtnText}>{t('quizCommon.letsGo')}</Text>
         </TouchableOpacity>

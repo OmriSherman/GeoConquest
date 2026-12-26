@@ -1293,7 +1293,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!profile) return false;
     if (profile.is_conquerer || unlockedItems.has('upgrade_infinite_maps')) return true; // Conqueror or the Unlimited Maps purchase
     if (DEV_MODE) {
-      const count = Math.max(0, maps - 1);
+      if (maps <= 0) throw new Error('No maps remaining'); // same error as the server
+      const count = maps - 1;
       setMaps(count);
       setProfile(prev => prev ? { ...prev, maps: count } : prev);
       return true;

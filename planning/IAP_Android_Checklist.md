@@ -18,7 +18,7 @@ IDs must match exactly (they are hardcoded in `GoldShopScreen.tsx` and in the `i
 | `tickets_t1` | consumable | 10 tickets (placeholder size), ~$1.99 |
 | `tickets_t2` | consumable | 30 tickets (placeholder size), ~$4.99 |
 | `tickets_t3` | consumable | 100 tickets (placeholder size), ~$12.99 |
-| `unlimited_maps` | non-consumable | one-time, ~$19.99 |
+| `unlimited_maps` | non-consumable | NO LONGER SOLD: deactivate in Play Console; keep the `iap_products` row so owners can restore |
 | `mythic_chest_1` | consumable | already exists |
 
 - Play has no consumable/non-consumable flag: the app decides. The app consumes everything except `unlimited_maps` (it only acknowledges that one), so never test-buy `unlimited_maps` twice expecting a second grant.

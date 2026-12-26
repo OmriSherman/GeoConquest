@@ -23,7 +23,7 @@ Product IDs must match exactly (they are in `GoldShopScreen.tsx` and in the `iap
 Ticket sizes in the DB are placeholders (10 / 30 / 100, `iap_products`); the store price you pick must match what you edit in the migration seed.
 
 ## 2. Non-consumable
-- [ ] `unlimited_maps` – **Non-Consumable**, ~$19.99. Display name "Unlimited Maps", description "Play map quizzes with no limit, forever."
+- `unlimited_maps` – NO LONGER SOLD: remove from sale in App Store Connect; keep the `iap_products` row so owners can restore. Was: **Non-Consumable**, ~$19.99. Display name "Unlimited Maps", description "Play map quizzes with no limit, forever."
 - Apple requires a visible **Restore Purchases** for non-consumables (see "Code changes still needed" below).
 
 ## 3. Subscriptions (RevenueCat) – ASC → Monetization → Subscriptions

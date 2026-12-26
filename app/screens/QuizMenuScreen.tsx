@@ -132,7 +132,7 @@ export default function QuizMenuScreen({ navigation, route }: Props) {
   const { ticketAdsRemaining, ticketAdReward } = useAuth();
   useGameConfig();
   const events = useEvents();
-  const { disabledUpgrades, unlockedItems, profile, purchaseTicket, purchaseTickets, maps, mapsNextRefillAt, mapsAdsUsedToday, deductMap, grantAdMap, syncMaps, devConquerorEnabled, setDevConquerorEnabled, devOwnAllItems, setDevOwnAllItems } = useAuth();
+  const { disabledUpgrades, unlockedItems, profile, purchaseTicket, purchaseTickets, maps, mapsNextRefillAt, mapsAdsUsedToday, grantAdMap, syncMaps, devConquerorEnabled, setDevConquerorEnabled, devOwnAllItems, setDevOwnAllItems } = useAuth();
   const { showAlert } = useAlert();
   const { showToast } = useToast();
   const { questHighlightId } = useGame();
@@ -399,11 +399,7 @@ export default function QuizMenuScreen({ navigation, route }: Props) {
     }
     navigatingRef.current = true;
     try {
-      if (!locked && !skipMapCheck && screen !== 'MillionaireQuiz' && screen !== 'PigmentHunt' && (maps <= 0 || !(await deductMap()))) {
-        navigatingRef.current = false;
-        setShowMapsModal(true);
-        return;
-      }
+      // No map check here: start pages are open to everyone, the Start button takes the map (useStartWithMap)
       const diff = mission?.metric === 'perfect_easy_flag' ? 'easy' : mission?.arg;
       const mode = SCREEN_TO_QUIZ_TYPE[screen];
       if (!locked && ['flag','shape','capitals','borders'].includes(mode) && (diff === 'easy' || diff === 'medium' || diff === 'hard')) {
@@ -669,7 +665,7 @@ export default function QuizMenuScreen({ navigation, route }: Props) {
               </View>
             </TouchableOpacity>
 
-            <StoreUpsellCard kind="tickets" onBeforeOpen={() => setShowTicketModal(false)} />
+            <StoreUpsellCard onBeforeOpen={() => setShowTicketModal(false)} />
 
             <TouchableOpacity
               style={[styles.upgradeCard, { padding: 4, borderColor: '#c0392b' }]}
@@ -767,8 +763,6 @@ export default function QuizMenuScreen({ navigation, route }: Props) {
                 <Text style={[styles.goldText, { color: '#c084fc' }]}>{t('quizMenu.go')}</Text>
               </View>
             </TouchableOpacity>
-
-            <StoreUpsellCard kind="maps" onBeforeOpen={() => setShowMapsModal(false)} />
 
             <TouchableOpacity
               style={[styles.upgradeCard, { padding: 4, borderColor: '#FFD700', opacity: mapsAdsUsedToday >= MAX_ADS_PER_DAY || actionLoading ? 0.5 : 1 }]}

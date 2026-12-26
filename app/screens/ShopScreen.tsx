@@ -1385,7 +1385,7 @@ export default function ShopScreen() {
               </View>
             </TouchableOpacity>
 
-            <StoreUpsellCard kind="tickets" onBeforeOpen={() => setShowTicketModal(false)} />
+            <StoreUpsellCard onBeforeOpen={() => setShowTicketModal(false)} />
 
             <TouchableOpacity
               style={styles.ticketModalCancel}

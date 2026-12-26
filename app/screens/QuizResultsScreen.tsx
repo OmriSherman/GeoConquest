@@ -28,7 +28,6 @@ import { useToast } from '../context/ToastContext';
 import { newlyCompletedQuests, questTitle } from '../lib/dailyQuests';
 import { useAuth } from '../context/AuthContext';
 import { useAlert, storeButtons } from '../context/AlertContext';
-import StoreUpsellCard from '../components/StoreUpsellCard';
 import { useGame } from '../context/GameContext';
 import { ACHIEVEMENTS_DATA } from '../lib/achievementsData';
 import { calcQuizXP, getLevelInfo } from '../lib/xpSystem';
@@ -105,7 +104,7 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
   useEffect(() => { track('quiz_finish', {mode:quizType,score,total}); }, [route.key]);
   const percentage = Math.round((score / total) * 100);
   const { showToast } = useToast();
-  const { user, addXP, addGold, profile, refreshProfile, incrementQuizCount, nextQuizBoostActive, setNextQuizBoostActive, consumeNextQuizBoost, maps, deductMap, mapsNextRefillAt, mapsAdsUsedToday, grantAdMap, unlockedItems } = useAuth();
+  const { user, addXP, addGold, profile, refreshProfile, incrementQuizCount, nextQuizBoostActive, setNextQuizBoostActive, consumeNextQuizBoost, maps, mapsNextRefillAt, mapsAdsUsedToday, grantAdMap, unlockedItems } = useAuth();
   const { showAlert } = useAlert();
   const { triggerQuestToast } = useGame();
 
@@ -782,11 +781,8 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
         return;
       }
       await grantAdMap();
-      const ok = await deductMap();
-      if (ok) {
-        setShowMapsModal(false);
-        startQuiz();
-      }
+      setShowMapsModal(false);
+      startQuiz();
     } catch (err: any) {
       showAlert({ title: t('common.error'), message: err.message });
     } finally {
@@ -1066,14 +1062,7 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
             setShowMapsModal(true);
             return;
           }
-          if (!skipMapCheck) {
-            const ok = await deductMap();
-            if (!ok) {
-              setShowMapsModal(true);
-              return;
-            }
-          }
-          startQuiz();
+          startQuiz(); // its Start button takes the map
         }}
       >
         <Text style={styles.playAgainText}>{t('results.playAgain')}</Text>
@@ -1145,8 +1134,6 @@ export default function QuizResultsScreen({ navigation, route }: Props) {
                 <Text style={styles.mapsModalBadgeText}>{t('results.watch')}</Text>
               </View>
             </TouchableOpacity>
-
-            <StoreUpsellCard kind="maps" onBeforeOpen={() => setShowMapsModal(false)} />
 
             <TouchableOpacity style={styles.mapsModalCancel} onPress={() => setShowMapsModal(false)}>
               <Text style={styles.mapsModalCancelText}>{t('maps.wait')}</Text>

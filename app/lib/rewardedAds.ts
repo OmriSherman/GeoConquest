@@ -2,7 +2,7 @@ import { Platform } from 'react-native';
 import { supabase } from './supabase';
 
 export type AdPlacement =
-  | 'ticket_menu' | 'ticket_shop' | 'map_menu' | 'map_results' | 'double_results'
+  | 'ticket_menu' | 'ticket_shop' | 'map_menu' | 'map_start' | 'map_results' | 'double_results'
   | 'gauntlet_continue' | 'gauntlet_shield';
 type AdEvent = 'offered' | 'started' | 'rewarded' | 'closed_early' | 'failed' | 'paid';
 

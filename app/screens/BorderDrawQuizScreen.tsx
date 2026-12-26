@@ -1,3 +1,4 @@
+import { useStartWithMap } from '../lib/useStartWithMap';
 import { shuffledCopy } from '../lib/shuffle';
 import { track } from '../lib/retention';
 import EventStartNote from '../components/EventStartNote';
@@ -264,6 +265,7 @@ export default function BorderDrawQuizScreen({ navigation }: Props) {
   useLocale();
   const { addGold } = useGame();
   const { profile, unlockedItems, loading, effectiveMaxTurns } = useAuth();
+  const startWithMap = useStartWithMap();
   const ROUND_COUNT = effectiveMaxTurns; // set on the start screen (Expedition picker), fixed once the run starts
   const quizStartRef = useRef(0);
   const stamps = useStampDrop((ms) => { quizStartRef.current += ms; });
@@ -525,7 +527,7 @@ export default function BorderDrawQuizScreen({ navigation }: Props) {
         </View>
         {!lock.locked && <ExpeditionPicker />}
         {lock.locked ? <QuizLockPanel lock={lock} /> : (
-        <TouchableOpacity style={styles.readyBtn} onPress={() => { quizStartRef.current = Date.now(); track('quiz_start', { mode: 'draw' }); setPhase('quiz'); }}>
+        <TouchableOpacity style={styles.readyBtn} onPress={() => startWithMap(() => { quizStartRef.current = Date.now(); track('quiz_start', { mode: 'draw' }); setPhase('quiz'); })}>
           <Text style={styles.readyBtnText}>{t('quizCommon.letsGo')}</Text>
         </TouchableOpacity>
         )}

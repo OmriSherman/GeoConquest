@@ -1,6 +1,6 @@
 // Tiny global "open the Store" trigger so any popup can send the player to the right section.
 // StoreHost (mounted inside the NavigationContainer) registers itself here.
-export type StoreFocus = 'gold' | 'tickets' | 'maps';
+export type StoreFocus = 'gold' | 'tickets';
 
 let listener: ((focus?: StoreFocus) => void) | null = null;
 
